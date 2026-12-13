@@ -492,10 +492,10 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     // MARK: Hemmelige greb og værktøjslinje
 
     private func gesture(_ g: BarGesture) {
-        perform(cfg.action(for: g))
+        runAction(cfg.action(for: g))
     }
 
-    private func perform(_ a: GestureAction) {
+    private func runAction(_ a: GestureAction) {
         switch a {
         case .none: break
         case .force: toggleForce()
@@ -524,13 +524,13 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         feedback()
         switch t {
         case .close: bar.hideToolbar(); info.isHidden = true
-        case .force: perform(.force)
-        case .nextWord: perform(.nextWord); bar.flashMessage("→ \(cfg.forceWord)", seconds: 1.2); bar.hideToolbar()
-        case .peek: perform(.peek)
-        case .cursor: perform(.cursor)
-        case .ghost: bar.hideToolbar(); perform(.ghost)
-        case .shortcut: bar.hideToolbar(); perform(.shortcut)
-        case .info: info.isHidden ? openInfo() : (info.isHidden = true)
+        case .force: runAction(.force)
+        case .nextWord: runAction(.nextWord); bar.flashMessage("→ \(cfg.forceWord)", seconds: 1.2); bar.hideToolbar()
+        case .peek: runAction(.peek)
+        case .cursor: runAction(.cursor)
+        case .ghost: bar.hideToolbar(); runAction(.ghost)
+        case .shortcut: bar.hideToolbar(); runAction(.shortcut)
+        case .info: if info.isHidden { openInfo() } else { info.isHidden = true }
         }
     }
 
