@@ -794,6 +794,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         keys.isHidden = false
         info.render(cfg, theme: keys.theme,
                     relay: hasFullAccess ? (cfg.hasRoom ? statusText(relayStatus) : "intet rum") : "kræver fuld adgang",
+                    online: relayStatus == .online,
                     fullAccess: hasFullAccess, sharedGroup: Store.hasSharedGroup, lastSent: lastSent)
         info.isHidden = false
         if !bar.toolbarOpen { openToolbar() }

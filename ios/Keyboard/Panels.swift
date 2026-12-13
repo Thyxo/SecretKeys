@@ -79,18 +79,15 @@ final class InfoPanel: UIView {
         return l
     }
 
-    func render(_ c: KeysConfig, theme: Theme, relay: String, fullAccess: Bool, sharedGroup: Bool, lastSent: String) {
+    func render(_ c: KeysConfig, theme: Theme, relay: String, online: Bool, fullAccess: Bool, sharedGroup: Bool, lastSent: String) {
         self.theme = theme
         backgroundColor = theme.panel
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
         // 1. Status på én linje (orange hvis noget mangler)
-        let host = URL(string: c.relay)?.host ?? c.relay
-        let good = fullAccess && c.hasRoom && relay == "forbundet"
+        let good = fullAccess && c.hasRoom && online
         stack.addArrangedSubview(text("Rum: \(c.hasRoom ? c.roomClean : "–") · \(relay)", size: 13,
                                       color: good ? theme.text : theme.orange))
-        stack.addArrangedSubview(text("Sender til \(host)\(c.notify ? " · ur: \(String(c.topicClean.prefix(6)))…" : "")\(sharedGroup ? "" : " · synk-kode")",
-                                      size: 11.5, color: theme.lang))
 
         // 2. Det man slår til og fra
         stack.addArrangedSubview(row([

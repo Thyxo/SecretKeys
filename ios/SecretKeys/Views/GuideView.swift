@@ -26,7 +26,7 @@ struct GuideView: View {
                          detail: "Tilskueren trykker på en linje i Noter. Linjen sendes.")
                 RowLabel("Ur", icon: "applewatch", color: .red,
                          detail: "Færdig tekst som notifikation via ntfy.")
-                RowLabel("Spøgelse", icon: "wand.and.stars", color: .indigo,
+                RowLabel("Spøgelse", icon: "wand.and.stars", color: .teal,
                          detail: "Tastaturet skriver selv. Tryk en tast for at stoppe.")
             } header: {
                 Text("Effekter")
@@ -63,7 +63,7 @@ struct GuideView: View {
 
             Section {
                 Text("Ingen peek: tjek Klar-fanen og samme rum på begge telefoner.")
-                Text("Ændringer når ikke tastaturet: tryk Synk under Klar.")
+                Text("Ændringer når ikke tastaturet: luk og åbn tastaturet. Er Synk ikke grøn under Klar, så tryk Synk.")
                 Text("Bjælken flugter ikke: justér Topafstand under Indstillinger → Tastatur.")
             } header: {
                 Text("Fejlfinding")

@@ -184,12 +184,40 @@ struct TopBar: View {
         HStack(spacing: 6) {
             Circle().fill(dot).frame(width: 8, height: 8)
             Text("rum: \(room)")
+            Image(systemName: "pencil").imageScale(.small)
             Spacer()
             Text(trailing)
         }
+        .contentShape(Rectangle())
         .font(.footnote)
         .foregroundStyle(.secondary)
     }
+}
+
+/// Tryk på rummet: skift eller kopiér det (samme rum på begge telefoner)
+struct RoomEditor: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    @Binding var isPresented: Bool
+    @State private var draft = ""
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Rum", isPresented: $isPresented) {
+                TextField("rum", text: $draft)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Brug") { if KeysConfig.clean(draft).count >= 3 { model.cfg.room = draft } }
+                Button("Kopiér") { copyToPasteboard(model.cfg.roomClean) }
+                Button("Annullér", role: .cancel) {}
+            } message: {
+                Text("Samme rum på begge telefoner.")
+            }
+            .onChange(of: isPresented) { _, on in if on { draft = model.cfg.roomClean } }
+    }
+}
+
+extension View {
+    func roomEditor(_ isPresented: Binding<Bool>) -> some View { modifier(RoomEditor(isPresented: isPresented)) }
 }
 
 extension KeysRelay.Status {

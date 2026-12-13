@@ -6,12 +6,14 @@ struct PeekView: View {
     @EnvironmentObject var model: AppModel
     @State private var hidden = false
     @State private var sending = false
+    @State private var editRoom = false
 
     private var last: AppModel.Peeked? { model.history.first }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             TopBar(room: model.cfg.roomClean, dot: model.relayStatus.color, trailing: model.relayStatus.text)
+                .onTapGesture { editRoom = true }
             Spacer(minLength: 0)
             Text(model.liveText.isEmpty ? " " : "✎ " + model.liveText)
                 .font(.title2)
@@ -54,14 +56,7 @@ struct PeekView: View {
             .controlSize(.large)
         }
         .padding()
-        .onAppear {
-            model.listen()
-            UIApplication.shared.isIdleTimerDisabled = true
-        }
-        .onDisappear {
-            model.stopListening()
-            UIApplication.shared.isIdleTimerDisabled = false
-        }
+        .roomEditor($editRoom)
         .sheet(isPresented: $sending) {
             SendSheet()
                 .environmentObject(model)
@@ -102,7 +97,7 @@ struct SendSheet: View {
                 .onSubmit { if !empty { model.send("force", word) } }
             HStack(spacing: 8) {
                 PillButton(title: "Force", icon: "character.cursor.ibeam", color: .purple) { model.send("force", word) }
-                PillButton(title: "Spøgelse", icon: "wand.and.stars", color: .indigo) { model.send("ghost", word) }
+                PillButton(title: "Spøgelse", icon: "wand.and.stars", color: .teal) { model.send("ghost", word) }
                 PillButton(title: "Indsæt", icon: "text.insert", color: .gray) { model.send("insert", word) }
             }
             .disabled(empty)

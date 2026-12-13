@@ -61,6 +61,15 @@ final class AppModel: ObservableObject {
         if listening && roomKey != listenKey { listen() }
     }
 
+    /// Hent tastaturets ændringer (force, panik, rum …), før appen viser eller gemmer noget.
+    /// Kun en nyere kopi tages; ellers ville appen overskrive tastaturet med en gammel kopi.
+    func reload() {
+        let c = Store.load()
+        var same = c
+        same.rev = cfg.rev
+        if c.rev > cfg.rev && same != cfg { cfg = c }   // kun hvis indholdet er ændret (ikke bare rev)
+    }
+
     static var keyboardAdded: Bool {
         let list = UserDefaults.standard.object(forKey: "AppleKeyboards") as? [String] ?? []
         return list.contains { $0.hasPrefix("dk.thyxo.secretkeys") }
@@ -90,14 +99,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Status for tastaturet: nil = ukendt
+    /// Tastaturet melder sig kun i rummet med fuld adgang, så "ikke set" kan også betyde, at den mangler.
     var keyboardInRoom: (ok: Bool?, detail: String) {
-        let now = RelayCodec.nowMs()
-        if let r = Store.keyboardReport, !r.full, r.at > (seenAt ?? 0) {
-            return (false, "Fuld adgang er slået fra")
-        }
-        if let s = seenAt { return (true, "Set " + RelayCodec.ago(s, now: now)) }
+        if let s = seenAt { return (true, "Tastatur set " + RelayCodec.ago(s, now: RelayCodec.nowMs())) }
         if relayCheck == .bad { return (nil, "Kan ikke tjekkes uden relæ") }
-        return (false, "Åbn tastaturet i et felt")
+        return (false, "Ikke set · tjek Fuld adgang")
     }
 
     /// Skriver et testfelt i rummet og læser det igen (relæ + rum, uden at røre Peek eller Bio)
@@ -201,6 +207,33 @@ final class AppModel: ObservableObject {
     func gestureBinding(_ g: BarGesture) -> Binding<GestureAction> {
         Binding(get: { self.cfg.action(for: g) },
                 set: { self.cfg.gestures[g.rawValue] = $0.rawValue })
+    }
+
+    // MARK: Force-ord
+
+    var forceWordList: [String] { cfg.forceWords.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
+
+    /// Vælg et force-ord (rydder et live-ord, så valget altid slår igennem)
+    var forceIndexBinding: Binding<Int> {
+        Binding(get: { self.cfg.forceIndex },
+                set: { self.cfg.forceIndex = $0; self.cfg.liveForce = "" })
+    }
+
+    func selectForceWord(_ w: String) {
+        cfg.forceIndex = forceWordList.firstIndex(of: w) ?? 0
+        cfg.liveForce = ""
+    }
+
+    /// Slet ord uden at det valgte ord skifter
+    func deleteForceWords(at offsets: IndexSet) {
+        let selected = forceWordList.indices.contains(cfg.forceIndex) ? forceWordList[cfg.forceIndex] : nil
+        cfg.forceWords.remove(atOffsets: offsets)
+        cfg.forceIndex = selected.flatMap { forceWordList.firstIndex(of: $0) } ?? 0
+    }
+
+    /// Nyt hemmeligt ntfy-emne (hvis det gamle er blevet set)
+    func newTopic() {
+        cfg.ntfyTopic = "sk-" + RelayCodec.newID() + RelayCodec.newID()
     }
 
     func resetGestures() {

@@ -4,25 +4,40 @@ import UIKit
 @main
 struct SecretKeysApp: App {
     @StateObject private var model = AppModel()
+    @State private var tab = 0
 
     var body: some Scene {
         WindowGroup {
-            TabView {
+            TabView(selection: $tab) {
                 ReadyView()
                     .tabItem { Label("Klar", systemImage: "checkmark.seal") }
+                    .tag(0)
                 PeekView()
                     .tabItem { Label("Peek", systemImage: "eye") }
+                    .tag(1)
                 SettingsView()
                     .tabItem { Label("Indstillinger", systemImage: "gearshape") }
+                    .tag(2)
             }
             .tint(.orange)
-            .onAppear { DispatchQueue.main.async { KeyboardDismisser.shared.install() } }
+            .onAppear {
+                DispatchQueue.main.async { KeyboardDismisser.shared.install() }
+                peekTab(tab == 1)
+            }
+            .onChange(of: tab) { _, t in peekTab(t == 1) }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 KeyboardDismisser.shared.install()
+                model.reload()
             }
             .environmentObject(model)
             .preferredColorScheme(.dark)
             .onChange(of: model.cfg) { _, _ in model.persist() }
         }
+    }
+
+    /// Peek lytter, så længe fanen er valgt, også under Skjul (sort skærm), og skærmen slukker ikke.
+    private func peekTab(_ on: Bool) {
+        if on { model.listen() } else { model.stopListening() }
+        UIApplication.shared.isIdleTimerDisabled = on
     }
 }

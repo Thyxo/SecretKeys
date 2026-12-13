@@ -34,8 +34,6 @@ struct SettingsView: View {
 
     // MARK: Force
 
-    private var words: [String] { model.cfg.forceWords.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
-
     private var forceSection: some View {
         FoldSection("Force", icon: "textformat", color: .purple, id: "force",
                     detail: model.cfg.forceArmed ? "Til · \(model.cfg.forceWord)" : "Fra", open: openSet) {
@@ -47,10 +45,9 @@ struct SettingsView: View {
                     Button("Ryd") { model.cfg.liveForce = "" }.buttonStyle(.borderless)
                 }
             }
-            ForEach(Array(model.cfg.forceWords.enumerated()), id: \.offset) { i, w in
+            ForEach(Array(model.cfg.forceWords.enumerated()), id: \.offset) { _, w in
                 Button {
-                    model.cfg.forceIndex = words.firstIndex(of: w) ?? 0
-                    model.cfg.liveForce = ""
+                    model.selectForceWord(w)
                 } label: {
                     HStack {
                         Text(w).foregroundStyle(.primary)
@@ -63,10 +60,7 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .onDelete { idx in
-                model.cfg.forceWords.remove(atOffsets: idx)
-                model.cfg.forceIndex = min(model.cfg.forceIndex, max(0, words.count - 1))
-            }
+            .onDelete { model.deleteForceWords(at: $0) }
             HStack {
                 TextField("Nyt ord", text: $newWord)
                     .submitLabel(.done)
@@ -77,7 +71,7 @@ struct SettingsView: View {
             }
             Toggle("Kun én gang", isOn: $model.cfg.forceOneShot)
             Toggle("Mellemrum tæller", isOn: $model.cfg.forceSpace)
-            Picker("Ord fra Peek-appen", selection: $model.cfg.injectAction) {
+            Picker("Ord fra Fake Google", selection: $model.cfg.injectAction) {
                 Text("Force").tag("force")
                 Text("Spøgelse").tag("ghost")
                 Text("Indsæt").tag("insert")
@@ -156,6 +150,7 @@ struct SettingsView: View {
                     Text(masked(model.cfg.topicClean)).font(.body.monospaced()).foregroundStyle(.secondary)
                     Button("Kopiér") { copyToPasteboard(model.cfg.topicClean) }.buttonStyle(.borderless)
                 }
+                Button("Nyt emne") { model.newTopic() }
                 FieldRow(title: "Titel", text: $model.cfg.notifyTitle, prompt: "ingen")
                 Button("Send test") { model.testNotify() }
                     .disabled(!model.cfg.hasTopic)
@@ -172,7 +167,7 @@ struct SettingsView: View {
     // MARK: Spøgelse
 
     private var ghostSection: some View {
-        FoldSection("Spøgelse", icon: "wand.and.stars", color: .indigo, id: "ghost", open: openSet) {
+        FoldSection("Spøgelse", icon: "wand.and.stars", color: .teal, id: "ghost", open: openSet) {
             TextField("Tekst", text: $model.cfg.ghostText, axis: .vertical)
                 .lineLimit(1...4)
             ValueSlider(title: "Fart", value: $model.cfg.ghostSpeed, range: 0.5...2.5, step: 0.25,
@@ -217,12 +212,9 @@ struct SettingsView: View {
         FoldSection("Avanceret", icon: "gearshape.2.fill", color: .gray, id: "advanced", open: openSet) {
             FieldRow(title: "Relæ", text: $model.cfg.relay, mono: true)
             FieldRow(title: "ntfy", text: $model.cfg.ntfyServer, mono: true)
-            FieldRow(title: "Emne", text: $model.cfg.ntfyTopic, mono: true)
             LabeledContent("App Group", value: AppModel.groupShared ? "Virker" : "Ikke tilgængelig")
-            SyncRow()
-            LabeledContent("Version", value: AppModel.version)
         } footer: {
-            Text("Synk: tryk Synk og skift til SecretKeys med 🌐, hvis App Group ikke virker.")
+            Text("Ændr kun relæ og ntfy-server, hvis du kører din egen.")
         }
     }
 }

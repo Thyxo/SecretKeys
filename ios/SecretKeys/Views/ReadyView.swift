@@ -6,8 +6,7 @@ struct ReadyView: View {
     @EnvironmentObject var model: AppModel
     @State private var added = AppModel.keyboardAdded
     @State private var shared = AppModel.groupShared
-
-    private var words: [String] { model.cfg.forceWords.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
+    @State private var editRoom = false
 
     var body: some View {
         NavigationStack {
@@ -16,17 +15,18 @@ struct ReadyView: View {
                     StatusRow(title: "Tastatur", icon: "keyboard", color: .gray,
                               ok: added, detail: added ? "Tilføjet" : "Ikke tilføjet endnu")
                     let kb = model.keyboardInRoom
-                    StatusRow(title: "Fuld adgang og rum", icon: "antenna.radiowaves.left.and.right", color: .blue,
+                    StatusRow(title: "Forbindelse", icon: "antenna.radiowaves.left.and.right", color: .blue,
                               ok: kb.ok, detail: kb.detail)
                     StatusRow(title: "Relæ", icon: "server.rack", color: .indigo,
                               ok: model.relayCheck == .ok ? true : model.relayCheck == .bad ? false : nil,
                               detail: relayDetail)
                     StatusRow(title: "Synk", icon: "arrow.triangle.2.circlepath", color: .green,
-                              ok: shared ? true : nil, detail: shared ? "Automatisk" : "Brug synk-koden nedenfor")
+                              ok: shared ? true : nil, detail: shared ? "Automatisk" : "Tryk Synk")
                     if !shared { SyncRow() }
                 } header: {
                     TopBar(room: model.cfg.roomClean, dot: model.relayCheck.color)
                         .textCase(nil)
+                        .onTapGesture { editRoom = true }
                 } footer: {
                     if !statusHelp.isEmpty { Text(statusHelp) }
                 }
@@ -40,8 +40,8 @@ struct ReadyView: View {
                 }
 
                 Section {
-                    Picker(selection: $model.cfg.forceIndex) {
-                        ForEach(Array(words.enumerated()), id: \.offset) { i, w in Text(w).tag(i) }
+                    Picker(selection: model.forceIndexBinding) {
+                        ForEach(Array(model.forceWordList.enumerated()), id: \.offset) { i, w in Text(w).tag(i) }
                     } label: {
                         RowLabel("Force-ord", icon: "textformat", color: .purple)
                     }
@@ -52,25 +52,22 @@ struct ReadyView: View {
                     Toggle(isOn: $model.cfg.peek) {
                         RowLabel("Peek", icon: "eye.fill", color: .blue)
                     }
-                    HStack(spacing: 10) {
-                        PillButton(title: "Test relæ", icon: "bolt.horizontal.fill", color: .blue) { model.testRelay() }
-                        NavigationLink { PracticeView() } label: {
-                            Label("Øv", systemImage: "figure.run")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 38)
-                                .background(Capsule().fill(Color.orange))
-                        }
-                        .buttonStyle(.borderless)
+                    Button { model.testRelay() } label: {
+                        RowLabel("Test relæ", icon: "bolt.horizontal.fill", color: .blue,
+                                 detail: model.testResult.isEmpty ? nil : model.testResult)
                     }
-                    .listRowSeparator(.hidden)
                 } header: {
                     Text("Show")
                 } footer: {
-                    if !model.testResult.isEmpty { Text(model.testResult) }
+                    if model.cfg.liveForce.isEmpty == false {
+                        Text("Live-ord fra Peek: \(model.cfg.liveForce)")
+                    }
                 }
 
                 Section {
+                    NavigationLink { PracticeView() } label: {
+                        RowLabel("Øv", icon: "figure.run", color: .orange)
+                    }
                     NavigationLink { GuideView() } label: {
                         RowLabel("Sådan virker det", icon: "book.fill", color: .gray)
                     }
@@ -90,13 +87,14 @@ struct ReadyView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { model.checkStatus() }
             }
             .dismissableKeyboard()
+            .roomEditor($editRoom)
         }
     }
 
     /// Én linje hjælp til det første, der ikke er klar
     private var statusHelp: String {
         if !added { return "Indstillinger → SecretKeys → Tastaturer: slå Dansk og Tillad fuld adgang til." }
-        if !shared { return "Tryk Synk og skift til SecretKeys med 🌐. Gør det efter hver ændring." }
+        if !shared { return "Tryk Synk og skift til SecretKeys med globus-tasten. Gør det efter hver ændring." }
         if model.keyboardInRoom.ok != true { return "Åbn et tekstfelt med SecretKeys, og træk så listen ned." }
         return ""
     }
@@ -104,13 +102,14 @@ struct ReadyView: View {
     private var relayDetail: String {
         switch model.relayCheck {
         case .ok: return "Svarer"
-        case .bad: return "Svarer ikke · tjek net"
+        case .bad: return "Intet svar"
         case .checking: return "Tjekker …"
         case .unknown: return "Ikke tjekket"
         }
     }
 
     private func refresh() {
+        model.reload()
         added = AppModel.keyboardAdded
         shared = AppModel.groupShared
         model.checkStatus()

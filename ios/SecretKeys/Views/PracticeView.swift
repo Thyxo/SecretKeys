@@ -18,20 +18,17 @@ struct PracticeView: View {
             } header: {
                 Text("Øvefelt")
             } footer: {
-                Text("Skift til SecretKeys med 🌐. Bjælken viser, hvad der sker.")
+                Text("Skift til SecretKeys med globus-tasten. Bjælken viser, hvad der sker.")
             }
 
             Section {
-                step(1, "↓ Ord 1", "Force til. Bjælken skriver ordet.")
-                step(2, "Skriv", "Bjælken tæller bogstaverne.")
-                step(3, "→ og ←", "Næste ord og panik.")
-                step(4, "↓ Ord 2", "Værktøjer. Tryk ⓘ for info.")
-                step(5, "Note-liste", "Slå til med ☰, tryk på \"Sushi\".")
-                step(6, "Retur", "Viser om peek blev sendt.")
+                ForEach(Array(steps.enumerated()), id: \.offset) { i, st in
+                    step(i + 1, st.0, st.1)
+                }
             } header: {
                 Text("Øvelser")
             } footer: {
-                Text("Grebene virker for alvor. Slå force fra med ← bagefter.")
+                Text("Bjælken viser, hvad tastaturet genkendte. Grebene virker for alvor, så slå force fra bagefter.")
             }
 
             Section {
@@ -41,6 +38,18 @@ struct PracticeView: View {
         .navigationTitle("Øv")
         .navigationBarTitleDisplayMode(.inline)
         .dismissableKeyboard()
+    }
+
+    /// Øvelser ud fra dine egne greb (Indstillinger → Greb)
+    private var steps: [(String, String)] {
+        var list: [(String, String)] = BarGesture.allCases.compactMap { g -> (String, String)? in
+            let a = model.cfg.action(for: g)
+            return a == .none ? nil : (g.label, a.label)
+        }
+        list.append(("Skriv", "Med force til tæller bjælken bogstaverne."))
+        list.append(("Note-liste", "Slå til med ☰ i værktøjerne, og tryk på \"Sushi\"."))
+        list.append(("Retur", "Bjælken viser, om peek blev sendt."))
+        return list
     }
 
     private func step(_ n: Int, _ title: String, _ text: String) -> some View {
