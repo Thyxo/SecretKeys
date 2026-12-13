@@ -44,6 +44,18 @@ enum Store {
         return c
     }
 
+    // Tastaturet melder sig (via App Group), så appen kan vise "fuld adgang" uden net
+    static let seenKey = "secretkeys.keyboard.seen.v1"
+
+    static func reportKeyboard(fullAccess: Bool) {
+        shared?.set(["at": RelayCodec.nowMs(), "full": fullAccess], forKey: seenKey)
+    }
+
+    static var keyboardReport: (at: Double, full: Bool)? {
+        guard let d = shared?.dictionary(forKey: seenKey), let at = RelayCodec.num(d["at"]) else { return nil }
+        return (at, d["full"] as? Bool ?? false)
+    }
+
     // Kommandoer der allerede er udført (så de ikke køres igen, når tastaturet genåbnes)
     static var handled: Set<String> {
         get { Set(UserDefaults.standard.stringArray(forKey: handledKey) ?? []) }

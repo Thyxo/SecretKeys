@@ -14,30 +14,30 @@ Et hemmeligt tastatur til iPhone, der ligner det danske iOS 26-tastatur. Tilskue
 | **Notifikation** | Den færdige tekst sendes som push via ntfy til din anden telefon og dens ur. |
 | **Genvej** | Kør en iOS-genvej, evt. med det skrevne som input (fx skift baggrund, send besked). |
 
-Alt sendes til `https://relay-production-03f5.up.railway.app/r/<rum>` (vises i appen, i Guide og i tastaturets info-menu).
+Alt sendes til `https://relay-production-03f5.up.railway.app/r/<rum>` (rummet vises øverst i appen og i tastaturets info-menu).
 
 ## Installation
 
 1. SideStore → Sources → + → `https://raw.githubusercontent.com/Thyxo/SecretKeys/main/sidestore/apps.json` → SecretKeys → Installér. **Behold app-udvidelsen**, hvis SideStore spørger.
-2. Åbn SecretKeys → **Opsæt** → *Åbn Indstillinger* → Tastaturer → slå **Dansk** til og **Tillad fuld adgang** til.
-3. I Opsæt: tryk i synk-feltet, skift til SecretKeys med 🌐. Tastaturet viser "✓ indstillinger hentet".
+2. Indstillinger → SecretKeys → Tastaturer → slå **Dansk** og **Tillad fuld adgang** til.
+3. Åbn SecretKeys → **Klar**. Alle fire rækker skal være grønne. Virker App Group ikke: tryk **Synk** og skift til SecretKeys med 🌐.
 4. Sæt samme rum i Peek-appen (eller SecretKeys på telefon nr. 2).
 
 > SideStore med gratis Apple-ID: appen og tastaturet bruger **2 App ID'er** (af 10 pr. 7 dage). Om udvidelsen også optager en af de 3 aktive app-pladser, er ikke dokumenteret. Regn med at den kan.
 
 ## Hemmelige greb
 
-Alle greb laves på forslagsbjælken. Et kort tryk vælger ordet som normalt. Grebene kan skiftes i appen (Effekter).
+Alle greb laves på forslagsbjælken. Et kort tryk vælger ordet som normalt. Grebene kan skiftes under Indstillinger → Greb.
 
 | Greb (standard) | Virkning |
 |---|---|
-| Swipe ned på 1. ord | Force til/fra (1 tik = til, 2 tik = fra) |
-| Swipe ned på 2. ord | Hemmelig værktøjslinje (✕, force, næste ord, peek, note-liste, spøgelse, genvej, info) |
-| Swipe ned på 3. ord | Spøgelset skriver din tekst |
-| Swipe mod højre | Næste force-ord |
-| Swipe mod venstre | Panik: alt fra |
+| ↓ Ord 1 | Force til/fra (1 tik = til, 2 tik = fra) |
+| ↓ Ord 2 | Hemmelig værktøjslinje (✕, force, næste ord, peek, note-liste, spøgelse, genvej, info) |
+| ↓ Ord 3 | Spøgelset skriver din tekst |
+| → Bjælke | Næste force-ord |
+| ← Bjælke | Panik: alt fra |
 
-**Øvetilstand** (Guide → Øvetilstand): skriv i øvefeltet, så viser forslagsbjælken hvilket greb der blev genkendt, force-tælleren og markør-peek. Kun i appens eget felt.
+**Øvetilstand** (Klar → Øv): skriv i øvefeltet, så viser forslagsbjælken hvilket greb der blev genkendt, force-tælleren og markør-peek. Kun i appens eget felt.
 
 Info-menuen (ⓘ i værktøjslinjen) viser adressen, status, sidst sendte tekst, force-ord og rum.
 

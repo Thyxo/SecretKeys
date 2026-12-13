@@ -19,11 +19,13 @@ Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md, guides/
 - `ios/Shared/Model/` – ren Swift (kun Foundation), testes: `Layout` (målte tal i `enum L`, taster pr. lag, hit-test), `Force` (`ForceEngine`, `Ghost`, `SeededRNG`), `TextRules` (auto-stort, dobbelt mellemrum, næste-ord-tabel), `Config` (`KeysConfig` + synk-kode `SK1:`), `RelayCodec` (felter og kommandoer), `SSEParser` (fra Fake Google).
 - `ios/Shared/Relay/` – `Store` (UserDefaults + App Group, nyeste `rev` vinder), `KeysRelay` (SSE + POST).
 - `ios/Keyboard/` – `KeyboardViewController` (al logik), `KeyboardView` (taster, popup, berøring), `SuggestionBar`, `Panels` (info-menu, emoji), `Theme` (målte farver).
-- `ios/SecretKeys/` – SwiftUI-app: Opsæt (tilføj tastatur, synk-kode, testfelt), Effekter (indstillinger), Peek (modtager + send kommandoer), Guide (peek, endpoint, note-liste, greb). Tryk udenfor lukker tastaturet (`KeyboardDismisser`).
+- `ios/SecretKeys/` – SwiftUI-app med 3 faner: **Klar** (tjekliste: tastatur, fuld adgang + rum via `keysSeen`, relæ, synk; show-kort; Øv og "Sådan virker det"), **Peek** (som Peek-appen: stor tekst, Send-ark, Nulstil, Skjul), **Indstillinger** (`FoldSection`er). Tryk udenfor lukker tastaturet (`KeyboardDismisser`).
+- Designsystem = ejerens andre apps (Penge Trick, MindTrace, Peek): `Views/Components.swift` (`RowIcon`/`RowLabel` 29×29 farvet ikon, `FoldSection`, `ValueSlider`, `PillButton`, `FieldRow`, `TopBar`, `Caption`, `StatusRow`). Inline titler, korte footers (én sætning), ingen udviklerord (feltnavne, URL'er) i UI'en, emnet maskeres. Tint orange.
 
 ## Relæ-felter (tilføj kun, ændr aldrig)
 
-Skriver: `googleLive {q,at,done}` mens der skrives, `google {q,at,via:"keys"|"cursor"}` ved retur/luk eller markør-peek, `keys {text,real,at,done,cursor?}`, `injectAck {id,at}`.
+Skriver: `googleLive {q,at,done}` mens der skrives, `keysSeen {at,full}` når tastaturet åbnes (Klar-tjek), `google {q,at,via:"keys"|"cursor"}` ved retur/luk eller markør-peek, `keys {text,real,at,done,cursor?}`, `injectAck {id,at}`.
+Appen skriver `keysTest {id,at}` (Test relæ: skriv og læs igen).
 Læser: `inject {id,q,at}` (Peek-appens Send → force/spøgelse/indsæt efter `injectAction`), `keysCmd {id,at,force|ghost|insert|arm}` (SecretKeys-appen).
 En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under 15 min gammel.
 

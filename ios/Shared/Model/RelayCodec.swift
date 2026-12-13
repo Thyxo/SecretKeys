@@ -7,6 +7,7 @@ import Foundation
 ///   google     {q, at, via:"keys"}  når der trykkes retur / tastaturet lukkes (Peek giver haptik, Bio kan læse google.q)
 ///   keys       {text, real, at, done, cursor?}   eget felt: det viste + de tast, der faktisk blev trykket (force)
 ///   (markør-peek sender google {via:"cursor"} + keys.cursor, når markøren står stille på en linje)
+///   keysSeen   {at, full}   når tastaturet åbnes med fuld adgang (appens "Klar"-tjek ser, at tastatur + rum virker)
 /// Tastaturet LÆSER:
 ///   inject   {id, q, at, mode?}   fra Peek-appens Send-fane → force / spøgelse / indsæt (efter indstilling)
 ///   keysCmd  {id, at, force?, ghost?, insert?, arm?}   fra SecretKeys-appen
@@ -17,6 +18,24 @@ enum RelayCodec {
         var at: Double
         var kind: Kind
         var text: String
+    }
+
+    static func seenPatch(now: Double) -> [String: Any] {
+        ["keysSeen": ["at": now, "full": true] as [String: Any]]
+    }
+
+    /// Hvornår tastaturet sidst meldte sig i rummet (ms), eller nil
+    static func seenAt(_ st: [String: Any]) -> Double? {
+        (st["keysSeen"] as? [String: Any]).flatMap { num($0["at"]) }
+    }
+
+    /// "for 12 s siden", "for 4 min siden", "for 2 t siden", "for 3 dage siden"
+    static func ago(_ at: Double, now: Double) -> String {
+        let s = max(0, Int((now - at) / 1000))
+        if s < 60 { return "for \(s) s siden" }
+        if s < 3600 { return "for \(s / 60) min siden" }
+        if s < 86400 { return "for \(s / 3600) t siden" }
+        return s < 172800 ? "for 1 dag siden" : "for \(s / 86400) dage siden"
     }
 
     static func peekPatch(text: String, real: String, done: Bool, now: Double) -> [String: Any] {

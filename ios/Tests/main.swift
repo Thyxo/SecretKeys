@@ -174,6 +174,12 @@ do {
     check(Practice.miss(dx: 3, dy: 12).contains("12 pt ned"), "miss ned")
     check(Practice.miss(dx: 30, dy: 2).contains("30 pt til siden"), "miss side")
     check(Practice.miss(dx: 2, dy: -30).contains("op"), "miss op")
-    check(BarGesture.down1.short == "↓ 1. ord", "kort mærke")
+    check(BarGesture.down1.label == "↓ Ord 1", "kort mærke")
+    check(RelayCodec.seenAt(RelayCodec.seenPatch(now: 42)) == 42, "keysSeen")
+    check(RelayCodec.seenAt([:]) == nil, "intet keysSeen")
+    check(RelayCodec.ago(0, now: 12_000) == "for 12 s siden", "ago s")
+    check(RelayCodec.ago(0, now: 300_000) == "for 5 min siden", "ago min")
+    check(RelayCodec.ago(0, now: 7_200_000) == "for 2 t siden", "ago t")
+    check(RelayCodec.ago(0, now: 86_400_000 * 3) == "for 3 dage siden", "ago dage")
 }
 print("OK: alle tests bestået") } else { print("\(failures) fejl"); exit(1) }

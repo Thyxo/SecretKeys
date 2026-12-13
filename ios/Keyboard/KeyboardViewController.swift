@@ -136,6 +136,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         importSyncCode()
         applyAppearance()
         refresh()
+        Store.reportKeyboard(fullAccess: hasFullAccess)
         startRelay()
     }
 
@@ -502,7 +503,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         let a = cfg.action(for: g)
         runAction(a)
         if practicing && !bar.toolbarOpen {
-            bar.flashMessage("\(g.short): \(a.label)\(stateText(a))", seconds: 2.5)
+            bar.flashMessage("\(g.label): \(a.label)\(stateText(a))", seconds: 2.5)
         }
     }
 
@@ -682,7 +683,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             guard !v.isEmpty, v != self.lastCursor, !v.contains(KeysConfig.syncPrefix) else { return }
             self.lastCursor = v
             self.lastSent = v
-            if self.practicing { self.bar.flashMessage("Markør → \(v)", seconds: 1.8) }
+            if self.practicing { self.bar.flashMessage("Note-liste → \(v)", seconds: 1.8) }
             if self.canNetwork { self.relay.send(RelayCodec.cursorPatch(v, now: RelayCodec.nowMs())) }
             self.notify(v)
         }
@@ -696,6 +697,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         guard key != relayKey else { return }
         relayKey = key
         relay.configure(relay: cfg.relay, room: cfg.room)
+        relay.send(RelayCodec.seenPatch(now: RelayCodec.nowMs()))   // appens "Klar"-tjek
         relay.onStatus = { [weak self] s in self?.relayStatus = s }
         relay.onState = { [weak self] st in self?.handleState(st) }
         relay.listen()

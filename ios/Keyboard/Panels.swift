@@ -84,21 +84,20 @@ final class InfoPanel: UIView {
         backgroundColor = theme.panel
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
+        // 1. Status på én linje (orange hvis noget mangler)
+        let host = URL(string: c.relay)?.host ?? c.relay
+        let good = fullAccess && c.hasRoom && relay == "forbundet"
+        stack.addArrangedSubview(text("Rum: \(c.hasRoom ? c.roomClean : "–") · \(relay)", size: 13,
+                                      color: good ? theme.text : theme.orange))
+        stack.addArrangedSubview(text("Sender til \(host)\(c.notify ? " · ur: \(String(c.topicClean.prefix(6)))…" : "")\(sharedGroup ? "" : " · synk-kode")",
+                                      size: 11.5, color: theme.lang))
+
+        // 2. Det man slår til og fra
         stack.addArrangedSubview(row([
             button("Force", on: c.forceArmed, action: .toggleForce),
             button("Peek", on: c.peek, action: .togglePeek),
-            button("Markør", on: c.cursorPeek, action: .toggleCursor),
+            button("Liste", on: c.cursorPeek, action: .toggleCursor),
         ]))
-
-        stack.addArrangedSubview(heading("Sender til"))
-        stack.addArrangedSubview(text(c.endpoint, size: 12, mono: true))
-        let ok = fullAccess ? "✓" : "✗"
-        stack.addArrangedSubview(text("\(ok) Fuld adgang · Relæ: \(relay) · App Group: \(sharedGroup ? "ja" : "nej")", size: 12,
-                                      color: fullAccess ? theme.text : theme.orange))
-        stack.addArrangedSubview(text("Felter: googleLive (mens der skrives) · google (retur/luk/markør) · keys. Læses af Peek-appen og SecretKeys' Peek-fane med samme rum.", size: 11.5, color: theme.lang))
-        if c.notify, let n = c.notifyURL {
-            stack.addArrangedSubview(text("Notifikation (ntfy): \(n.components(separatedBy: "?").first ?? n)", size: 12, mono: true))
-        }
         if !lastSent.isEmpty {
             stack.addArrangedSubview(text("Sidst sendt: \(lastSent)", size: 12))
         }
@@ -127,11 +126,11 @@ final class InfoPanel: UIView {
 
         stack.addArrangedSubview(row([
             button("Rum …", action: .editRoom),
-            button("Send test", action: .sendTest),
+            button("Test", action: .sendTest),
             button("Nulstil", action: .reset),
         ]))
 
-        stack.addArrangedSubview(heading("Greb på forslagsbjælken"))
+        stack.addArrangedSubview(heading("Greb"))
         let lines = BarGesture.allCases.map { "\($0.label): \(c.action(for: $0).label)" }
         stack.addArrangedSubview(text(lines.joined(separator: "\n"), size: 12))
         stack.addArrangedSubview(button("Luk", action: .close))

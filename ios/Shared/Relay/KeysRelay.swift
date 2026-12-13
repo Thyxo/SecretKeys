@@ -85,13 +85,29 @@ final class KeysRelay {
     }
 
     /// POST et patch (felter merges i rummet, NSNull sletter). Fejl ignoreres stille (aldrig synligt for tilskueren).
-    func send(_ patch: [String: Any]) {
-        guard let base, let body = try? JSONSerialization.data(withJSONObject: patch) else { return }
+    func send(_ patch: [String: Any], done: ((Bool) -> Void)? = nil) {
+        guard let base, let body = try? JSONSerialization.data(withJSONObject: patch) else { done?(false); return }
         var req = URLRequest(url: base, timeoutInterval: 6)
         req.httpMethod = "POST"
         req.setValue("text/plain", forHTTPHeaderField: "Content-Type")
         req.httpBody = body
-        session.dataTask(with: req).resume()
+        session.dataTask(with: req) { _, resp, err in
+            let ok = err == nil && ((resp as? HTTPURLResponse)?.statusCode ?? 0) / 100 == 2
+            if let done { DispatchQueue.main.async { done(ok) } }
+        }.resume()
+    }
+
+    /// Hent rummets state én gang. nil = intet svar (net, relæ eller rum).
+    func fetchState(_ done: @escaping ([String: Any]?) -> Void) {
+        guard let base else { done(nil); return }
+        session.dataTask(with: URLRequest(url: base, timeoutInterval: 6)) { data, resp, _ in
+            var st: [String: Any]?
+            if ((resp as? HTTPURLResponse)?.statusCode ?? 0) / 100 == 2, let data,
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                st = obj["state"] as? [String: Any] ?? obj
+            }
+            DispatchQueue.main.async { done(st) }
+        }.resume()
     }
 
     /// Hent rummets state én gang (bruges når tastaturet åbner, før SSE er forbundet)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct SecretKeysApp: App {
@@ -7,15 +8,14 @@ struct SecretKeysApp: App {
     var body: some Scene {
         WindowGroup {
             TabView {
-                SetupView()
-                    .tabItem { Label("Opsæt", systemImage: "keyboard") }
-                EffectsView()
-                    .tabItem { Label("Effekter", systemImage: "wand.and.stars") }
+                ReadyView()
+                    .tabItem { Label("Klar", systemImage: "checkmark.seal") }
                 PeekView()
                     .tabItem { Label("Peek", systemImage: "eye") }
-                GuideView()
-                    .tabItem { Label("Guide", systemImage: "book") }
+                SettingsView()
+                    .tabItem { Label("Indstillinger", systemImage: "gearshape") }
             }
+            .tint(.orange)
             .onAppear { DispatchQueue.main.async { KeyboardDismisser.shared.install() } }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 KeyboardDismisser.shared.install()

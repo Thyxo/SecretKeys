@@ -4,24 +4,23 @@ import Foundation
 enum BarGesture: String, CaseIterable {
     case down1, down2, down3, right, left
 
+    /// Samme skrivemåde overalt (app, guide, info-menu, øvetilstand)
     var label: String {
         switch self {
-        case .down1: return "Swipe ned på 1. ord"
-        case .down2: return "Swipe ned på 2. ord"
-        case .down3: return "Swipe ned på 3. ord"
-        case .right: return "Swipe mod højre på bjælken"
-        case .left: return "Swipe mod venstre på bjælken"
+        case .down1: return "↓ Ord 1"
+        case .down2: return "↓ Ord 2"
+        case .down3: return "↓ Ord 3"
+        case .right: return "→ Bjælke"
+        case .left: return "← Bjælke"
         }
     }
 
-    /// Kort mærke til øvetilstanden
-    var short: String {
+    /// Forklaring til den, der ikke kender pilene
+    var hint: String {
         switch self {
-        case .down1: return "↓ 1. ord"
-        case .down2: return "↓ 2. ord"
-        case .down3: return "↓ 3. ord"
-        case .right: return "→"
-        case .left: return "←"
+        case .down1, .down2, .down3: return "Swipe ned på forslaget"
+        case .right: return "Swipe mod højre hen over bjælken"
+        case .left: return "Swipe mod venstre hen over bjælken"
         }
     }
 
@@ -47,12 +46,12 @@ enum GestureAction: String, CaseIterable {
         case .force: return "Force til/fra"
         case .nextWord: return "Næste force-ord"
         case .peek: return "Peek til/fra"
-        case .cursor: return "Markør-peek til/fra"
-        case .ghost: return "Spøgelse skriver"
-        case .toolbar: return "Åbn hemmelig værktøjslinje"
-        case .info: return "Åbn info-menu"
-        case .shortcut: return "Kør genvej"
-        case .panic: return "Panik (alt fra)"
+        case .cursor: return "Note-liste til/fra"
+        case .ghost: return "Spøgelse"
+        case .toolbar: return "Værktøjer"
+        case .info: return "Info"
+        case .shortcut: return "Genvej"
+        case .panic: return "Panik"
         }
     }
 
@@ -76,7 +75,7 @@ enum Practice {
     /// Tekst til et swipe, der ikke blev genkendt
     static func miss(dx: Double, dy: Double) -> String {
         let down = Int(max(0, dy).rounded()), side = Int(abs(dx).rounded())
-        if dy < -10, abs(dy) > abs(dx) { return "Swipe op bruges ikke. Swipe ned." }
+        if dy < -10, abs(dy) > abs(dx) { return "Swipe ned, ikke op" }
         if down >= side { return "For kort: \(down) pt ned (mindst 18)" }
         return "For kort: \(side) pt til siden (mindst 45)"
     }

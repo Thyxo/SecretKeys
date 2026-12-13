@@ -1,0 +1,228 @@
+import SwiftUI
+import UIKit
+
+/// Indstillinger. Det mest brugte øverst. Kun én sektion foldet ud fra start; åbne sektioner huskes.
+/// Alt gemmes straks og når tastaturet via App Group eller synk-koden.
+struct SettingsView: View {
+    @EnvironmentObject var model: AppModel
+    @AppStorage("secretkeys.settings.open") private var openRaw = "force"
+    @State private var newWord = ""
+
+    private var openSet: Binding<Set<String>> {
+        Binding(get: { Set(openRaw.split(separator: ",").map(String.init)) },
+                set: { openRaw = $0.sorted().joined(separator: ",") })
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                forceSection
+                gestureSection
+                peekSection
+                noteSection
+                watchSection
+                ghostSection
+                shortcutSection
+                keyboardSection
+                advancedSection
+            }
+            .navigationTitle("Indstillinger")
+            .navigationBarTitleDisplayMode(.inline)
+            .dismissableKeyboard()
+        }
+    }
+
+    // MARK: Force
+
+    private var words: [String] { model.cfg.forceWords.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
+
+    private var forceSection: some View {
+        FoldSection("Force", icon: "textformat", color: .purple, id: "force",
+                    detail: model.cfg.forceArmed ? "Til · \(model.cfg.forceWord)" : "Fra", open: openSet) {
+            Toggle("Force til", isOn: $model.cfg.forceArmed)
+            if !model.cfg.liveForce.isEmpty {
+                HStack {
+                    Text("Live: \(model.cfg.liveForce)").fontWeight(.semibold)
+                    Spacer()
+                    Button("Ryd") { model.cfg.liveForce = "" }.buttonStyle(.borderless)
+                }
+            }
+            ForEach(Array(model.cfg.forceWords.enumerated()), id: \.offset) { i, w in
+                Button {
+                    model.cfg.forceIndex = words.firstIndex(of: w) ?? 0
+                    model.cfg.liveForce = ""
+                } label: {
+                    HStack {
+                        Text(w).foregroundStyle(.primary)
+                        Spacer()
+                        if model.cfg.liveForce.isEmpty && model.cfg.forceWord == w {
+                            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .onDelete { idx in
+                model.cfg.forceWords.remove(atOffsets: idx)
+                model.cfg.forceIndex = min(model.cfg.forceIndex, max(0, words.count - 1))
+            }
+            HStack {
+                TextField("Nyt ord", text: $newWord)
+                    .submitLabel(.done)
+                    .onSubmit(addWord)
+                Button("Tilføj", action: addWord)
+                    .buttonStyle(.borderless)
+                    .disabled(newWord.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            Toggle("Kun én gang", isOn: $model.cfg.forceOneShot)
+            Toggle("Mellemrum tæller", isOn: $model.cfg.forceSpace)
+            Picker("Ord fra Peek-appen", selection: $model.cfg.injectAction) {
+                Text("Force").tag("force")
+                Text("Spøgelse").tag("ghost")
+                Text("Indsæt").tag("insert")
+                Text("Ignorér").tag("ignore")
+            }
+        } footer: {
+            Text("Hvert tryk skriver næste bogstav i det valgte ord. Swipe til venstre på et ord for at slette.")
+        }
+    }
+
+    private func addWord() {
+        let w = newWord.trimmingCharacters(in: .whitespaces)
+        guard !w.isEmpty else { return }
+        model.cfg.forceWords.append(w)
+        newWord = ""
+    }
+
+    // MARK: Greb
+
+    private var gestureSection: some View {
+        FoldSection("Greb", icon: "hand.draw.fill", color: .orange, id: "gestures", open: openSet) {
+            ForEach(BarGesture.allCases, id: \.self) { g in
+                Picker(selection: model.gestureBinding(g)) {
+                    ForEach(GestureAction.allCases, id: \.self) { a in Text(a.label).tag(a) }
+                } label: {
+                    Text(g.label).monospacedDigit()
+                }
+            }
+            Button("Standard") { model.resetGestures() }
+        } footer: {
+            Text("Swipe på forslagsbjælken over tasterne. ↓ = ned på et forslag, → og ← = hen over bjælken.")
+        }
+    }
+
+    // MARK: Peek
+
+    private var peekSection: some View {
+        FoldSection("Peek", icon: "eye.fill", color: .blue, id: "peek",
+                    detail: model.cfg.peek ? "Til" : "Fra", open: openSet) {
+            Toggle("Peek", isOn: $model.cfg.peek)
+            FieldRow(title: "Rum", text: $model.cfg.room, prompt: "rum")
+            Toggle("Send ved luk", isOn: $model.cfg.peekOnClose)
+        } footer: {
+            Text("Brug samme rum på begge telefoner (også i Peek-appen).")
+        }
+    }
+
+    // MARK: Note-liste
+
+    private var noteSection: some View {
+        FoldSection("Note-liste", icon: "list.bullet", color: .green, id: "note",
+                    detail: model.cfg.cursorPeek ? "Til" : "Fra", open: openSet) {
+            Toggle("Note-liste", isOn: $model.cfg.cursorPeek)
+            if model.cfg.cursorPeek {
+                Picker("Send", selection: $model.cfg.cursorWord) {
+                    Text("Linjen").tag(false)
+                    Text("Ordet").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+        } footer: {
+            Text("Linjen, markøren står i, sendes til Peek. Brug en liste i Noter.")
+        }
+    }
+
+    // MARK: Ur
+
+    private var watchSection: some View {
+        FoldSection("Ur", icon: "applewatch", color: .red, id: "watch",
+                    detail: model.cfg.notify ? "Til" : "Fra", open: openSet) {
+            Toggle("Send til ur", isOn: $model.cfg.notify)
+            if model.cfg.notify {
+                HStack {
+                    Text("Emne")
+                    Spacer()
+                    Text(masked(model.cfg.topicClean)).font(.body.monospaced()).foregroundStyle(.secondary)
+                    Button("Kopiér") { copyToPasteboard(model.cfg.topicClean) }.buttonStyle(.borderless)
+                }
+                FieldRow(title: "Titel", text: $model.cfg.notifyTitle, prompt: "ingen")
+                Button("Send test") { model.testNotify() }
+                    .disabled(!model.cfg.hasTopic)
+                Link("Hent ntfy", destination: URL(string: "https://apps.apple.com/app/ntfy/id1625396347")!)
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                if !model.notifyResult.isEmpty { Text(model.notifyResult).fontWeight(.semibold) }
+                Text("Abonnér på emnet i ntfy på din anden telefon. Uret viser det, når den er låst.")
+            }
+        }
+    }
+
+    // MARK: Spøgelse
+
+    private var ghostSection: some View {
+        FoldSection("Spøgelse", icon: "wand.and.stars", color: .indigo, id: "ghost", open: openSet) {
+            TextField("Tekst", text: $model.cfg.ghostText, axis: .vertical)
+                .lineLimit(1...4)
+            ValueSlider(title: "Fart", value: $model.cfg.ghostSpeed, range: 0.5...2.5, step: 0.25,
+                        text: String(format: "%g×", model.cfg.ghostSpeed).replacingOccurrences(of: ".", with: ","))
+        } footer: {
+            Text("Tastaturet skriver teksten selv, og tasterne lyser op.")
+        }
+    }
+
+    // MARK: Genvej
+
+    private var shortcutSection: some View {
+        FoldSection("Genvej", icon: "command", color: .gray, id: "shortcut", open: openSet) {
+            FieldRow(title: "Navn", text: $model.cfg.shortcutName, prompt: "genvejens navn")
+            Toggle("Kør ved retur", isOn: $model.cfg.shortcutOnReturn)
+        } footer: {
+            Text("Genvejen får det skrevne som input.")
+        }
+    }
+
+    // MARK: Tastatur
+
+    private var keyboardSection: some View {
+        FoldSection("Tastatur", icon: "keyboard", color: .gray, id: "keyboard", open: openSet) {
+            Toggle("Forslag", isOn: $model.cfg.predictions)
+            Toggle("Autokorrektur", isOn: $model.cfg.autocorrect)
+            Toggle("Haptik", isOn: $model.cfg.haptics)
+            Toggle("Klik-lyd", isOn: $model.cfg.clicks)
+            Toggle("Popup over tasterne", isOn: $model.cfg.popups)
+            Toggle("\"DA\" på mellemrum", isOn: $model.cfg.showLang)
+            Toggle("Egen baggrund", isOn: $model.cfg.solidBackground)
+            ValueSlider(title: "Topafstand", value: $model.cfg.topTrim, range: 0...24, step: 1,
+                        text: "\(Int(model.cfg.topTrim)) pt")
+        } footer: {
+            Text("Topafstand: 16 pt flugter med Apples tastatur på iOS 26.")
+        }
+    }
+
+    // MARK: Avanceret
+
+    private var advancedSection: some View {
+        FoldSection("Avanceret", icon: "gearshape.2.fill", color: .gray, id: "advanced", open: openSet) {
+            FieldRow(title: "Relæ", text: $model.cfg.relay, mono: true)
+            FieldRow(title: "ntfy", text: $model.cfg.ntfyServer, mono: true)
+            FieldRow(title: "Emne", text: $model.cfg.ntfyTopic, mono: true)
+            LabeledContent("App Group", value: AppModel.groupShared ? "Virker" : "Ikke tilgængelig")
+            SyncRow()
+            LabeledContent("Version", value: AppModel.version)
+        } footer: {
+            Text("Synk: tryk Synk og skift til SecretKeys med 🌐, hvis App Group ikke virker.")
+        }
+    }
+}
