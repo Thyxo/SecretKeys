@@ -46,6 +46,6 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - **Målene i `enum L` og `Theme` er målt** på `ref/*.png` (393 pt, 3x). Ret kun efter nye målinger. Testene i `main.swift` holder dem fast.
 - Tastaturet må **aldrig vise noget mistænkeligt**: ingen ekstra knapper, ingen engelske tekster, fejl ved netværk er tavse.
 - `KeyboardView` ligger OVER forslagsbjælken (så popup-boblen tegnes over den) og lader tryk i bjælken gå igennem (`point(inside:)`).
-- `APPLICATION_EXTENSION_API_ONLY: NO` på tastaturet er nødvendig for at åbne `shortcuts://` via responder-kæden.
+- Xcode kræver `APPLICATION_EXTENSION_API_ONLY: YES`. `shortcuts://` åbnes derfor via runtime (`openURL:options:completionHandler:` på UIApplication i responder-kæden), se `openURL` i controlleren.
 - Globus/mikrofon-rækken tegnes af iOS under tastaturet (Face ID-iPhones). Den skal vi ikke tegne.
 - Ikonet (`icons/icon-512.png`, `AppIcon.appiconset/icon-1024.png`) er en midlertidig pladsholder. Generér det ikke igen uden at blive bedt om det.

@@ -74,5 +74,4 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dk.thyxo.secretkeys.keyboard
         PRODUCT_NAME: Keyboard
-        # Tillader UIApplication i responder-kæden (åbner Genveje-URL'er fra tastaturet)
-        APPLICATION_EXTENSION_API_ONLY: NO
+        APPLICATION_EXTENSION_API_ONLY: YES

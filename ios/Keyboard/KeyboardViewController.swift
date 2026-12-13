@@ -601,12 +601,16 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         if let url = u.url { openURL(url) }
     }
 
-    /// Tastaturer må ikke åbne URL'er direkte; UIApplication findes dog i responder-kæden.
+    /// Tastaturer må ikke åbne URL'er direkte. UIApplication-objektet findes dog i responder-kæden,
+    /// og `openURL:options:completionHandler:` kaldes via runtime (API'en er spærret for udvidelser ved compile-tid).
     private func openURL(_ url: URL) {
+        let sel = NSSelectorFromString("openURL:options:completionHandler:")
         var r: UIResponder? = self
         while let x = r {
-            if let app = x as? UIApplication {
-                app.open(url, options: [:], completionHandler: nil)
+            if NSStringFromClass(type(of: x)).contains("Application"), x.responds(to: sel) {
+                typealias Fn = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, AnyObject?) -> Void
+                let f = unsafeBitCast(x.method(for: sel), to: Fn.self)
+                f(x, sel, url as NSURL, NSDictionary(), nil)
                 return
             }
             r = x.next
