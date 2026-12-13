@@ -20,5 +20,6 @@ struct Theme {
     var blue: UIColor { Self.rgb(10, 132, 255) }
     var panel: UIColor { dark ? Self.rgb(28, 28, 30) : Self.rgb(242, 242, 247) }
     var panelRow: UIColor { dark ? Self.rgb(44, 44, 46) : .white }
+    var orange: UIColor { Self.rgb(255, 159, 10) }
     var green: UIColor { dark ? Self.rgb(48, 209, 88) : Self.rgb(52, 199, 89) }
 }

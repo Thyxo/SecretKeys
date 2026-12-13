@@ -8,7 +8,8 @@ final class AppModel: ObservableObject {
     @Published var syncCode = ""
     @Published var relayStatus: KeysRelay.Status = .off
     @Published var liveText = ""
-    @Published var history: [(at: Date, text: String, real: String)] = []
+    @Published var history: [(at: Date, text: String, real: String, cursor: Bool)] = []
+    @Published var lastTest: Date?
     @Published var lastAck = ""
 
     private let relay = KeysRelay()
@@ -67,7 +68,7 @@ final class AppModel: ObservableObject {
             if at > started || !liveText.isEmpty { liveText = text }
             if done, at > started, at != lastFinalAt, !text.isEmpty {
                 lastFinalAt = at
-                history.insert((Date(), text, k["real"] as? String ?? ""), at: 0)
+                history.insert((Date(), text, k["real"] as? String ?? "", k["cursor"] != nil), at: 0)
                 if history.count > 30 { history.removeLast() }
                 haptic.notificationOccurred(.success)
             }
@@ -88,6 +89,20 @@ final class AppModel: ObservableObject {
         }
         relay.send(["keysCmd": cmd])
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    /// Send en test-besked til rummet. Står Peek-fanen (eller Peek-appen) åben, dukker den op dér.
+    func testRelay() {
+        relay.configure(relay: cfg.relay, room: cfg.room)
+        relay.send(RelayCodec.cursorPatch("Test fra SecretKeys-appen", now: RelayCodec.nowMs()))
+        lastTest = Date()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    /// Binding til et hemmeligt greb (BarGesture → GestureAction)
+    func gestureBinding(_ g: BarGesture) -> Binding<GestureAction> {
+        Binding(get: { self.cfg.action(for: g) },
+                set: { self.cfg.gestures[g.rawValue] = $0.rawValue })
     }
 
     func clearRoom() {

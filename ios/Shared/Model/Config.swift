@@ -25,6 +25,10 @@ struct KeysConfig: Codable, Equatable {
     var autocorrect = true
     var predictions = true
     var solidBackground = false     // false = systemets baggrund (anbefalet)
+    var topTrim = 16.0              // iOS 26 lægger ~16 pt luft over tredjepartstastaturer; vi trækker den fra
+    var cursorPeek = false          // send linjen/ordet ved markøren (note-liste)
+    var cursorWord = false          // false = hele linjen, true = kun ordet
+    var gestures: [String: String] = Dictionary(uniqueKeysWithValues: GestureAction.defaults.map { ($0.key.rawValue, $0.value.rawValue) })
     var rev: Double = 0             // ms; den nyeste kopi vinder
 
     init() {}
@@ -35,6 +39,17 @@ struct KeysConfig: Codable, Equatable {
         let list = forceWords.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !list.isEmpty else { return "" }
         return list[max(0, min(forceIndex, list.count - 1))]
+    }
+
+    func action(for g: BarGesture) -> GestureAction {
+        GestureAction(rawValue: gestures[g.rawValue] ?? "") ?? GestureAction.defaults[g] ?? .none
+    }
+
+    /// Den fulde adresse, tastaturet sender til (vises i appen og i tastaturets info-menu)
+    var endpoint: String {
+        var r = relay.trimmingCharacters(in: .whitespaces)
+        while r.hasSuffix("/") { r.removeLast() }
+        return r + "/r/" + (hasRoom ? roomClean : "<rum>")
     }
 
     var roomClean: String { Self.clean(room) }
@@ -71,6 +86,7 @@ struct KeysConfig: Codable, Equatable {
         case relay, room, peek, peekOnClose, forceWords, forceIndex, liveForce, forceArmed, forceOneShot, forceSpace
         case ghostText, ghostSpeed, shortcutName, shortcutOnReturn, injectAction
         case popups, haptics, clicks, showLang, autocorrect, predictions, solidBackground, rev
+        case topTrim, cursorPeek, cursorWord, gestures
     }
 
     init(from decoder: Decoder) throws {
@@ -88,6 +104,8 @@ struct KeysConfig: Codable, Equatable {
         showLang = v(.showLang, d.showLang); autocorrect = v(.autocorrect, d.autocorrect)
         predictions = v(.predictions, d.predictions); solidBackground = v(.solidBackground, d.solidBackground)
         rev = v(.rev, d.rev)
+        topTrim = v(.topTrim, d.topTrim); cursorPeek = v(.cursorPeek, d.cursorPeek)
+        cursorWord = v(.cursorWord, d.cursorWord); gestures = v(.gestures, d.gestures)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -103,5 +121,7 @@ struct KeysConfig: Codable, Equatable {
         try c.encode(showLang, forKey: .showLang); try c.encode(autocorrect, forKey: .autocorrect)
         try c.encode(predictions, forKey: .predictions); try c.encode(solidBackground, forKey: .solidBackground)
         try c.encode(rev, forKey: .rev)
+        try c.encode(topTrim, forKey: .topTrim); try c.encode(cursorPeek, forKey: .cursorPeek)
+        try c.encode(cursorWord, forKey: .cursorWord); try c.encode(gestures, forKey: .gestures)
     }
 }

@@ -13,6 +13,12 @@ struct SecretKeysApp: App {
                     .tabItem { Label("Effekter", systemImage: "wand.and.stars") }
                 PeekView()
                     .tabItem { Label("Peek", systemImage: "eye") }
+                GuideView()
+                    .tabItem { Label("Guide", systemImage: "book") }
+            }
+            .onAppear { DispatchQueue.main.async { KeyboardDismisser.shared.install() } }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                KeyboardDismisser.shared.install()
             }
             .environmentObject(model)
             .preferredColorScheme(.dark)

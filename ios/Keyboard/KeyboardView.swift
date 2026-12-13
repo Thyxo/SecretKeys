@@ -32,6 +32,21 @@ protocol KeyboardViewDelegate: AnyObject {
     func keyMoved(_ k: KeyDef, dx: CGFloat)
 }
 
+/// De ægte iOS-ikoner, klippet ud af ref-screenshots (3x, hele tasten, glyfen står præcis hvor iOS tegner den).
+/// Bruges som skabeloner og farves med tekstfarven. Emoji er udfyldt i mørk og kontur i lys tilstand.
+enum KeyIcons {
+    private static var cache: [String: UIImage] = [:]
+    static func image(_ base: String, dark: Bool) -> UIImage? {
+        let name = dark ? base : base + "-light"
+        if let i = cache[name] { return i }
+        let b = Bundle(for: KeyCap.self)
+        let img = (UIImage(named: name, in: b, with: nil) ?? UIImage(named: base, in: b, with: nil))?
+            .withRenderingMode(.alwaysTemplate)
+        if let img { cache[name] = img }
+        return img
+    }
+}
+
 /// Én tast
 final class KeyCap: UIView {
     let label = UILabel()
@@ -59,7 +74,8 @@ final class KeyCap: UIView {
         super.layoutSubviews()
         label.frame = bounds.insetBy(dx: 2, dy: 0).offsetBy(dx: 0, dy: def.isChar ? -1 : 0)
         icon.frame = bounds
-        lang.frame = CGRect(x: 0, y: bounds.height - 17, width: bounds.width - 10, height: 13)
+        // "DA": målt 274–284 × 757,7–766,7 pt (højre kant 5,6 pt fra tastens kant, bund 6,3 pt over)
+        lang.frame = CGRect(x: 0, y: bounds.height - 6.3 - 12, width: bounds.width - 5.6, height: 12)
     }
 }
 
@@ -83,12 +99,12 @@ final class KeyPopup: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(key r: CGRect, text: String, theme: Theme, in bounds: CGRect) {
+    func show(key r: CGRect, text: String, theme: Theme, in bounds: CGRect, top: CGFloat = 0) {
         frame = bounds
         let bw = r.width + 24, bh: CGFloat = 54
         var body = CGRect(x: r.midX - bw / 2, y: r.minY + 6 - bh, width: bw, height: bh)
         body.origin.x = max(1, min(bounds.width - bw - 1, body.minX))
-        body.origin.y = max(0, body.minY)
+        body.origin.y = max(top, body.minY)
         let p = UIBezierPath(roundedRect: body, cornerRadius: 12)
         p.append(UIBezierPath(roundedRect: r, cornerRadius: L.radius))
         let neck = UIBezierPath()
@@ -100,6 +116,7 @@ final class KeyPopup: UIView {
         p.append(neck)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         shape.path = p.cgPath
+        shape.shadowPath = p.cgPath      // uden shadowPath renderes skyggen offscreen ved hvert tryk (langsomt)
         shape.fillColor = theme.key.cgColor
         shape.shadowOpacity = theme.dark ? 0.5 : 0.28
         CATransaction.commit()
@@ -116,12 +133,14 @@ final class KeyPopup: UIView {
 final class KeyboardView: UIView, UIInputViewAudioFeedback {
     weak var delegate: KeyboardViewDelegate?
 
-    var theme = Theme(dark: false) { didSet { if theme.dark != oldValue.dark { restyle() } } }
+    var theme = Theme(dark: false) { didSet { if theme.dark != oldValue.dark { updateLabels(); restyle() } } }
     var mode: Layer = .letters { didSet { if mode != oldValue { rebuild() } } }
     var shift: ShiftState = .off { didSet { if shift != oldValue { updateLabels() } } }
     var returnLook = ReturnLook() { didSet { if returnLook != oldValue { updateLabels(); restyle() } } }
-    var showLang = true { didSet { updateLabels() } }
+    var showLang = true { didSet { if showLang != oldValue { updateLabels() } } }
     var popupsEnabled = true
+    /// Øverste y (i denne views koordinater), som popup-boblen må gå op til (tastaturets synlige top)
+    var topLimit: CGFloat = 0
     var trackpad = false { didSet { UIView.animate(withDuration: 0.15) { self.caps.forEach { $0.label.alpha = self.trackpad ? 0 : 1; $0.icon.alpha = self.trackpad ? 0 : 1 } } } }
 
     private(set) var defs: [KeyDef] = []
@@ -187,9 +206,10 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                 c.label.text = label(for: c.def)
                 c.label.font = .systemFont(ofSize: s.count > 1 ? 19 : CGFloat(L.letterFont), weight: .regular)
             case .shift:
-                c.icon.image = symbol(shift == .locked ? "capslock.fill" : (shift == .on ? "shift.fill" : "shift"), 18, .medium)
+                c.icon.image = shift == .locked ? symbol("capslock.fill", 19.5, .medium)
+                    : KeyIcons.image(shift == .on ? "key-shift-on" : "key-shift-off", dark: theme.dark || shift == .off)
             case .delete:
-                c.icon.image = symbol("delete.left", 18)
+                c.icon.image = KeyIcons.image("key-delete", dark: theme.dark)
             case .toNumbers:
                 c.label.text = "123"; c.label.font = .systemFont(ofSize: CGFloat(L.smallFont))
             case .toLetters:
@@ -197,17 +217,17 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             case .toSymbols:
                 c.label.text = "#+="; c.label.font = .systemFont(ofSize: CGFloat(L.smallFont))
             case .emoji:
-                c.icon.image = symbol("face.smiling", 21)
+                c.icon.image = KeyIcons.image("key-emoji", dark: theme.dark)
             case .space:
                 if showLang {
                     c.lang.text = "DA"
-                    c.lang.font = .systemFont(ofSize: 10, weight: .semibold, width: .condensed)
+                    c.lang.font = .systemFont(ofSize: 12.5, weight: .semibold, width: .condensed)
                 }
             case .ret:
                 if let t = returnLook.title {
                     c.label.text = t; c.label.font = .systemFont(ofSize: CGFloat(L.smallFont))
                 } else {
-                    c.icon.image = symbol("return.left", 18)
+                    c.icon.image = KeyIcons.image("key-return", dark: theme.dark)
                 }
             }
             c.setNeedsLayout()
@@ -234,7 +254,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     func press(_ k: KeyDef) {
         guard let c = cap(k) else { return }
         if popupsEnabled, k.isChar, k.kind != .space, !trackpad {
-            popup.show(key: c.frame, text: label(for: k), theme: theme, in: bounds)
+            popup.show(key: c.frame, text: label(for: k), theme: theme, in: bounds, top: topLimit)
             c.alpha = 0.001          // boblen dækker tasten
         } else {
             paint(c, pressed: true)
@@ -265,8 +285,9 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         for t in touches {
             let p = t.location(in: self)
             guard let k = Keyboard.hit(defs, x: Double(p.x), y: Double(p.y)) else { continue }
-            // Hurtig skrivning: et nyt tryk afslutter de bogstaver, der stadig holdes nede
-            for (ot, v) in active where v.key.isChar {
+            // Hurtig skrivning: et nyt tryk afslutter de taster, der stadig holdes nede (som iOS).
+            // Slet og shift har allerede virket ved tryk ned; mellemrum i trackpad-tilstand slippes ikke.
+            for (ot, v) in active where v.key.kind != .delete && v.key.kind != .shift && !(v.key.kind == .space && trackpad) {
                 active[ot] = nil
                 release(v.key)
                 delegate?.keyUp(v.key)

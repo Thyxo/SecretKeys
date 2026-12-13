@@ -2,19 +2,20 @@ import UIKit
 
 /// SecretKeys-tastaturet. Ligner det danske iOS 26-tastatur og har skjulte funktioner:
 ///  • Peek: det skrevne sendes live til relæet (Peek-appen / SecretKeys-appen på en anden telefon).
+///  • Markør-peek: linjen/ordet, som markøren står i (fx i en note-liste), sendes.
 ///  • Force: hvert tastetryk skriver næste bogstav i force-ordet.
 ///  • Spøgelse: tastaturet skriver selv en tekst med lysende taster.
 ///  • Genvej: kør en iOS-genvej (evt. med det skrevne som input).
 ///
-/// Hemmelige greb (ingen synlige knapper):
-///  hold 😀 0,8 s = force til/fra · hold ⏎ 0,8 s = spøgelse · hold 123 1,2 s = hemmelig menu
-///  hold ⇧ 1 s = panik (alt fra) · hold venstre del af forslagsbjælken 0,8 s = kør genvej
+/// Hemmelig styring sker KUN på forslagsbjælken (swipe ned på et af de tre ord, eller hen over bjælken).
+/// Hvad hvert greb gør, vælges i appen (`KeysConfig.gestures`). Standard:
+///  ↓ 1. ord = force til/fra · ↓ 2. ord = værktøjslinje · ↓ 3. ord = spøgelse · → = næste force-ord · ← = panik
 final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate {
     private var cfg = KeysConfig()
     private let bg = UIView()
     private let bar = SuggestionBar()
     private let keys = KeyboardView()
-    private let panel = SecretPanel()
+    private let info = InfoPanel()
     private let emoji = EmojiPanel()
     private var heightC: NSLayoutConstraint?
 
@@ -24,7 +25,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
 
     private var force: ForceEngine?
     private var realTyped = ""
-    private var shift: ShiftState = .off { didSet { keys.shift = shift } }
+    private var shift: ShiftState = .off { didSet { if shift != oldValue { keys.shift = shift } } }
     private var lastShiftTap: Date?
     private var lastSpace: Date?
     private var holdTimer: Timer?
@@ -35,9 +36,15 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private var ghostSteps: [Ghost.Step] = []
     private var ghostTimer: Timer?
     private var peekWork: DispatchWorkItem?
+    private var suggestWork: DispatchWorkItem?
+    private var cursorWork: DispatchWorkItem?
     private var lastPeek = ""
     private var lastDone = ""
+    private var lastCursor = ""
+    private var lastSent = ""
     private var lastImportRev: Double = -1
+    private var touchFixDone = false
+    private var styledDark: Bool?
 
     private enum EditTarget { case forceWord, room }
     private var editTarget: EditTarget?
@@ -55,6 +62,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private var fullText: String { before + (proxy.selectedText ?? "") + after }
     private var canNetwork: Bool { hasFullAccess && cfg.hasRoom }
     private var forcing: Bool { cfg.forceArmed && force.map { !$0.isDone } == true }
+    private var trim: CGFloat { CGFloat(max(0, min(30, cfg.topTrim))) }
 
     private var autoCap: TextRules.AutoCap {
         switch proxy.autocapitalizationType {
@@ -74,9 +82,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         view.addSubview(bar)
         view.addSubview(keys)
         view.addSubview(emoji)
-        view.addSubview(panel)
+        view.addSubview(info)
         emoji.isHidden = true
-        panel.isHidden = true
+        info.isHidden = true
         bg.isUserInteractionEnabled = false
         bg.layer.cornerRadius = 26
         bg.layer.cornerCurve = .continuous
@@ -84,14 +92,15 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
 
         keys.delegate = self
         bar.onTap = { [weak self] s in self?.pick(s) }
-        bar.onHold = { [weak self] z in self?.barHold(z) }
+        bar.onGesture = { [weak self] g in self?.gesture(g) }
+        bar.onTool = { [weak self] t in self?.tool(t) }
         bar.onEditDone = { [weak self] ok in self?.finishEdit(save: ok) }
-        panel.onAction = { [weak self] a in self?.panelAction(a) }
+        info.onAction = { [weak self] a in self?.infoAction(a) }
         emoji.onEmoji = { [weak self] e in self?.feedback(); self?.proxy.insertText(e); self?.afterEdit() }
         emoji.onABC = { [weak self] in self?.emoji.isHidden = true; self?.keys.isHidden = false }
         emoji.onDelete = { [weak self] in self?.feedback(); self?.deleteOne() }
 
-        let h = view.heightAnchor.constraint(equalToConstant: CGFloat(L.height))
+        let h = view.heightAnchor.constraint(equalToConstant: CGFloat(L.height) - trim)
         h.priority = UILayoutPriority(999)
         h.isActive = true
         heightC = h
@@ -101,18 +110,23 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let b = view.bounds
-        bg.frame = b
-        bar.frame = CGRect(x: 0, y: 0, width: b.width, height: CGFloat(L.barH))
-        keys.frame = b
-        let lower = CGRect(x: 0, y: CGFloat(L.barH), width: b.width, height: max(0, b.height - CGFloat(L.barH)))
+        let t = trim
+        // Alt tegnes `trim` pt højere oppe: iOS 26 lægger selv luft over tredjepartstastaturer.
+        bg.frame = CGRect(x: 0, y: -t, width: b.width, height: b.height + t)
+        bar.frame = CGRect(x: 0, y: -t, width: b.width, height: CGFloat(L.barH))
+        keys.frame = CGRect(x: 0, y: -t, width: b.width, height: CGFloat(L.height))
+        keys.topLimit = t
+        let lowerY = CGFloat(L.barH) - t
+        let lower = CGRect(x: 0, y: lowerY, width: b.width, height: max(0, b.height - lowerY))
         emoji.frame = lower
-        panel.frame = lower.insetBy(dx: 4, dy: 0)
+        info.frame = CGRect(x: 4, y: max(0, lowerY - 8), width: b.width - 8, height: max(0, b.height - lowerY + 6))
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        cfg = Store.load()
+        reloadConfig()
         realTyped = ""
+        lastCursor = ""
         importSyncCode()
         applyAppearance()
         refresh()
@@ -121,6 +135,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        removeTouchDelays()
         importSyncCode()
         applyAppearance()
         refresh()
@@ -132,6 +147,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         stopGhost()
         holdTimer?.invalidate(); repeatTimer?.invalidate()
         keys.cancelAll()
+        bar.hideToolbar()
+        info.isHidden = true
         relay.stop()
         relayKey = ""
     }
@@ -145,11 +162,38 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             if var f = force, f.index > 0, !f.isDone { f.reset(); force = f }   // nyt/tømt felt: start forfra
         }
         refresh()
+        scheduleCursorPeek()
+    }
+
+    override func selectionDidChange(_ textInput: UITextInput?) {
+        super.selectionDidChange(textInput)
+        updateAutoShift()
+        scheduleSuggestions()
+        scheduleCursorPeek()
     }
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
         applyAppearance()
+    }
+
+    /// iOS forsinker tryk nær skærmkanten (systemets kant-greb). Det gør hurtig skrivning træg på Q/A/P/Å/Ø.
+    /// Slå forsinkelsen fra på vinduets og forældrenes greb (kendt løsning fra tredjepartstastaturer).
+    private func removeTouchDelays() {
+        guard !touchFixDone, let w = view.window else { return }
+        touchFixDone = true
+        var v: UIView? = view
+        while let x = v {
+            x.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false }
+            v = x.superview
+        }
+        w.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false }
+    }
+
+    private func reloadConfig() {
+        cfg = Store.load()
+        heightC?.constant = CGFloat(L.height) - trim
+        view.setNeedsLayout()
     }
 
     // MARK: Udseende og tilstand
@@ -158,9 +202,12 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         let app = proxy.keyboardAppearance
         let dark = app == .dark || (app != .light && traitCollection.userInterfaceStyle == .dark)
         let t = Theme(dark: dark)
-        keys.theme = t
-        bar.theme = t
-        emoji.style(t)
+        if styledDark != dark {
+            styledDark = dark
+            keys.theme = t
+            bar.theme = t
+            emoji.style(t)
+        }
         bg.backgroundColor = cfg.solidBackground ? t.background : .clear
         keys.popupsEnabled = cfg.popups
         keys.showLang = cfg.showLang
@@ -178,11 +225,22 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         shift = keys.mode == .letters && TextRules.shouldCapitalize(before, autoCap) ? .on : .off
     }
 
-    /// Efter hver ændring: forslag, auto-shift, returtast og peek
+    /// Efter hver tast: kun det billige med det samme (shift, returtast). Forslag og peek kommer lidt efter,
+    /// så hurtig skrivning ikke venter på stavekontrollen.
     private func afterEdit(peek: Bool = true) {
-        applyAppearance()
-        refresh()
+        updateAutoShift()
+        if proxy.enablesReturnKeyAutomatically == true {
+            keys.returnLook = ReturnLook.from(proxy.returnKeyType ?? .default, enabled: proxy.hasText)
+        }
+        scheduleSuggestions()
         if peek { schedulePeek() }
+    }
+
+    private func scheduleSuggestions() {
+        suggestWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.updateSuggestions() }
+        suggestWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: w)
     }
 
     private func feedback() {
@@ -215,13 +273,6 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             startRepeat()
         case .shift:
             shiftTap()
-            startHold(1.0) { [weak self] in self?.panic() }
-        case .emoji:
-            startHold(0.8) { [weak self] in self?.toggleForce() }
-        case .ret:
-            startHold(0.8) { [weak self] in guard let self else { return }; self.startGhost(self.cfg.ghostText) }
-        case .toNumbers where keys.mode == .letters:
-            startHold(1.2) { [weak self] in self?.openPanel() }
         case .space:
             startHold(0.45) { [weak self] in
                 guard let self else { return }
@@ -338,10 +389,11 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         if forcing && cfg.forceSpace {
             typeText(" ")
         } else {
-            if cfg.autocorrect, !forcing, let c = candidate { replaceCurrentWord(with: c) }
+            if cfg.autocorrect, !forcing, let c = candidate, TextRules.currentWord(before).count > 1 { replaceCurrentWord(with: c) }
             proxy.insertText(" ")
             realTyped += " "
         }
+        candidate = nil
         lastSpace = Date()
         if keys.mode != .letters { keys.mode = .letters }
         afterEdit()
@@ -356,6 +408,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         if var f = force, cfg.forceArmed, f.index > 0 { f.back(); force = f }
         proxy.deleteBackward()
         if !realTyped.isEmpty { realTyped.removeLast() }
+        candidate = nil
         afterEdit()
     }
 
@@ -366,6 +419,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         proxy.insertText("\n")
         if cfg.shortcutOnReturn { runShortcut(input: text) }
         realTyped = ""
+        candidate = nil
         afterEdit(peek: false)
     }
 
@@ -404,9 +458,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         var list = [Suggestion(text: w, shown: TextRules.quoted(w), kind: .keepTyped)]
         var others: [String] = []
         let miss = checker.rangeOfMisspelledWord(in: w, range: r, startingAt: 0, wrap: false, language: lang)
-        if miss.location != NSNotFound {
+        if miss.location != NSNotFound, w.count > 1 {
             let g = (checker.guesses(forWordRange: r, in: w, language: lang) ?? []).map { TextRules.matchCase($0, like: w) }
-            if let first = g.first, w.count > 1, cfg.autocorrect, !forcing {
+            if let first = g.first, cfg.autocorrect, !forcing {
                 candidate = first
                 list.append(Suggestion(text: first, shown: first, kind: .replace, highlighted: true))
                 others = Array(g.dropFirst())
@@ -431,11 +485,53 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         case .predict: proxy.insertText(s.text + " ")
         }
         realTyped += " "
+        candidate = nil
         afterEdit()
     }
 
-    private func barHold(_ z: SuggestionBar.Zone) {
-        if z == .left { runShortcut(input: fullText) }
+    // MARK: Hemmelige greb og værktøjslinje
+
+    private func gesture(_ g: BarGesture) {
+        perform(cfg.action(for: g))
+    }
+
+    private func perform(_ a: GestureAction) {
+        switch a {
+        case .none: break
+        case .force: toggleForce()
+        case .nextWord: nextForceWord()
+        case .peek: cfg.peek.toggle(); save(); signal(cfg.peek)
+        case .cursor: cfg.cursorPeek.toggle(); lastCursor = ""; save(); signal(cfg.cursorPeek)
+        case .ghost: startGhost(cfg.ghostText)
+        case .toolbar: openToolbar()
+        case .info: openInfo()
+        case .shortcut: runShortcut(input: fullText)
+        case .panic: panic()
+        }
+        if bar.toolbarOpen { openToolbar() }    // opdatér farverne
+    }
+
+    private func toolStates() -> [ToolItem: Bool] {
+        [.force: cfg.forceArmed, .peek: cfg.peek && canNetwork, .cursor: cfg.cursorPeek, .info: false]
+    }
+
+    private func openToolbar() {
+        stopGhost()
+        bar.showToolbar(toolStates())
+    }
+
+    private func tool(_ t: ToolItem) {
+        feedback()
+        switch t {
+        case .close: bar.hideToolbar(); info.isHidden = true
+        case .force: perform(.force)
+        case .nextWord: perform(.nextWord); bar.flashMessage("→ \(cfg.forceWord)", seconds: 1.2); bar.hideToolbar()
+        case .peek: perform(.peek)
+        case .cursor: perform(.cursor)
+        case .ghost: bar.hideToolbar(); perform(.ghost)
+        case .shortcut: bar.hideToolbar(); perform(.shortcut)
+        case .info: info.isHidden ? openInfo() : (info.isHidden = true)
+        }
     }
 
     // MARK: Force
@@ -446,6 +542,17 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         ensureForce()
         save()
         signal(cfg.forceArmed)
+    }
+
+    private func nextForceWord() {
+        let list = cfg.forceWords.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard !list.isEmpty else { return }
+        cfg.liveForce = ""
+        cfg.forceIndex = (cfg.forceIndex + 1) % list.count
+        force = nil
+        ensureForce()
+        save()
+        signal(true)
     }
 
     private func forceFinished() {
@@ -459,9 +566,11 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private func panic() {
         cfg.forceArmed = false
         cfg.liveForce = ""
+        cfg.cursorPeek = false
         force = nil
         stopGhost()
-        closePanel()
+        info.isHidden = true
+        bar.hideToolbar()
         if editTarget != nil { finishEdit(save: false) }
         save()
         shift = .off
@@ -474,7 +583,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private func startGhost(_ text: String) {
         stopGhost()
         guard !text.isEmpty else { return }
-        closePanel()
+        info.isHidden = true
+        bar.hideToolbar()
         if keys.mode != .letters { keys.mode = .letters }
         ghostSteps = Ghost.schedule(text, speed: cfg.ghostSpeed)
         nextGhost()
@@ -523,7 +633,25 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             guard t != lastPeek else { return }
         }
         lastPeek = t
+        if !t.isEmpty { lastSent = t }
         relay.send(RelayCodec.peekPatch(text: t, real: realTyped, done: done, now: RelayCodec.nowMs()))
+    }
+
+    /// Markør-peek: når markøren har stået stille 0,6 s på en linje (fx i en note-liste), sendes linjen/ordet.
+    private func scheduleCursorPeek() {
+        guard cfg.cursorPeek, canNetwork else { return }
+        cursorWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let b = self.before, a = self.after
+            let v = self.cfg.cursorWord ? TextRules.word(before: b, after: a) : TextRules.line(before: b, after: a)
+            guard !v.isEmpty, v != self.lastCursor, !v.contains(KeysConfig.syncPrefix) else { return }
+            self.lastCursor = v
+            self.lastSent = v
+            self.relay.send(RelayCodec.cursorPatch(v, now: RelayCodec.nowMs()))
+        }
+        cursorWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
     }
 
     private func startRelay() {
@@ -578,6 +706,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         guard t.contains(KeysConfig.syncPrefix), let c = KeysConfig.fromSyncText(t), c.rev != lastImportRev else { return }
         lastImportRev = c.rev
         cfg = Store.save(c, bump: false)
+        heightC?.constant = CGFloat(L.height) - trim
+        view.setNeedsLayout()
         force = nil
         relayKey = ""
         startRelay()
@@ -618,29 +748,37 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         extensionContext?.open(url, completionHandler: nil)
     }
 
-    // MARK: Hemmelig menu
+    // MARK: Info-menu
 
-    private func openPanel() {
+    private func openInfo() {
         stopGhost()
         emoji.isHidden = true
         keys.isHidden = false
-        panel.render(cfg, theme: keys.theme, relay: hasFullAccess ? relayStatus.rawValue : "kræver fuld adgang",
-                     fullAccess: hasFullAccess, sharedGroup: Store.hasSharedGroup)
-        panel.isHidden = false
-        signal(true)
+        info.render(cfg, theme: keys.theme,
+                    relay: hasFullAccess ? (cfg.hasRoom ? statusText(relayStatus) : "intet rum") : "kræver fuld adgang",
+                    fullAccess: hasFullAccess, sharedGroup: Store.hasSharedGroup, lastSent: lastSent)
+        info.isHidden = false
+        if !bar.toolbarOpen { openToolbar() }
     }
 
-    private func closePanel() { panel.isHidden = true }
+    private func statusText(_ s: KeysRelay.Status) -> String {
+        switch s {
+        case .online: return "forbundet"
+        case .connecting: return "forbinder …"
+        case .offline: return "offline"
+        case .off: return "slukket"
+        }
+    }
 
-    private func panelAction(_ a: SecretPanel.Action) {
+    private func infoAction(_ a: InfoPanel.Action) {
         feedback()
         switch a {
         case .toggleForce:
             cfg.forceArmed.toggle(); force = nil; ensureForce()
         case .togglePeek:
             cfg.peek.toggle()
-        case .togglePopups:
-            cfg.popups.toggle(); keys.popupsEnabled = cfg.popups
+        case .toggleCursor:
+            cfg.cursorPeek.toggle(); lastCursor = ""
         case .selectWord(let i):
             cfg.forceIndex = i; cfg.liveForce = ""; force = nil; ensureForce()
         case .newWord:
@@ -649,30 +787,29 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         case .editRoom:
             startEdit(.room, initial: cfg.room)
             return
-        case .ghostNow:
-            save()
-            closePanel()
-            startGhost(cfg.ghostText)
-            return
-        case .shortcutNow:
-            closePanel()
-            runShortcut(input: fullText)
-            return
+        case .sendTest:
+            guard canNetwork else { bar.flashMessage(hasFullAccess ? "Intet rum valgt" : "Kræver fuld adgang"); return }
+            let t = "Test fra SecretKeys"
+            lastSent = t
+            relay.send(RelayCodec.cursorPatch(t, now: RelayCodec.nowMs()))
+            bar.flashMessage("Sendt til \(cfg.roomClean)", seconds: 1.5)
         case .reset:
             cfg.forceArmed = false; cfg.liveForce = ""; force = nil; stopGhost()
         case .close:
             save()
-            closePanel()
+            info.isHidden = true
+            bar.hideToolbar()
             return
         }
         save()
-        openPanel()
+        openInfo()
     }
 
     private func startEdit(_ t: EditTarget, initial: String) {
         editTarget = t
         editBuffer = initial
-        closePanel()
+        info.isHidden = true
+        bar.hideToolbar()
         keys.mode = .letters
         shift = t == .forceWord ? .on : .off
         bar.showEditing(editBuffer)
@@ -699,6 +836,6 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             startRelay()
         }
         refresh()
-        openPanel()
+        openInfo()
     }
 }

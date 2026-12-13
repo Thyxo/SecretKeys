@@ -62,16 +62,14 @@ struct SetupView: View {
                     Text("3 · Prøv det")
                 } footer: {
                     Text("""
-                    Hemmelige greb på tastaturet:
-                    • Hold 😀 0,8 s: force til/fra (1 tik = til, 2 tik = fra)
-                    • Hold ⏎ 0,8 s: spøgelsen skriver din tekst
-                    • Hold 123 1,2 s: hemmelig menu
-                    • Hold ⇧ 1 s: panik (alt fra)
-                    • Hold venstre del af forslagsbjælken: kør din genvej
+                    Hemmelige greb på forslagsbjælken:
+                    \(BarGesture.allCases.map { "• \($0.label): \(model.cfg.action(for: $0).label)" }.joined(separator: "\n"))
+                    Tryk udenfor eller træk ned for at lukke tastaturet. Se Guide-fanen.
                     """)
                 }
             }
             .navigationTitle("SecretKeys")
+            .dismissableKeyboard()
             .onAppear { added = AppModel.keyboardAdded; syncField = model.syncCode }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 added = AppModel.keyboardAdded

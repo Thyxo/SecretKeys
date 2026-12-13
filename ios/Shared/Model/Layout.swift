@@ -19,7 +19,7 @@ enum L {
     static let returnW = 89.5
     static let row4Gap = 6.0
     static let letterFont = 22.0
-    static let smallFont = 17.0     // 123, ABC, #+=
+    static let smallFont = 18.0     // 123, ABC, #+= (målt: "123" 27×13 pt)
     static let barFont = 17.0
     static var height: Double { barH + 3 * rowPitch + keyH + bottomPad }   // 259
 }

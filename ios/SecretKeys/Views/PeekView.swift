@@ -27,6 +27,8 @@ struct PeekView: View {
                         Circle().fill(statusColor).frame(width: 8, height: 8)
                         Text("Live · rum \(model.cfg.roomClean)")
                     }
+                } footer: {
+                    Text(model.cfg.endpoint).font(.system(.caption2, design: .monospaced))
                 }
 
                 Section {
@@ -59,6 +61,7 @@ struct PeekView: View {
                                 Text(h.text).font(.headline)
                                 HStack {
                                     Text(h.at, style: .time)
+                                    if h.cursor { Text("· markør") }
                                     if !h.real.isEmpty && h.real != h.text { Text("· tastet: \(h.real)") }
                                 }
                                 .font(.caption).foregroundStyle(.secondary)
@@ -68,10 +71,12 @@ struct PeekView: View {
                 }
 
                 Section {
+                    Button("Send test til rummet") { model.testRelay() }
                     Button("Ryd rummet", role: .destructive) { model.clearRoom() }
                 }
             }
             .navigationTitle("Peek")
+            .dismissableKeyboard()
             .onAppear { model.listen() }
             .onDisappear { model.stopListening() }
         }

@@ -18,22 +18,22 @@ Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md, guides/
 
 - `ios/Shared/Model/` – ren Swift (kun Foundation), testes: `Layout` (målte tal i `enum L`, taster pr. lag, hit-test), `Force` (`ForceEngine`, `Ghost`, `SeededRNG`), `TextRules` (auto-stort, dobbelt mellemrum, næste-ord-tabel), `Config` (`KeysConfig` + synk-kode `SK1:`), `RelayCodec` (felter og kommandoer), `SSEParser` (fra Fake Google).
 - `ios/Shared/Relay/` – `Store` (UserDefaults + App Group, nyeste `rev` vinder), `KeysRelay` (SSE + POST).
-- `ios/Keyboard/` – `KeyboardViewController` (al logik), `KeyboardView` (taster, popup, berøring), `SuggestionBar`, `Panels` (hemmelig menu, emoji), `Theme` (målte farver).
-- `ios/SecretKeys/` – SwiftUI-app: Opsæt (tilføj tastatur, synk-kode, testfelt), Effekter (indstillinger), Peek (modtager + send kommandoer).
+- `ios/Keyboard/` – `KeyboardViewController` (al logik), `KeyboardView` (taster, popup, berøring), `SuggestionBar`, `Panels` (info-menu, emoji), `Theme` (målte farver).
+- `ios/SecretKeys/` – SwiftUI-app: Opsæt (tilføj tastatur, synk-kode, testfelt), Effekter (indstillinger), Peek (modtager + send kommandoer), Guide (peek, endpoint, note-liste, greb). Tryk udenfor lukker tastaturet (`KeyboardDismisser`).
 
 ## Relæ-felter (tilføj kun, ændr aldrig)
 
-Skriver: `googleLive {q,at,done}` mens der skrives, `google {q,at,via:"keys"}` ved retur/luk, `keys {text,real,at,done}`, `injectAck {id,at}`.
+Skriver: `googleLive {q,at,done}` mens der skrives, `google {q,at,via:"keys"|"cursor"}` ved retur/luk eller markør-peek, `keys {text,real,at,done,cursor?}`, `injectAck {id,at}`.
 Læser: `inject {id,q,at}` (Peek-appens Send → force/spøgelse/indsæt efter `injectAction`), `keysCmd {id,at,force|ghost|insert|arm}` (SecretKeys-appen).
 En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under 15 min gammel.
 
 ## Hemmelig styring (tastaturet)
 
-- Hold 😀 0,8 s: force til/fra (haptik: 1 tik = til, 2 = fra).
-- Hold ⏎ 0,8 s: spøgelses-skrivning af `ghostText`.
-- Hold 123 1,2 s: hemmelig menu (force, peek, popup, force-ord, rum, spøgelse, genvej, nulstil).
-- Hold ⇧ 1 s: panik (force og spøgelse fra).
-- Hold venstre tredjedel af forslagsbjælken 0,8 s: kør genvejen.
+- Kun swipes på forslagsbjælken (`BarGesture` i `Gestures.swift`, kortlægning i `KeysConfig.gestures`, vælges i appen). Ingen hold-greb på tasterne (kun mellemrum = trackpad).
+- Standard: ↓ 1. ord = force (1 tik til, 2 fra), ↓ 2. ord = værktøjslinje, ↓ 3. ord = spøgelse, → = næste force-ord, ← = panik.
+- Værktøjslinjen (`ToolItem` i `SuggestionBar`) glider ind over forslagene: ✕, force, næste ord, peek, markør-peek, spøgelse, genvej, ⓘ info. Orange = til.
+- Info-menuen (`InfoPanel`) viser endpoint, status, sidst sendt, force-ord, rum, test og et greb-overblik.
+- Markør-peek (`cursorPeek`): `selectionDidChange` → 0,6 s → linjen/ordet (`TextRules.line/word`, punkttegn fjernet) sendes med `RelayCodec.cursorPatch` (`google.via:"cursor"`, `keys.cursor`).
 
 ## Synk mellem app og tastatur
 
@@ -43,6 +43,9 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 
 ## Nemme at ødelægge
 
+- `topTrim` (standard 16 pt): iOS 26 lægger luft over tredjepartstastaturer. Viewet er `L.height − topTrim` højt, og bjælke + taster tegnes `topTrim` over toppen. Justeres i appen.
+- Tast-ikonerne (⇧, ⌫, emoji, ⏎) er skabeloner klippet fra `ref/`-screenshots (`ios/Keyboard/Resources/key-*@3x.png`, `-light` = lys tilstand). Brug ikke SF Symbols i stedet.
+- Hurtig skrivning: tung logik (stavekontrol, peek) er debounced; `removeTouchDelays()` slår systemets kant-forsinkelse fra. Læg ikke arbejde i `afterEdit()`.
 - **Målene i `enum L` og `Theme` er målt** på `ref/*.png` (393 pt, 3x). Ret kun efter nye målinger. Testene i `main.swift` holder dem fast.
 - Tastaturet må **aldrig vise noget mistænkeligt**: ingen ekstra knapper, ingen engelske tekster, fejl ved netværk er tavse.
 - `KeyboardView` ligger OVER forslagsbjælken (så popup-boblen tegnes over den) og lader tryk i bjælken gå igennem (`point(inside:)`).

@@ -14,10 +14,46 @@ struct EffectsView: View {
                         .autocorrectionDisabled()
                     Toggle("Peek (send det skrevne)", isOn: $model.cfg.peek)
                     Toggle("Send som færdig når tastaturet lukkes", isOn: $model.cfg.peekOnClose)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Sendes til").font(.caption).foregroundStyle(.secondary)
+                        Text(model.cfg.endpoint)
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                    }
                 } header: {
                     Text("Peek")
                 } footer: {
-                    Text("Samme relæ som Fake Google, Bio og Mosaik. Brug samme rum i Peek-appen (eller Peek-fanen her på en anden telefon). Retur sender `google.q`, så Bio kan sætte tanken i din Instagram-bio.")
+                    Text("Samme relæ som Fake Google, Bio og Mosaik. Brug samme rum i Peek-appen (eller Peek-fanen her på en anden telefon). Retur sender `google.q`, så Bio kan sætte tanken i din Instagram-bio. Se Guide.")
+                }
+
+                Section {
+                    Toggle("Markør-peek", isOn: $model.cfg.cursorPeek)
+                    Picker("Send", selection: $model.cfg.cursorWord) {
+                        Text("Hele linjen").tag(false)
+                        Text("Kun ordet").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Note-liste")
+                } footer: {
+                    Text("Når markøren står stille i en linje (fx en liste i Noter), sendes linjen til Peek. Punkttegn, tal og flueben fjernes.")
+                }
+
+                Section {
+                    ForEach(BarGesture.allCases, id: \.self) { g in
+                        Picker(g.label, selection: model.gestureBinding(g)) {
+                            ForEach(GestureAction.allCases, id: \.self) { a in
+                                Text(a.label).tag(a)
+                            }
+                        }
+                    }
+                    Button("Standardgreb") {
+                        model.cfg.gestures = Dictionary(uniqueKeysWithValues: GestureAction.defaults.map { ($0.key.rawValue, $0.value.rawValue) })
+                    }
+                } header: {
+                    Text("Hemmelige greb")
+                } footer: {
+                    Text("Grebene laves på forslagsbjælken over tasterne. Et kort tryk vælger ordet som normalt.")
                 }
 
                 Section {
@@ -63,7 +99,7 @@ struct EffectsView: View {
                 } header: {
                     Text("Force")
                 } footer: {
-                    Text("Når force er aktiv, skriver hvert tastetryk næste bogstav i ordet, uanset hvilken tast tilskueren rammer. Slet går tilbage. Hold 😀 på tastaturet for at slå til/fra.")
+                    Text("Når force er aktiv, skriver hvert tastetryk næste bogstav i ordet, uanset hvilken tast tilskueren rammer. Slet går tilbage. Slå til/fra med et greb (standard: swipe ned på 1. ord).")
                 }
 
                 Section {
@@ -76,7 +112,7 @@ struct EffectsView: View {
                 } header: {
                     Text("Spøgelse")
                 } footer: {
-                    Text("Hold ⏎ på tastaturet: teksten skrives af sig selv, og tasterne lyser op, som om nogen skrev.")
+                    Text("Standard: swipe ned på 3. ord. Teksten skrives af sig selv, og tasterne lyser op, som om nogen skrev.")
                 }
 
                 Section {
@@ -85,10 +121,10 @@ struct EffectsView: View {
                 } header: {
                     Text("Genvej")
                 } footer: {
-                    Text("Genvejen får det skrevne som input. Hold venstre del af forslagsbjælken for at køre den når som helst.")
+                    Text("Genvejen får det skrevne som input. Kør den med ⌘ i værktøjslinjen eller et greb.")
                 }
 
-                Section("Udseende") {
+                Section {
                     Toggle("Popup over tasterne", isOn: $model.cfg.popups)
                     Toggle("Haptik", isOn: $model.cfg.haptics)
                     Toggle("Klik-lyd", isOn: $model.cfg.clicks)
@@ -96,6 +132,15 @@ struct EffectsView: View {
                     Toggle("Forslag", isOn: $model.cfg.predictions)
                     Toggle("Autokorrektur", isOn: $model.cfg.autocorrect)
                     Toggle("Egen baggrundsfarve", isOn: $model.cfg.solidBackground)
+                    HStack {
+                        Text("Topafstand")
+                        Slider(value: $model.cfg.topTrim, in: 0...24, step: 1)
+                        Text("\(Int(model.cfg.topTrim)) pt").monospacedDigit().frame(width: 44)
+                    }
+                } header: {
+                    Text("Udseende")
+                } footer: {
+                    Text("Topafstand: iOS 26 lægger luft over tredjepartstastaturer. 16 pt får bjælken til at flugte med Apples tastatur. Gælder næste gang tastaturet åbnes.")
                 }
 
                 Section {
@@ -108,6 +153,7 @@ struct EffectsView: View {
                 }
             }
             .navigationTitle("Effekter")
+            .dismissableKeyboard()
         }
     }
 }

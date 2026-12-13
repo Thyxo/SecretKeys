@@ -112,6 +112,36 @@ do {
     check(!RelayCodec.shouldRun(cmds[0], handled: [], now: 1000 + 31 * 60 * 1000), "for gammel")
 }
 
+// --- Swipe-greb ---
+do {
+    check(BarGesture.classify(dx: 3, dy: 30, slot: 0) == .down1, "ned på 1. ord")
+    check(BarGesture.classify(dx: -5, dy: 25, slot: 2) == .down3, "ned på 3. ord")
+    check(BarGesture.classify(dx: 80, dy: 6, slot: 1) == .right, "mod højre")
+    check(BarGesture.classify(dx: -70, dy: -10, slot: 1) == .left, "mod venstre")
+    check(BarGesture.classify(dx: 6, dy: 4, slot: 1) == nil, "tryk er ikke et swipe")
+    check(BarGesture.classify(dx: 30, dy: 30, slot: 1) == nil, "skråt er ikke et swipe")
+    var c = KeysConfig()
+    check(c.action(for: .down1) == .force && c.action(for: .down2) == .toolbar, "standard-greb")
+    c.gestures["down1"] = "ghost"
+    check(c.action(for: .down1) == .ghost, "valgt greb")
+    c.gestures["down1"] = "findes-ikke"
+    check(c.action(for: .down1) == .force, "ukendt → standard")
+    c.room = "Magi"
+    check(c.endpoint == "https://relay-production-03f5.up.railway.app/r/magi", "endpoint \(c.endpoint)")
+}
+
+// --- Markør-peek (note-liste) ---
+do {
+    check(TextRules.line(before: "Æble\nBanan\nCi", after: "tron\nDadel") == "Citron", "linje ved markøren")
+    check(TextRules.line(before: "- Hjerter ", after: "dame\n- Klør 7") == "Hjerter dame", "listetegn fjernes")
+    check(TextRules.line(before: "3. Pa", after: "ris") == "Paris", "nummereret liste")
+    check(TextRules.line(before: "• ☐ Ost", after: "") == "Ost", "afkrydsning")
+    check(TextRules.line(before: "Liste\n", after: "") == "", "tom linje")
+    check(TextRules.word(before: "Jeg tænker på Rom", after: "a i dag") == "Roma", "ord ved markøren")
+    let p = RelayCodec.cursorPatch("Paris", now: 9)
+    check((p["google"] as? [String: Any])?["via"] as? String == "cursor", "markør via")
+}
+
 // --- SSE (fra Fake Google) ---
 do {
     let p = SSEParser()

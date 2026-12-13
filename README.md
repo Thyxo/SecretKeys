@@ -10,7 +10,10 @@ Et hemmeligt tastatur til iPhone, der ligner det danske iOS 26-tastatur. Tilskue
 | **Force** | Hvert tastetryk skriver næste bogstav i force-ordet, uanset hvilken tast der rammes. Slet går tilbage. |
 | **Live-force** | Send et ord fra Peek-appen (Send-fanen) eller SecretKeys-appen. Det bliver force-ordet med det samme. |
 | **Spøgelse** | Tastaturet skriver selv en tekst med menneskelig rytme, og tasterne lyser op. |
+| **Note-liste** (markør-peek) | Tilskueren trykker på et ord i en liste i Noter. Linjen, markøren står i, sendes til Peek. |
 | **Genvej** | Kør en iOS-genvej, evt. med det skrevne som input (fx skift baggrund, send besked). |
+
+Alt sendes til `https://relay-production-03f5.up.railway.app/r/<rum>` (vises i appen, i Guide og i tastaturets info-menu).
 
 ## Installation
 
@@ -23,13 +26,17 @@ Et hemmeligt tastatur til iPhone, der ligner det danske iOS 26-tastatur. Tilskue
 
 ## Hemmelige greb
 
-| Greb | Virkning |
+Alle greb laves på forslagsbjælken. Et kort tryk vælger ordet som normalt. Grebene kan skiftes i appen (Effekter).
+
+| Greb (standard) | Virkning |
 |---|---|
-| Hold 😀 0,8 s | Force til/fra (1 tik = til, 2 tik = fra) |
-| Hold ⏎ 0,8 s | Spøgelset skriver din tekst |
-| Hold 123 1,2 s | Hemmelig menu |
-| Hold ⇧ 1 s | Panik: alt fra |
-| Hold venstre del af forslagsbjælken | Kør din genvej |
+| Swipe ned på 1. ord | Force til/fra (1 tik = til, 2 tik = fra) |
+| Swipe ned på 2. ord | Hemmelig værktøjslinje (✕, force, næste ord, peek, note-liste, spøgelse, genvej, info) |
+| Swipe ned på 3. ord | Spøgelset skriver din tekst |
+| Swipe mod højre | Næste force-ord |
+| Swipe mod venstre | Panik: alt fra |
+
+Info-menuen (ⓘ i værktøjslinjen) viser adressen, status, sidst sendte tekst, force-ord og rum.
 
 ## Rutine-eksempel: "Sangen du tænker på"
 
@@ -38,7 +45,7 @@ Et hemmeligt tastatur til iPhone, der ligner det danske iOS 26-tastatur. Tilskue
 3. De skriver. Du ser det live i Peek på dit ur/din anden telefon (eller får haptik ved retur).
 4. Afslør sangen, eller lad **Bio** have sat den i din Instagram-bio.
 
-**Force-variant:** hold 😀 (ét tik). Tilskueren "skriver frit", men der står dit force-ord. Brug det, når de ikke kigger på skærmen, mens de skriver.
+**Force-variant:** swipe ned på 1. forslag (ét tik). Tilskueren "skriver frit", men der står dit force-ord. Brug det, når de ikke kigger på skærmen, mens de skriver.
 
 ## Tjek før show
 

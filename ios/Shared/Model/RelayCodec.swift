@@ -5,7 +5,8 @@ import Foundation
 /// Tastaturet SKRIVER:
 ///   googleLive {q, at, done?}   mens der skrives (Peek-appen viser det live)
 ///   google     {q, at, via:"keys"}  når der trykkes retur / tastaturet lukkes (Peek giver haptik, Bio kan læse google.q)
-///   keys       {text, real, at, done}   eget felt: det viste + de tast, der faktisk blev trykket (force)
+///   keys       {text, real, at, done, cursor?}   eget felt: det viste + de tast, der faktisk blev trykket (force)
+///   (markør-peek sender google {via:"cursor"} + keys.cursor, når markøren står stille på en linje)
 /// Tastaturet LÆSER:
 ///   inject   {id, q, at, mode?}   fra Peek-appens Send-fane → force / spøgelse / indsæt (efter indstilling)
 ///   keysCmd  {id, at, force?, ghost?, insert?, arm?}   fra SecretKeys-appen
@@ -25,6 +26,15 @@ enum RelayCodec {
         ]
         if done { p["google"] = ["q": text, "at": now, "via": "keys"] as [String: Any] }
         return p
+    }
+
+    /// Markør-peek: ordet/linjen tilskueren har sat markøren i (note-liste). Sendes som en færdig "søgning".
+    static func cursorPatch(_ text: String, now: Double) -> [String: Any] {
+        [
+            "google": ["q": text, "at": now, "via": "cursor"] as [String: Any],
+            "googleLive": ["q": text, "at": now, "done": true] as [String: Any],
+            "keys": ["text": text, "cursor": text, "real": "", "at": now, "done": true] as [String: Any],
+        ]
     }
 
     static func num(_ v: Any?) -> Double? {

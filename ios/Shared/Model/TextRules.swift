@@ -89,4 +89,35 @@ enum TextRules {
     }
 
     static func quoted(_ w: String) -> String { "“" + w + "”" }
+
+    /// Linjen som markøren står i, uden listetegn ("- ", "• ", "1. ", afkrydsning)
+    static func line(before: String, after: String) -> String {
+        let a = before.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
+        let b = after.split(separator: "\n", omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        return stripBullet(a + b)
+    }
+
+    /// Ordet som markøren står i (eller lige efter)
+    static func word(before: String, after: String) -> String {
+        let left = currentWord(before)
+        let right = String(after.prefix { isWordChar($0) })
+        return left + right
+    }
+
+    static func stripBullet(_ s: String) -> String {
+        var t = s.trimmingCharacters(in: .whitespaces)
+        let marks: [String] = ["- ", "– ", "• ", "* ", "◦ ", "○ ", "● ", "☐ ", "☑ ", "✓ ", "✔ ", "\u{FFFC}"]
+        var changed = true
+        while changed {
+            changed = false
+            for m in marks where t.hasPrefix(m) { t = String(t.dropFirst(m.count)).trimmingCharacters(in: .whitespaces); changed = true }
+            // "1. " / "12) "
+            let digits = t.prefix { $0.isNumber }
+            if !digits.isEmpty, digits.count <= 3 {
+                let rest = t.dropFirst(digits.count)
+                if rest.hasPrefix(". ") || rest.hasPrefix(") ") { t = String(rest.dropFirst(2)).trimmingCharacters(in: .whitespaces); changed = true }
+            }
+        }
+        return t.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+    }
 }

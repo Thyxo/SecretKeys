@@ -1,28 +1,39 @@
 import UIKit
 
-/// Hemmelig menu inde i tastaturet (hold "123" i 1,2 sek.). Dækker tastområdet.
-final class SecretPanel: UIView {
+/// Info-menu inde i tastaturet (åbnes fra den hemmelige værktøjslinje eller et swipe).
+/// Viser præcis hvor der sendes hen, status, force-ord og grebene. Dækker tastområdet og kan rulles.
+final class InfoPanel: UIView {
     enum Action {
-        case toggleForce, togglePeek, togglePopups, selectWord(Int), newWord, editRoom, ghostNow, shortcutNow, reset, close
+        case toggleForce, togglePeek, toggleCursor, selectWord(Int), newWord, editRoom, sendTest, reset, close
     }
     var onAction: ((Action) -> Void)?
 
+    private let scroll = UIScrollView()
     private let stack = UIStackView()
-    private let status = UILabel()
     private var theme = Theme(dark: false)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         layer.cornerRadius = 14
         layer.cornerCurve = .continuous
+        clipsToBounds = true
+        scroll.alwaysBounceVertical = true
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(scroll)
         stack.axis = .vertical
         stack.spacing = 7
         stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+        scroll.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 8),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -8),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -8),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -16),
         ])
     }
 
@@ -31,10 +42,10 @@ final class SecretPanel: UIView {
     private func button(_ title: String, on: Bool? = nil, action: Action) -> UIButton {
         var c = UIButton.Configuration.filled()
         c.title = title
-        c.baseBackgroundColor = on == true ? theme.green : theme.panelRow
-        c.baseForegroundColor = on == true ? .white : theme.text
+        c.baseBackgroundColor = on == true ? theme.orange : theme.panelRow
+        c.baseForegroundColor = on == true ? .black : theme.text
         c.cornerStyle = .medium
-        c.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
+        c.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 8, bottom: 7, trailing: 8)
         c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
             var a = a; a.font = .systemFont(ofSize: 14, weight: .medium); return a
         }
@@ -52,25 +63,44 @@ final class SecretPanel: UIView {
         return r
     }
 
-    func render(_ c: KeysConfig, theme: Theme, relay: String, fullAccess: Bool, sharedGroup: Bool) {
+    private func text(_ s: String, size: CGFloat = 12.5, mono: Bool = false, color: UIColor? = nil) -> UILabel {
+        let l = UILabel()
+        l.text = s
+        l.numberOfLines = 0
+        l.font = mono ? .monospacedSystemFont(ofSize: size, weight: .regular) : .systemFont(ofSize: size)
+        l.textColor = color ?? theme.text
+        return l
+    }
+
+    private func heading(_ s: String) -> UILabel {
+        let l = text(s.uppercased(), size: 11)
+        l.textColor = theme.lang
+        l.font = .systemFont(ofSize: 11, weight: .semibold)
+        return l
+    }
+
+    func render(_ c: KeysConfig, theme: Theme, relay: String, fullAccess: Bool, sharedGroup: Bool, lastSent: String) {
         self.theme = theme
         backgroundColor = theme.panel
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
-        status.font = .systemFont(ofSize: 11.5, weight: .regular)
-        status.textColor = theme.lang
-        status.numberOfLines = 2
-        let room = c.hasRoom ? c.roomClean : "–"
-        status.text = "Rum: \(room) · Relæ: \(relay) · Fuld adgang: \(fullAccess ? "ja" : "NEJ") · App Group: \(sharedGroup ? "ja" : "nej")\nForce-ord nu: \(c.forceWord.isEmpty ? "–" : c.forceWord)"
-        stack.addArrangedSubview(status)
-
         stack.addArrangedSubview(row([
             button("Force", on: c.forceArmed, action: .toggleForce),
             button("Peek", on: c.peek, action: .togglePeek),
-            button("Popup", on: c.popups, action: .togglePopups),
+            button("Markør", on: c.cursorPeek, action: .toggleCursor),
         ]))
 
-        // Force-ord som chips
+        stack.addArrangedSubview(heading("Sender til"))
+        stack.addArrangedSubview(text(c.endpoint, size: 12, mono: true))
+        let ok = fullAccess ? "✓" : "✗"
+        stack.addArrangedSubview(text("\(ok) Fuld adgang · Relæ: \(relay) · App Group: \(sharedGroup ? "ja" : "nej")", size: 12,
+                                      color: fullAccess ? theme.text : theme.orange))
+        stack.addArrangedSubview(text("Felter: googleLive (mens der skrives) · google (retur/luk/markør) · keys. Læses af Peek-appen og SecretKeys' Peek-fane med samme rum.", size: 11.5, color: theme.lang))
+        if !lastSent.isEmpty {
+            stack.addArrangedSubview(text("Sidst sendt: \(lastSent)", size: 12))
+        }
+
+        stack.addArrangedSubview(heading("Force-ord (nu: \(c.forceWord.isEmpty ? "–" : c.forceWord))"))
         let sc = UIScrollView()
         sc.showsHorizontalScrollIndicator = false
         let chips = UIStackView()
@@ -94,13 +124,15 @@ final class SecretPanel: UIView {
 
         stack.addArrangedSubview(row([
             button("Rum …", action: .editRoom),
-            button("Spøgelse ▶︎", action: .ghostNow),
-            button("Genvej ▶︎", action: .shortcutNow),
-        ]))
-        stack.addArrangedSubview(row([
+            button("Send test", action: .sendTest),
             button("Nulstil", action: .reset),
-            button("Luk", action: .close),
         ]))
+
+        stack.addArrangedSubview(heading("Greb på forslagsbjælken"))
+        let lines = BarGesture.allCases.map { "\($0.label): \(c.action(for: $0).label)" }
+        stack.addArrangedSubview(text(lines.joined(separator: "\n"), size: 12))
+        stack.addArrangedSubview(button("Luk", action: .close))
+        scroll.setContentOffset(.zero, animated: false)
     }
 }
 
