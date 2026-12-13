@@ -1,5 +1,7 @@
 # SecretKeys – plan
 
+> **Status:** v1 er bygget (fase 1–5 i første udgave). Se README.md og CLAUDE.md. Peek bruger de eksisterende felter `googleLive`/`google`, så Fake Googles Peek-app og Bio virker uden ændringer.
+
 Egen version af idéen bag KeyFX (hemmeligt iOS-tastatur til mentalisme). Bygges efter reglerne i https://github.com/Thyxo/Thyxo (AGENTS.md, guides/magi.md, guides/iphone-apps.md). Eget navn, egen kode, ingen kopi af KeyFX' UI eller branding.
 
 ## Effekt (én sætning)
