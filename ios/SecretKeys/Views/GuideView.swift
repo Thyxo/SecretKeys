@@ -10,6 +10,14 @@ struct GuideView: View {
         NavigationStack {
             List {
                 Section {
+                    NavigationLink {
+                        PracticeView()
+                    } label: {
+                        Label("Øvetilstand: træn grebene", systemImage: "figure.run")
+                    }
+                }
+
+                Section {
                     Step(n: 1, icon: "iphone", title: "Tilskueren skriver",
                          text: "Din telefon med SecretKeys som tastatur. Tilskueren skriver i en ægte app: Google, Spotify, Noter, Beskeder …")
                     Step(n: 2, icon: "arrow.up.forward.circle", title: "Tastaturet sender teksten",
@@ -49,6 +57,17 @@ struct GuideView: View {
                     • keys.text / keys.real: det viste og det faktisk tastede (forskelligt under force)
                     Kræver Fuld adgang. Uden net eller uden rum sendes intet, og tastaturet viser ingen fejl.
                     """)
+                }
+
+                Section {
+                    Text("1. Installér ntfy (gratis) på din ANDEN telefon, den der ligger i lommen.")
+                    Text("2. Tryk + i ntfy og abonnér på dit emne: \(model.cfg.topicClean)")
+                    Text("3. Slå \"Send notifikation\" til under Effekter og tryk \"Send test-notifikation\".")
+                    Text("4. Når tilskueren trykker retur, lukker tastaturet eller rammer en linje i note-listen, vibrerer telefonen i lommen. Er dit ur parret med den, står teksten på uret.")
+                } header: {
+                    Text("Notifikation på uret")
+                } footer: {
+                    Text("Abonnér IKKE på den telefon, tilskueren holder: så dukker notifikationen op på skærmen. Uret viser kun notifikationer, når dens telefon er låst. Gratis ntfy.sh tillader ca. 250 beskeder om dagen. Emnet er hemmeligt: alle, der kender det, kan læse med.")
                 }
 
                 Section {

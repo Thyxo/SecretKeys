@@ -34,6 +34,7 @@ final class SuggestionBar: UIView {
     var onTap: ((Suggestion) -> Void)?
     var onGesture: ((BarGesture) -> Void)?
     var onTool: ((ToolItem) -> Void)?
+    var onMiss: ((Double, Double) -> Void)?   // bevægelse, der hverken var tryk eller greb (øvetilstand)
     var onEditDone: ((Bool) -> Void)?      // true = gem, false = annullér
 
     var theme = Theme(dark: false) { didSet { if theme.dark != oldValue.dark { apply() } } }
@@ -235,7 +236,8 @@ final class SuggestionBar: UIView {
             onGesture?(g)
             return
         }
-        guard abs(e.x - s.x) < 14, abs(e.y - s.y) < 14, !toolbarOpen, message.isHidden else { return }
+        guard abs(e.x - s.x) < 14, abs(e.y - s.y) < 14 else { onMiss?(Double(e.x - s.x), Double(e.y - s.y)); return }
+        guard !toolbarOpen, message.isHidden else { return }
         guard items.indices.contains(slot), !items[slot].text.isEmpty else { return }
         let l = slots[slot]
         UIView.animate(withDuration: 0.08, animations: { l.alpha = 0.4 }) { _ in UIView.animate(withDuration: 0.15) { l.alpha = 1 } }

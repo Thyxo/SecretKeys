@@ -103,4 +103,18 @@ final class KeysRelay {
             DispatchQueue.main.async { done(st) }
         }.resume()
     }
+
+    /// Push-notifikation via ntfy (til din anden telefon og dens ur). `done` får true ved HTTP 2xx. Fejl er tavse.
+    static func notify(_ cfg: KeysConfig, text: String, done: ((Bool) -> Void)? = nil) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, let s = cfg.notifyURL, let url = URL(string: s) else { done?(false); return }
+        var req = URLRequest(url: url, timeoutInterval: 8)
+        req.httpMethod = "POST"
+        req.setValue("text/plain; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        req.httpBody = Data(t.prefix(1000).utf8)
+        URLSession.shared.dataTask(with: req) { _, resp, err in
+            let ok = err == nil && ((resp as? HTTPURLResponse)?.statusCode ?? 0) / 100 == 2
+            DispatchQueue.main.async { done?(ok) }
+        }.resume()
+    }
 }

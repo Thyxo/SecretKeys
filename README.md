@@ -11,6 +11,7 @@ Et hemmeligt tastatur til iPhone, der ligner det danske iOS 26-tastatur. Tilskue
 | **Live-force** | Send et ord fra Peek-appen (Send-fanen) eller SecretKeys-appen. Det bliver force-ordet med det samme. |
 | **Spøgelse** | Tastaturet skriver selv en tekst med menneskelig rytme, og tasterne lyser op. |
 | **Note-liste** (markør-peek) | Tilskueren trykker på et ord i en liste i Noter. Linjen, markøren står i, sendes til Peek. |
+| **Notifikation** | Den færdige tekst sendes som push via ntfy til din anden telefon og dens ur. |
 | **Genvej** | Kør en iOS-genvej, evt. med det skrevne som input (fx skift baggrund, send besked). |
 
 Alt sendes til `https://relay-production-03f5.up.railway.app/r/<rum>` (vises i appen, i Guide og i tastaturets info-menu).
@@ -35,6 +36,8 @@ Alle greb laves på forslagsbjælken. Et kort tryk vælger ordet som normalt. Gr
 | Swipe ned på 3. ord | Spøgelset skriver din tekst |
 | Swipe mod højre | Næste force-ord |
 | Swipe mod venstre | Panik: alt fra |
+
+**Øvetilstand** (Guide → Øvetilstand): skriv i øvefeltet, så viser forslagsbjælken hvilket greb der blev genkendt, force-tælleren og markør-peek. Kun i appens eget felt.
 
 Info-menuen (ⓘ i værktøjslinjen) viser adressen, status, sidst sendte tekst, force-ord og rum.
 

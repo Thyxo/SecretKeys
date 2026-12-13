@@ -35,6 +35,9 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Info-menuen (`InfoPanel`) viser endpoint, status, sidst sendt, force-ord, rum, test og et greb-overblik.
 - Markør-peek (`cursorPeek`): `selectionDidChange` → 0,6 s → linjen/ordet (`TextRules.line/word`, punkttegn fjernet) sendes med `RelayCodec.cursorPatch` (`google.via:"cursor"`, `keys.cursor`).
 
+- Notifikation (`notify`, `ntfyTopic`): færdig tekst (retur/luk/markør) POST'es til `ntfyServer/emne` (`KeysConfig.notifyURL`, `KeysRelay.notify`). Uden for relæ-kontrakten.
+- Øvetilstand: appens øvefelt starter med `Practice.marker` (usynlige tegn). Kun når tastaturet ser den, viser bjælken greb, force-tæller, markør og sendt-status. Fjern aldrig markør-tjekket: tilskueren må ikke se det.
+
 ## Synk mellem app og tastatur
 
 1. App Group (`group.dk.thyxo.secretkeys`, eller navnet SideStore skriver i `ALTAppGroups`).

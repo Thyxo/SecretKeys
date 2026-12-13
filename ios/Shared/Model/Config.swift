@@ -29,6 +29,10 @@ struct KeysConfig: Codable, Equatable {
     var cursorPeek = false          // send linjen/ordet ved markøren (note-liste)
     var cursorWord = false          // false = hele linjen, true = kun ordet
     var gestures: [String: String] = Dictionary(uniqueKeysWithValues: GestureAction.defaults.map { ($0.key.rawValue, $0.value.rawValue) })
+    var notify = false              // send færdig tekst som push-notifikation (ntfy)
+    var ntfyServer = "https://ntfy.sh"
+    var ntfyTopic = ""              // hemmeligt emne; appen laver et tilfældigt ved første start
+    var notifyTitle = ""            // tom = ingen titel (diskret)
     var rev: Double = 0             // ms; den nyeste kopi vinder
 
     init() {}
@@ -50,6 +54,21 @@ struct KeysConfig: Codable, Equatable {
         var r = relay.trimmingCharacters(in: .whitespaces)
         while r.hasSuffix("/") { r.removeLast() }
         return r + "/r/" + (hasRoom ? roomClean : "<rum>")
+    }
+
+    var topicClean: String { Self.clean(ntfyTopic) }
+    var hasTopic: Bool { topicClean.count >= 6 }
+
+    /// Adressen til push-notifikationen: POST teksten som body. Titel og prioritet i query (understøtter æøå).
+    var notifyURL: String? {
+        guard hasTopic else { return nil }
+        var r = ntfyServer.trimmingCharacters(in: .whitespaces)
+        while r.hasSuffix("/") { r.removeLast() }
+        guard r.hasPrefix("https://") || r.hasPrefix("http://") else { return nil }
+        var q = "?priority=4"
+        let t = notifyTitle.trimmingCharacters(in: .whitespaces)
+        if !t.isEmpty, let e = t.addingPercentEncoding(withAllowedCharacters: .alphanumerics) { q += "&title=" + e }
+        return r + "/" + topicClean + q
     }
 
     var roomClean: String { Self.clean(room) }
@@ -87,6 +106,7 @@ struct KeysConfig: Codable, Equatable {
         case ghostText, ghostSpeed, shortcutName, shortcutOnReturn, injectAction
         case popups, haptics, clicks, showLang, autocorrect, predictions, solidBackground, rev
         case topTrim, cursorPeek, cursorWord, gestures
+        case notify, ntfyServer, ntfyTopic, notifyTitle
     }
 
     init(from decoder: Decoder) throws {
@@ -106,6 +126,8 @@ struct KeysConfig: Codable, Equatable {
         rev = v(.rev, d.rev)
         topTrim = v(.topTrim, d.topTrim); cursorPeek = v(.cursorPeek, d.cursorPeek)
         cursorWord = v(.cursorWord, d.cursorWord); gestures = v(.gestures, d.gestures)
+        notify = v(.notify, d.notify); ntfyServer = v(.ntfyServer, d.ntfyServer)
+        ntfyTopic = v(.ntfyTopic, d.ntfyTopic); notifyTitle = v(.notifyTitle, d.notifyTitle)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -123,5 +145,7 @@ struct KeysConfig: Codable, Equatable {
         try c.encode(rev, forKey: .rev)
         try c.encode(topTrim, forKey: .topTrim); try c.encode(cursorPeek, forKey: .cursorPeek)
         try c.encode(cursorWord, forKey: .cursorWord); try c.encode(gestures, forKey: .gestures)
+        try c.encode(notify, forKey: .notify); try c.encode(ntfyServer, forKey: .ntfyServer)
+        try c.encode(ntfyTopic, forKey: .ntfyTopic); try c.encode(notifyTitle, forKey: .notifyTitle)
     }
 }

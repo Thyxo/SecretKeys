@@ -96,6 +96,9 @@ final class InfoPanel: UIView {
         stack.addArrangedSubview(text("\(ok) Fuld adgang · Relæ: \(relay) · App Group: \(sharedGroup ? "ja" : "nej")", size: 12,
                                       color: fullAccess ? theme.text : theme.orange))
         stack.addArrangedSubview(text("Felter: googleLive (mens der skrives) · google (retur/luk/markør) · keys. Læses af Peek-appen og SecretKeys' Peek-fane med samme rum.", size: 11.5, color: theme.lang))
+        if c.notify, let n = c.notifyURL {
+            stack.addArrangedSubview(text("Notifikation (ntfy): \(n.components(separatedBy: "?").first ?? n)", size: 12, mono: true))
+        }
         if !lastSent.isEmpty {
             stack.addArrangedSubview(text("Sidst sendt: \(lastSent)", size: 12))
         }

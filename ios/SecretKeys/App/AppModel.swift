@@ -27,6 +27,10 @@ final class AppModel: ObservableObject {
             cfg.room = "keys-" + RelayCodec.newID()
             persist()
         }
+        if !cfg.hasTopic {
+            cfg.ntfyTopic = "sk-" + RelayCodec.newID() + RelayCodec.newID()
+            persist()
+        }
         // KeysRelay kalder altid på main-køen
         relay.onStatus = { [weak self] s in MainActor.assumeIsolated { self?.relayStatus = s } }
         relay.onState = { [weak self] st in MainActor.assumeIsolated { self?.onState(st) } }
@@ -97,6 +101,18 @@ final class AppModel: ObservableObject {
         relay.send(RelayCodec.cursorPatch("Test fra SecretKeys-appen", now: RelayCodec.nowMs()))
         lastTest = Date()
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    @Published var notifyResult = ""
+
+    /// Send en test-notifikation (ntfy) til dit emne
+    func testNotify() {
+        notifyResult = "Sender …"
+        KeysRelay.notify(cfg, text: "Test fra SecretKeys ✓") { [weak self] ok in
+            MainActor.assumeIsolated {
+                self?.notifyResult = ok ? "Sendt. Kom den frem på den anden telefon?" : "Fejlede. Tjek emne, server og internet."
+            }
+        }
     }
 
     /// Binding til et hemmeligt greb (BarGesture → GestureAction)

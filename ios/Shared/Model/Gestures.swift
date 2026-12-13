@@ -14,6 +14,17 @@ enum BarGesture: String, CaseIterable {
         }
     }
 
+    /// Kort mærke til øvetilstanden
+    var short: String {
+        switch self {
+        case .down1: return "↓ 1. ord"
+        case .down2: return "↓ 2. ord"
+        case .down3: return "↓ 3. ord"
+        case .right: return "→"
+        case .left: return "←"
+        }
+    }
+
     /// Klassificér en bevægelse (pt) fra start til slut. `slot` = 0, 1, 2 (hvilket ord den startede på).
     static func classify(dx: Double, dy: Double, slot: Int) -> BarGesture? {
         let ax = abs(dx), ay = abs(dy)
@@ -48,4 +59,25 @@ enum GestureAction: String, CaseIterable {
     static let defaults: [BarGesture: GestureAction] = [
         .down1: .force, .down2: .toolbar, .down3: .ghost, .right: .nextWord, .left: .panic,
     ]
+}
+
+/// Øvetilstand: øvefeltet i appen starter med usynlige tegn. Ser tastaturet dem, viser det, hvad det genkender.
+/// Kun i appens eget felt, så tilskueren aldrig ser det.
+enum Practice {
+    static let marker = "\u{2063}\u{200B}\u{2063}"
+
+    static func active(_ text: String) -> Bool { text.contains(marker) }
+
+    static func strip(_ text: String) -> String {
+        text.replacingOccurrences(of: marker, with: "")
+            .filter { $0 != "\u{2063}" && $0 != "\u{200B}" }
+    }
+
+    /// Tekst til et swipe, der ikke blev genkendt
+    static func miss(dx: Double, dy: Double) -> String {
+        let down = Int(max(0, dy).rounded()), side = Int(abs(dx).rounded())
+        if dy < -10, abs(dy) > abs(dx) { return "Swipe op bruges ikke. Swipe ned." }
+        if down >= side { return "For kort: \(down) pt ned (mindst 18)" }
+        return "For kort: \(side) pt til siden (mindst 45)"
+    }
 }

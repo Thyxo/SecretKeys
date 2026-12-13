@@ -58,6 +58,7 @@ struct SetupView: View {
                 Section {
                     TextField("Skriv her for at prøve", text: $test, axis: .vertical)
                         .lineLimit(2...5)
+                    NavigationLink("Øvetilstand: træn grebene") { PracticeView() }
                 } header: {
                     Text("3 · Prøv det")
                 } footer: {

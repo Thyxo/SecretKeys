@@ -59,7 +59,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private var proxy: UITextDocumentProxy { textDocumentProxy }
     private var before: String { proxy.documentContextBeforeInput ?? "" }
     private var after: String { proxy.documentContextAfterInput ?? "" }
-    private var fullText: String { before + (proxy.selectedText ?? "") + after }
+    private var fullText: String { Practice.strip(before + (proxy.selectedText ?? "") + after) }
+    /// Øvetilstand: kun i appens øvefelt (usynlig markør i teksten). Viser hvad tastaturet genkender.
+    private var practicing: Bool { Practice.active(before + after) }
     private var canNetwork: Bool { hasFullAccess && cfg.hasRoom }
     private var forcing: Bool { cfg.forceArmed && force.map { !$0.isDone } == true }
     private var trim: CGFloat { CGFloat(max(0, min(30, cfg.topTrim))) }
@@ -94,6 +96,10 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         bar.onTap = { [weak self] s in self?.pick(s) }
         bar.onGesture = { [weak self] g in self?.gesture(g) }
         bar.onTool = { [weak self] t in self?.tool(t) }
+        bar.onMiss = { [weak self] dx, dy in
+            guard let self, self.practicing else { return }
+            self.bar.flashMessage(Practice.miss(dx: dx, dy: dy), seconds: 2.5)
+        }
         bar.onEditDone = { [weak self] ok in self?.finishEdit(save: ok) }
         info.onAction = { [weak self] a in self?.infoAction(a) }
         emoji.onEmoji = { [weak self] e in self?.feedback(); self?.proxy.insertText(e); self?.afterEdit() }
@@ -369,6 +375,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         if var f = force, cfg.forceArmed, !f.isDone {
             if let out = f.next(upper: shift != .off) { proxy.insertText(out) }
             force = f
+            if practicing { bar.flashMessage("Force \(f.index)/\(f.text.count)\(f.isDone ? " ✓ færdig" : "")", seconds: 1.2) }
             if f.isDone { forceFinished() }
         } else {
             proxy.insertText((keys.mode == .letters && shift != .off) ? s.uppercased() : s)
@@ -492,7 +499,23 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     // MARK: Hemmelige greb og værktøjslinje
 
     private func gesture(_ g: BarGesture) {
-        runAction(cfg.action(for: g))
+        let a = cfg.action(for: g)
+        runAction(a)
+        if practicing && !bar.toolbarOpen {
+            bar.flashMessage("\(g.short): \(a.label)\(stateText(a))", seconds: 2.5)
+        }
+    }
+
+    private func stateText(_ a: GestureAction) -> String {
+        func onOff(_ b: Bool) -> String { b ? " · TIL" : " · FRA" }
+        switch a {
+        case .force: return cfg.forceArmed ? " · TIL (\(cfg.forceWord))" : " · FRA"
+        case .peek: return onOff(cfg.peek)
+        case .cursor: return onOff(cfg.cursorPeek)
+        case .nextWord: return " · \(cfg.forceWord)"
+        case .none: return " (greb uden handling)"
+        default: return ""
+        }
     }
 
     private func runAction(_ a: GestureAction) {
@@ -624,31 +647,44 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     }
 
     private func sendPeek(done: Bool) {
-        guard canNetwork, cfg.peek else { return }
         let t = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
         if done {
             guard !t.isEmpty, t != lastDone else { return }
             lastDone = t
+            if practicing { bar.flashMessage(canNetwork && cfg.peek ? "Peek sendt ✓" : "Peek er slået fra", seconds: 1.5) }
+            notify(t)
         } else {
             guard t != lastPeek else { return }
         }
+        guard canNetwork, cfg.peek else { return }
         lastPeek = t
         if !t.isEmpty { lastSent = t }
         relay.send(RelayCodec.peekPatch(text: t, real: realTyped, done: done, now: RelayCodec.nowMs()))
     }
 
+    /// Push til din anden telefon/ur (ntfy). Kun færdig tekst. Fejl er tavse, undtagen i øvetilstand.
+    private func notify(_ t: String) {
+        guard cfg.notify, hasFullAccess, cfg.hasTopic else { return }
+        let show = practicing
+        KeysRelay.notify(cfg, text: t) { [weak self] ok in
+            if show { self?.bar.flashMessage(ok ? "Notifikation sendt ✓" : "Notifikation fejlede", seconds: 1.5) }
+        }
+    }
+
     /// Markør-peek: når markøren har stået stille 0,6 s på en linje (fx i en note-liste), sendes linjen/ordet.
     private func scheduleCursorPeek() {
-        guard cfg.cursorPeek, canNetwork else { return }
+        guard cfg.cursorPeek, hasFullAccess || practicing else { return }
         cursorWork?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            let b = self.before, a = self.after
+            let b = Practice.strip(self.before), a = Practice.strip(self.after)
             let v = self.cfg.cursorWord ? TextRules.word(before: b, after: a) : TextRules.line(before: b, after: a)
             guard !v.isEmpty, v != self.lastCursor, !v.contains(KeysConfig.syncPrefix) else { return }
             self.lastCursor = v
             self.lastSent = v
-            self.relay.send(RelayCodec.cursorPatch(v, now: RelayCodec.nowMs()))
+            if self.practicing { self.bar.flashMessage("Markør → \(v)", seconds: 1.8) }
+            if self.canNetwork { self.relay.send(RelayCodec.cursorPatch(v, now: RelayCodec.nowMs())) }
+            self.notify(v)
         }
         cursorWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
@@ -792,6 +828,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             let t = "Test fra SecretKeys"
             lastSent = t
             relay.send(RelayCodec.cursorPatch(t, now: RelayCodec.nowMs()))
+            if cfg.notify, cfg.hasTopic { KeysRelay.notify(cfg, text: t) }
             bar.flashMessage("Sendt til \(cfg.roomClean)", seconds: 1.5)
         case .reset:
             cfg.forceArmed = false; cfg.liveForce = ""; force = nil; stopGhost()

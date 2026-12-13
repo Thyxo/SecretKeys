@@ -1,9 +1,11 @@
 import SwiftUI
+import UIKit
 
 /// Indstillinger for effekterne. Alt gemmes straks (og sendes til tastaturet via App Group / synk-kode).
 struct EffectsView: View {
     @EnvironmentObject var model: AppModel
     @State private var newWord = ""
+    @State private var notifyCopied = false
 
     var body: some View {
         NavigationStack {
@@ -37,6 +39,30 @@ struct EffectsView: View {
                     Text("Note-liste")
                 } footer: {
                     Text("Når markøren står stille i en linje (fx en liste i Noter), sendes linjen til Peek. Punkttegn, tal og flueben fjernes.")
+                }
+
+                Section {
+                    Toggle("Send notifikation", isOn: $model.cfg.notify)
+                    TextField("Emne", text: $model.cfg.ntfyTopic)
+                        .font(.system(.footnote, design: .monospaced))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("Titel (tom = ingen)", text: $model.cfg.notifyTitle)
+                    Button(notifyCopied ? "Kopieret ✓" : "Kopiér emnet") {
+                        UIPasteboard.general.string = model.cfg.topicClean
+                        notifyCopied = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { notifyCopied = false }
+                    }
+                    Button("Send test-notifikation") { model.testNotify() }
+                        .disabled(!model.cfg.hasTopic)
+                    if !model.notifyResult.isEmpty {
+                        Text(model.notifyResult).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Link("Hent ntfy i App Store", destination: URL(string: "https://apps.apple.com/app/ntfy/id1625396347")!)
+                } header: {
+                    Text("Notifikation (ur)")
+                } footer: {
+                    Text("Den færdige tekst (retur, luk, markør) sendes som push via ntfy.sh. Installér ntfy på din ANDEN telefon og abonnér på emnet. Uret, der er parret med den, får den også. Se Guide.")
                 }
 
                 Section {
@@ -145,6 +171,10 @@ struct EffectsView: View {
 
                 Section {
                     TextField("Relæ", text: $model.cfg.relay)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.footnote)
+                    TextField("ntfy-server", text: $model.cfg.ntfyServer)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .font(.footnote)

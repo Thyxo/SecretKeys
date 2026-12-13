@@ -149,4 +149,31 @@ do {
     check(ev.count == 1 && ev[0].data == "{\"rev\":1}", "SSE")
 }
 
-if failures == 0 { print("OK: alle tests bestået") } else { print("\(failures) fejl"); exit(1) }
+if failures == 0 { 
+// Notifikation (ntfy)
+do {
+    var c = KeysConfig()
+    check(c.notifyURL == nil, "intet emne = ingen notifikation")
+    c.ntfyTopic = "SK-Abc123"
+    c.ntfyServer = "https://ntfy.sh/"
+    check(c.notifyURL == "https://ntfy.sh/sk-abc123?priority=4", "ntfy-url: \(c.notifyURL ?? "nil")")
+    c.notifyTitle = "Påmindelse"
+    check(c.notifyURL == "https://ntfy.sh/sk-abc123?priority=4&title=P%C3%A5mindelse", "ntfy-titel: \(c.notifyURL ?? "nil")")
+    c.ntfyServer = "ntfy.sh"
+    check(c.notifyURL == nil, "server uden https afvises")
+    let d = try! JSONDecoder().decode(KeysConfig.self, from: JSONEncoder().encode(c))
+    check(d.ntfyTopic == "SK-Abc123" && d.notifyTitle == "Påmindelse", "ntfy gemmes")
+}
+
+// Øvetilstand
+do {
+    let t = Practice.marker + "Pizza\nSushi"
+    check(Practice.active(t), "øve-markør findes")
+    check(!Practice.active("Pizza"), "ingen markør")
+    check(Practice.strip(t) == "Pizza\nSushi", "markør fjernes")
+    check(Practice.miss(dx: 3, dy: 12).contains("12 pt ned"), "miss ned")
+    check(Practice.miss(dx: 30, dy: 2).contains("30 pt til siden"), "miss side")
+    check(Practice.miss(dx: 2, dy: -30).contains("op"), "miss op")
+    check(BarGesture.down1.short == "↓ 1. ord", "kort mærke")
+}
+print("OK: alle tests bestået") } else { print("\(failures) fejl"); exit(1) }
