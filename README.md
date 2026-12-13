@@ -1,1 +1,50 @@
-# SecretKeys
+# SecretKeys ⌨️🎩
+
+Et hemmeligt tastatur til iPhone, der ligner det danske iOS 26-tastatur. Tilskueren skriver i en **ægte** app på din telefon, og du ved, hvad de skrev, eller tastaturet skriver dit force-ord.
+
+## Effekter
+
+| Effekt | Hvad sker der |
+|---|---|
+| **Peek** | Alt, der skrives, sendes live til relæet. Se det i **Peek**-appen (Fake Google) eller i SecretKeys' Peek-fane på en anden telefon. Retur sender også `google.q`, så **Bio** kan sætte tanken i din Instagram-bio. |
+| **Force** | Hvert tastetryk skriver næste bogstav i force-ordet, uanset hvilken tast der rammes. Slet går tilbage. |
+| **Live-force** | Send et ord fra Peek-appen (Send-fanen) eller SecretKeys-appen. Det bliver force-ordet med det samme. |
+| **Spøgelse** | Tastaturet skriver selv en tekst med menneskelig rytme, og tasterne lyser op. |
+| **Genvej** | Kør en iOS-genvej, evt. med det skrevne som input (fx skift baggrund, send besked). |
+
+## Installation
+
+1. SideStore → Sources → + → `https://raw.githubusercontent.com/Thyxo/SecretKeys/main/sidestore/apps.json` → SecretKeys → Installér. **Behold app-udvidelsen**, hvis SideStore spørger.
+2. Åbn SecretKeys → **Opsæt** → *Åbn Indstillinger* → Tastaturer → slå **Dansk** til og **Tillad fuld adgang** til.
+3. I Opsæt: tryk i synk-feltet, skift til SecretKeys med 🌐. Tastaturet viser "✓ indstillinger hentet".
+4. Sæt samme rum i Peek-appen (eller SecretKeys på telefon nr. 2).
+
+> SideStore med gratis Apple-ID: appen og tastaturet bruger **2 App ID'er** (af 10 pr. 7 dage). Om udvidelsen også optager en af de 3 aktive app-pladser, er ikke dokumenteret. Regn med at den kan.
+
+## Hemmelige greb
+
+| Greb | Virkning |
+|---|---|
+| Hold 😀 0,8 s | Force til/fra (1 tik = til, 2 tik = fra) |
+| Hold ⏎ 0,8 s | Spøgelset skriver din tekst |
+| Hold 123 1,2 s | Hemmelig menu |
+| Hold ⇧ 1 s | Panik: alt fra |
+| Hold venstre del af forslagsbjælken | Kør din genvej |
+
+## Rutine-eksempel: "Sangen du tænker på"
+
+1. Før showet: rum sat, peek til.
+2. Giv tilskueren din telefon med Spotify åben. "Søg efter en sang, du kan lide, men vis mig den ikke."
+3. De skriver. Du ser det live i Peek på dit ur/din anden telefon (eller får haptik ved retur).
+4. Afslør sangen, eller lad **Bio** have sat den i din Instagram-bio.
+
+**Force-variant:** hold 😀 (ét tik). Tilskueren "skriver frit", men der står dit force-ord. Brug det, når de ikke kigger på skærmen, mens de skriver.
+
+## Tjek før show
+
+- Fuld adgang er slået til (ellers ingen peek, live-force eller haptik).
+- SecretKeys er det aktive tastatur (sidst valgte tastatur huskes af iOS).
+- Forstyr ikke til. Prøv hele rutinen 3 gange.
+- Outs: virker nettet ikke, har force og spøgelse ikke brug for det.
+
+Teknik og regler for agenter: se [CLAUDE.md](CLAUDE.md).

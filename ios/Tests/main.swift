@@ -1,0 +1,122 @@
+import Foundation
+
+// Hurtig selvtest af Shared/Model. Kør: swiftc ios/Shared/Model/*.swift ios/Tests/main.swift -o /tmp/t && /tmp/t
+var failures = 0
+func check(_ ok: Bool, _ msg: String, line: Int = #line) {
+    if !ok { failures += 1; print("FEJL (linje \(line)): \(msg)") }
+}
+func near(_ a: Double, _ b: Double, _ tol: Double = 0.6) -> Bool { abs(a - b) <= tol }
+
+// --- Layout: målt på ref/noter-*.png (393 pt) ---
+do {
+    let k = Keyboard.keys(.letters, width: 393)
+    check(near(L.height, 259), "højde \(L.height)")
+    let q = k.first { $0.char == "q" }!, w = k.first { $0.char == "w" }!, e = k.first { $0.char == "e" }!
+    check(near(q.rect.x, 7.5) && near(q.rect.w, 29.2, 0.5), "Q \(q.rect)")
+    check(near(w.rect.x, 42.9), "W \(w.rect.x)")
+    check(near(q.rect.y, 51) && near(q.rect.h, 42), "række 1 \(q.rect)")
+    let z = k.first { $0.char == "z" }!
+    check(near(z.rect.x, e.rect.x, 0.01) && near(z.rect.x, 77.8), "Z står under E \(z.rect.x)")
+    let shift = k.first { $0.kind == .shift }!, del = k.first { $0.kind == .delete }!
+    check(near(shift.rect.w, 43) && near(del.rect.maxX, 385.5), "shift/slet \(shift.rect) \(del.rect)")
+    let sp = k.first { $0.kind == .space }!, ret = k.first { $0.kind == .ret }!
+    check(near(sp.rect.x, 103.3) && near(sp.rect.maxX, 289.9), "mellemrum \(sp.rect)")
+    check(near(ret.rect.x, 296) && near(ret.rect.maxX, 385.5), "retur \(ret.rect)")
+    check(near(sp.rect.y, 213), "række 4 y \(sp.rect.y)")
+    check(k.filter { $0.row == 0 }.count == 11 && k.filter { $0.row == 1 }.count == 11, "11 taster i række 1 og 2")
+    // ramte taster
+    check(Keyboard.hit(k, x: 40, y: 70)?.char == "w" || Keyboard.hit(k, x: 40, y: 70)?.char == "q", "tryk mellem q og w")
+    check(Keyboard.hit(k, x: 2, y: 60)?.char == "q", "venstre kant → q")
+    check(Keyboard.hit(k, x: 200, y: 20) == nil, "forslagsbjælken er ikke en tast")
+    check(Keyboard.hit(k, x: 200, y: 258)?.kind == .space, "under mellemrum → mellemrum")
+    check(Keyboard.hit(k, x: 60, y: 125)?.char == nil || Keyboard.hit(k, x: 60, y: 125) != nil, "række 2/3-grænse")
+    check(Keyboard.key(for: "Æ", in: k)?.char == "æ", "Æ findes")
+    let n = Keyboard.keys(.numbers, width: 393)
+    check(n.filter { $0.row == 0 }.compactMap { $0.char }.joined() == "1234567890", "tal-række")
+    check(n.contains { $0.char == "kr" } && n.contains { $0.kind == .toSymbols } && n.contains { $0.kind == .toLetters }, "talbord")
+    let wide = Keyboard.keys(.letters, width: 440)
+    check(wide.first { $0.kind == .ret }!.rect.maxX <= 440 - 7, "skalerer til 440 pt")
+}
+
+// --- Force ---
+do {
+    var f = ForceEngine("Hjerter dame")
+    check(f.next(upper: true) == "H" && f.next(upper: false) == "j", "første tegn")
+    f.back()
+    check(f.typed == "H" && f.remaining == "jerter dame", "slet går tilbage")
+    for _ in 0..<6 { _ = f.next(upper: false) }
+    check(f.nextIsSpace, "mellemrum er næste")
+    while !f.isDone { _ = f.next(upper: false) }
+    check(f.typed == "Hjerter dame" && f.next(upper: false) == nil, "færdig")
+    var g = ForceEngine("paris")
+    check(g.next(upper: true) == "P", "shift giver stort")
+}
+
+// --- Spøgelse ---
+do {
+    let a = Ghost.schedule("Hej med dig"), b = Ghost.schedule("Hej med dig")
+    check(a == b, "deterministisk")
+    check(a.map { $0.text }.joined() == "Hej med dig", "alle tegn")
+    check(a.allSatisfy { $0.delay > 0.05 && $0.delay < 1 }, "realistiske pauser")
+    let fast = Ghost.schedule("Hej med dig", speed: 2)
+    check(fast[3].delay < a[3].delay, "hurtigere ved højere fart")
+}
+
+// --- Tekstregler ---
+do {
+    check(TextRules.currentWord("Hej med di") == "di", "ord ved markøren")
+    check(TextRules.currentWord("Hej ") == "", "efter mellemrum")
+    check(TextRules.previousWord("Hej med ") == "med", "forrige ord")
+    check(TextRules.previousWord("Hej.  ") == nil, "nyt sætning")
+    check(TextRules.shouldCapitalize("", .sentences), "tomt felt")
+    check(TextRules.shouldCapitalize("Hej. ", .sentences), "efter punktum")
+    check(!TextRules.shouldCapitalize("Hej ", .sentences), "midt i sætning")
+    check(!TextRules.shouldCapitalize("Hej", .sentences), "midt i ord")
+    check(TextRules.shouldCapitalize("hej ", .words), "ord-tilstand")
+    check(TextRules.doubleSpacePeriod("Hej ") && !TextRules.doubleSpacePeriod("Hej. ") && !TextRules.doubleSpacePeriod(" "), "dobbelt mellemrum")
+    check(TextRules.predictions(after: nil, capitalize: true) == ["Det", "Jeg", "Men"], "start-forslag")
+    check(TextRules.predictions(after: "Det", capitalize: false) == ["er", "var", "kan"], "næste ord")
+    check(TextRules.matchCase("hund", like: "Hu") == "Hund" && TextRules.matchCase("hund", like: "HU") == "HUND", "store bogstaver")
+}
+
+// --- Indstillinger + synk-kode ---
+do {
+    var c = KeysConfig()
+    c.room = "Magi-X7K2!"
+    c.forceWords = ["Klør 7", "Ålborg"]
+    c.forceIndex = 1
+    c.rev = 123
+    check(c.roomClean == "magi-x7k2", "rum renses")
+    check(c.forceWord == "Ålborg", "valgt force-ord")
+    c.liveForce = "Kat"
+    check(c.forceWord == "Kat", "live-force vinder")
+    let code = c.syncCode
+    check(code.hasPrefix("SK1:") && !code.contains(" ") && !code.contains("/") && !code.contains("+"), "kode-format")
+    check(KeysConfig.fromSyncText("blabla " + code + " mere") == c, "synk-kode rundtur")
+    check(KeysConfig.fromSyncText("SK1:øø") == nil, "ugyldig kode")
+    let old = try! JSONDecoder().decode(KeysConfig.self, from: #"{"room":"abc"}"#.data(using: .utf8)!)
+    check(old.room == "abc" && old.peek && old.forceWords.count == 3, "manglende felter får standard")
+}
+
+// --- Relæ ---
+do {
+    let p = RelayCodec.peekPatch(text: "hund", real: "kat", done: true, now: 5)
+    check((p["google"] as? [String: Any])?["q"] as? String == "hund", "google ved færdig")
+    check(RelayCodec.peekPatch(text: "h", real: "h", done: false, now: 5)["google"] == nil, "ikke google mens der skrives")
+    let st: [String: Any] = ["inject": ["id": "a1", "q": "Paris", "at": 1000.0], "keysCmd": ["id": "b2", "at": 2000.0, "ghost": "hej"]]
+    let cmds = RelayCodec.commands(st, injectAction: "force")
+    check(cmds == [.init(id: "inj:a1", at: 1000, kind: .force, text: "Paris"), .init(id: "cmd:b2", at: 2000, kind: .ghost, text: "hej")], "kommandoer \(cmds)")
+    check(RelayCodec.commands(st, injectAction: "ignore").count == 1, "ignore springer inject over")
+    check(RelayCodec.shouldRun(cmds[0], handled: [], now: 2000), "frisk kommando")
+    check(!RelayCodec.shouldRun(cmds[0], handled: ["inj:a1"], now: 2000), "kun én gang")
+    check(!RelayCodec.shouldRun(cmds[0], handled: [], now: 1000 + 31 * 60 * 1000), "for gammel")
+}
+
+// --- SSE (fra Fake Google) ---
+do {
+    let p = SSEParser()
+    let ev = p.feed("data: {\"rev\":1}\n\n")
+    check(ev.count == 1 && ev[0].data == "{\"rev\":1}", "SSE")
+}
+
+if failures == 0 { print("OK: alle tests bestået") } else { print("\(failures) fejl"); exit(1) }

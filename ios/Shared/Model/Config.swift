@@ -1,0 +1,107 @@
+import Foundation
+
+/// Alle indstillinger. Deles mellem app og tastatur (App Group, synk-kode eller tastaturets egen menu).
+/// Nye felter: tilføj med standardværdi i `init(from:)`, så gamle gemte data stadig kan læses.
+struct KeysConfig: Codable, Equatable {
+    var relay = "https://relay-production-03f5.up.railway.app"
+    var room = ""
+    var peek = true                 // send det skrevne til relæet
+    var peekOnClose = true          // send som "færdig" når tastaturet lukkes
+    var forceWords: [String] = ["Elefant", "Hjerter dame", "Paris"]
+    var forceIndex = 0
+    var liveForce = ""              // sendt live via relæet: går forud for listen
+    var forceArmed = false
+    var forceOneShot = true         // slå force fra, når ordet er skrevet
+    var forceSpace = true           // mellemrumstasten tæller også som et tryk
+    var ghostText = "Jeg tænker på et kort"
+    var ghostSpeed = 1.0
+    var shortcutName = ""
+    var shortcutOnReturn = false    // kør genvejen med teksten, når der trykkes retur
+    var injectAction = "force"      // force | ghost | insert | ignore
+    var popups = true
+    var haptics = true
+    var clicks = true
+    var showLang = true             // "DA" på mellemrumstasten
+    var autocorrect = true
+    var predictions = true
+    var solidBackground = false     // false = systemets baggrund (anbefalet)
+    var rev: Double = 0             // ms; den nyeste kopi vinder
+
+    init() {}
+
+    var forceWord: String {
+        let live = liveForce.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !live.isEmpty { return live }
+        let list = forceWords.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard !list.isEmpty else { return "" }
+        return list[max(0, min(forceIndex, list.count - 1))]
+    }
+
+    var roomClean: String { Self.clean(room) }
+    var hasRoom: Bool { roomClean.count >= 3 }
+
+    static func clean(_ s: String) -> String {
+        String(s.lowercased().filter { ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "-" }.prefix(40))
+    }
+
+    // MARK: Synk-kode: "SK1:" + base64url(JSON). Indsættes i et tekstfelt, som tastaturet læser.
+    static let syncPrefix = "SK1:"
+
+    var syncCode: String {
+        guard let d = try? JSONEncoder().encode(self) else { return Self.syncPrefix }
+        let b = d.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        return Self.syncPrefix + b
+    }
+
+    /// Finder og læser en synk-kode et sted i en tekst
+    static func fromSyncText(_ text: String) -> KeysConfig? {
+        guard let r = text.range(of: syncPrefix) else { return nil }
+        let tail = text[r.upperBound...].prefix { !$0.isWhitespace }
+        var b = tail.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b.count % 4 != 0 { b += "=" }
+        guard let d = Data(base64Encoded: b) else { return nil }
+        return try? JSONDecoder().decode(KeysConfig.self, from: d)
+    }
+
+    // MARK: Codable med standardværdier for manglende felter
+    private enum K: String, CodingKey {
+        case relay, room, peek, peekOnClose, forceWords, forceIndex, liveForce, forceArmed, forceOneShot, forceSpace
+        case ghostText, ghostSpeed, shortcutName, shortcutOnReturn, injectAction
+        case popups, haptics, clicks, showLang, autocorrect, predictions, solidBackground, rev
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        let d = KeysConfig()
+        func v<T: Decodable>(_ k: K, _ def: T) -> T { ((try? c.decodeIfPresent(T.self, forKey: k)) ?? nil) ?? def }
+        relay = v(.relay, d.relay); room = v(.room, d.room); peek = v(.peek, d.peek)
+        peekOnClose = v(.peekOnClose, d.peekOnClose); forceWords = v(.forceWords, d.forceWords)
+        forceIndex = v(.forceIndex, d.forceIndex); liveForce = v(.liveForce, d.liveForce)
+        forceArmed = v(.forceArmed, d.forceArmed); forceOneShot = v(.forceOneShot, d.forceOneShot)
+        forceSpace = v(.forceSpace, d.forceSpace); ghostText = v(.ghostText, d.ghostText)
+        ghostSpeed = v(.ghostSpeed, d.ghostSpeed); shortcutName = v(.shortcutName, d.shortcutName)
+        shortcutOnReturn = v(.shortcutOnReturn, d.shortcutOnReturn); injectAction = v(.injectAction, d.injectAction)
+        popups = v(.popups, d.popups); haptics = v(.haptics, d.haptics); clicks = v(.clicks, d.clicks)
+        showLang = v(.showLang, d.showLang); autocorrect = v(.autocorrect, d.autocorrect)
+        predictions = v(.predictions, d.predictions); solidBackground = v(.solidBackground, d.solidBackground)
+        rev = v(.rev, d.rev)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: K.self)
+        try c.encode(relay, forKey: .relay); try c.encode(room, forKey: .room); try c.encode(peek, forKey: .peek)
+        try c.encode(peekOnClose, forKey: .peekOnClose); try c.encode(forceWords, forKey: .forceWords)
+        try c.encode(forceIndex, forKey: .forceIndex); try c.encode(liveForce, forKey: .liveForce)
+        try c.encode(forceArmed, forKey: .forceArmed); try c.encode(forceOneShot, forKey: .forceOneShot)
+        try c.encode(forceSpace, forKey: .forceSpace); try c.encode(ghostText, forKey: .ghostText)
+        try c.encode(ghostSpeed, forKey: .ghostSpeed); try c.encode(shortcutName, forKey: .shortcutName)
+        try c.encode(shortcutOnReturn, forKey: .shortcutOnReturn); try c.encode(injectAction, forKey: .injectAction)
+        try c.encode(popups, forKey: .popups); try c.encode(haptics, forKey: .haptics); try c.encode(clicks, forKey: .clicks)
+        try c.encode(showLang, forKey: .showLang); try c.encode(autocorrect, forKey: .autocorrect)
+        try c.encode(predictions, forKey: .predictions); try c.encode(solidBackground, forKey: .solidBackground)
+        try c.encode(rev, forKey: .rev)
+    }
+}

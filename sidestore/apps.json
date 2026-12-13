@@ -1,0 +1,25 @@
+{
+  "name": "SecretKeys",
+  "identifier": "dk.thyxo.secretkeys.source",
+  "subtitle": "Hemmeligt dansk tastatur til mentalisme",
+  "iconURL": "https://raw.githubusercontent.com/Thyxo/SecretKeys/main/icons/icon-512.png",
+  "website": "https://github.com/Thyxo/SecretKeys",
+  "apps": [
+    {
+      "name": "SecretKeys",
+      "bundleIdentifier": "dk.thyxo.secretkeys",
+      "developerName": "Thyxo",
+      "subtitle": "Magisk tastatur",
+      "localizedDescription": "Et tastatur, der ligner det danske iOS-tastatur. Peek af det skrevne via relæet, force af ord, spøgelses-skrivning og hemmelige genveje.",
+      "iconURL": "https://raw.githubusercontent.com/Thyxo/SecretKeys/main/icons/icon-512.png",
+      "tintColor": "3C3C3E",
+      "category": "utilities",
+      "appPermissions": {
+        "entitlements": ["com.apple.security.application-groups"],
+        "privacy": {}
+      },
+      "versions": []
+    }
+  ],
+  "news": []
+}

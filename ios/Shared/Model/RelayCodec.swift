@@ -1,0 +1,66 @@
+import Foundation
+
+/// Felter i relæ-rummet (fælles kontrakt med Fake Google/Peek, Bio, Mosaik m.fl. – ændr aldrig, tilføj kun).
+///
+/// Tastaturet SKRIVER:
+///   googleLive {q, at, done?}   mens der skrives (Peek-appen viser det live)
+///   google     {q, at, via:"keys"}  når der trykkes retur / tastaturet lukkes (Peek giver haptik, Bio kan læse google.q)
+///   keys       {text, real, at, done}   eget felt: det viste + de tast, der faktisk blev trykket (force)
+/// Tastaturet LÆSER:
+///   inject   {id, q, at, mode?}   fra Peek-appens Send-fane → force / spøgelse / indsæt (efter indstilling)
+///   keysCmd  {id, at, force?, ghost?, insert?, arm?}   fra SecretKeys-appen
+enum RelayCodec {
+    struct Command: Equatable {
+        enum Kind: String { case force, ghost, insert, arm, disarm }
+        var id: String
+        var at: Double
+        var kind: Kind
+        var text: String
+    }
+
+    static func peekPatch(text: String, real: String, done: Bool, now: Double) -> [String: Any] {
+        var p: [String: Any] = [
+            "googleLive": ["q": text, "at": now, "done": done] as [String: Any],
+            "keys": ["text": text, "real": real, "at": now, "done": done] as [String: Any],
+        ]
+        if done { p["google"] = ["q": text, "at": now, "via": "keys"] as [String: Any] }
+        return p
+    }
+
+    static func num(_ v: Any?) -> Double? {
+        if let n = v as? NSNumber { return n.doubleValue }
+        if let d = v as? Double { return d }
+        if let i = v as? Int { return Double(i) }
+        if let s = v as? String { return Double(s) }
+        return nil
+    }
+
+    /// Kommandoer i en state. `injectAction` bestemmer, hvad et Peek-inject betyder.
+    static func commands(_ state: [String: Any], injectAction: String) -> [Command] {
+        var out: [Command] = []
+        if let i = state["inject"] as? [String: Any], let id = i["id"] as? String, let q = i["q"] as? String,
+           let kind = Command.Kind(rawValue: injectAction) {
+            out.append(Command(id: "inj:" + id, at: num(i["at"]) ?? 0, kind: kind, text: q))
+        }
+        if let k = state["keysCmd"] as? [String: Any], let id = k["id"] as? String {
+            let at = num(k["at"]) ?? 0
+            if let s = k["force"] as? String { out.append(Command(id: "cmd:" + id, at: at, kind: .force, text: s)) }
+            else if let s = k["ghost"] as? String { out.append(Command(id: "cmd:" + id, at: at, kind: .ghost, text: s)) }
+            else if let s = k["insert"] as? String { out.append(Command(id: "cmd:" + id, at: at, kind: .insert, text: s)) }
+            else if let b = k["arm"] as? Bool { out.append(Command(id: "cmd:" + id, at: at, kind: b ? .arm : .disarm, text: "")) }
+        }
+        return out
+    }
+
+    /// En kommando udføres kun én gang og kun hvis den er frisk (sendt inden for `maxAge` ms).
+    static func shouldRun(_ c: Command, handled: Set<String>, now: Double, maxAge: Double = 30 * 60 * 1000) -> Bool {
+        !handled.contains(c.id) && now - c.at < maxAge && c.at > 0
+    }
+
+    static func newID() -> String {
+        let a = Array("abcdefghijkmnpqrstuvwxyz23456789")
+        return String((0..<8).map { _ in a[Int.random(in: 0..<a.count)] })
+    }
+
+    static func nowMs() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }
+}

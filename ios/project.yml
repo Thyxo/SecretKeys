@@ -1,0 +1,78 @@
+# XcodeGen-projekt (der committes ingen .xcodeproj): `xcodegen` i ios/ laver SecretKeys.xcodeproj.
+# To mål: appen (opsætning, effekter, peek) og tastatur-udvidelsen. Shared/ kompileres ind i begge.
+name: SecretKeys
+options:
+  bundleIdPrefix: dk.thyxo
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+    ENABLE_PREVIEWS: NO
+    GENERATE_INFOPLIST_FILE: NO
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  SecretKeys:
+    type: application
+    platform: iOS
+    sources:
+      - path: SecretKeys
+      - path: Shared
+    dependencies:
+      - target: Keyboard
+    info:
+      path: SecretKeys/Info.plist
+      properties:
+        CFBundleDisplayName: SecretKeys
+        CFBundleName: SecretKeys
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: da
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        ALTAppGroups: [group.dk.thyxo.secretkeys]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dk.thyxo.secretkeys
+        PRODUCT_NAME: SecretKeys
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  Keyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Keyboard
+      - path: Shared
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Dansk
+        CFBundleName: Keyboard
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: da
+        ALTAppGroups: [group.dk.thyxo.secretkeys]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: da-DK
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dk.thyxo.secretkeys.keyboard
+        PRODUCT_NAME: Keyboard
+        # Tillader UIApplication i responder-kæden (åbner Genveje-URL'er fra tastaturet)
+        APPLICATION_EXTENSION_API_ONLY: NO

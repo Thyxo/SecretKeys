@@ -1,0 +1,6 @@
+# Genereres af XcodeGen / Xcode
+SecretKeys.xcodeproj/
+SecretKeys/Info.plist
+Keyboard/Info.plist
+build/
+DerivedData/
