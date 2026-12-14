@@ -34,7 +34,7 @@ struct KeysConfig: Codable, Equatable {
     var ntfyTopic = ""              // hemmeligt emne; appen laver et tilfældigt ved første start
     var notifyTitle = ""            // tom = ingen titel (diskret)
     var signalHaptics = true        // hemmelige vibrationer (1 tik = til, 2 = fra) ved greb og modtaget force
-    var peekHaptics = true          // Peek-telefonen vibrerer, når et peek kommer, og når der sendes
+    var peekHaptics = true          // vibration når et peek sendes (retur) og modtages (app + ntfy på uret)
     var swipeTyping = true          // swipe hen over bogstaverne for at skrive et ord (som iOS)
     var smartTouch = true           // tryk på kanten mellem to taster vælger det mest sandsynlige bogstav
     var letterSlots: [LetterSlot] = [LetterSlot(pos: 3, letter: "K"), LetterSlot(pos: 7, letter: "A")]
@@ -88,7 +88,8 @@ struct KeysConfig: Codable, Equatable {
         var r = ntfyServer.trimmingCharacters(in: .whitespaces)
         while r.hasSuffix("/") { r.removeLast() }
         guard r.hasPrefix("https://") || r.hasPrefix("http://") else { return nil }
-        var q = "?priority=4"
+        // ntfy: 4 = vibrerer på telefon 2/uret, 2 = lydløs (når "Vibration ved peek" er slået fra)
+        var q = peekHaptics ? "?priority=4" : "?priority=2"
         let t = notifyTitle.trimmingCharacters(in: .whitespaces)
         if !t.isEmpty, let e = t.addingPercentEncoding(withAllowedCharacters: .alphanumerics) { q += "&title=" + e }
         return r + "/" + topicClean + q

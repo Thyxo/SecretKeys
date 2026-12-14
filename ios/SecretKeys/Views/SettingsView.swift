@@ -179,7 +179,7 @@ struct SettingsView: View {
             Toggle("Send ved luk", isOn: $model.cfg.peekOnClose)
             Toggle("Vibration ved peek", isOn: $model.cfg.peekHaptics)
         } footer: {
-            Text("Brug samme rum på begge telefoner (også i Peek-appen).")
+            Text("Brug samme rum på begge telefoner. Vibration ved peek gælder retur, Peek-fanen og uret.")
         }
     }
 

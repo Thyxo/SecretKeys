@@ -299,8 +299,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: w)
     }
 
-    private func feedback() {
-        if cfg.haptics && hasFullAccess { impact.impactOccurred(); impact.prepare() }
+    private func feedback(haptic: Bool = true) {
+        if haptic && cfg.haptics && hasFullAccess { impact.impactOccurred(); impact.prepare() }
         if cfg.clicks { UIDevice.current.playInputClick() }
     }
 
@@ -319,7 +319,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
 
     func keyDown(_ k: KeyDef) {
         stopGhost()
-        feedback()
+        // Retur sender peeket: ingen vibration her, hvis "Vibration ved peek" er slået fra
+        feedback(haptic: k.kind != .ret || cfg.peekHaptics)
         holdFired = false
         holdTimer?.invalidate()
         lastDx = 0
@@ -988,8 +989,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         case .setPos(let n):
             cfg.acroPos = n; letters = nil; ensureLetters()
         case .toggleVibration:
-            let on = !(cfg.haptics || cfg.signalHaptics)
-            cfg.haptics = on; cfg.signalHaptics = on
+            let on = !(cfg.haptics || cfg.signalHaptics || cfg.peekHaptics)
+            cfg.haptics = on; cfg.signalHaptics = on; cfg.peekHaptics = on
         case .togglePeek:
             cfg.peek.toggle()
         case .toggleCursor:

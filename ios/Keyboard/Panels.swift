@@ -134,7 +134,7 @@ final class InfoPanel: UIView {
         stack.addArrangedSubview(row([
             button("Rum …", action: .editRoom),
             button("Test", action: .sendTest),
-            button("Vibration", on: c.haptics || c.signalHaptics, action: .toggleVibration),
+            button("Vibration", on: c.haptics || c.signalHaptics || c.peekHaptics, action: .toggleVibration),
             button("Nulstil", action: .reset),
         ]))
 

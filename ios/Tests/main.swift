@@ -159,6 +159,8 @@ do {
     check(c.notifyURL == "https://ntfy.sh/sk-abc123?priority=4", "ntfy-url: \(c.notifyURL ?? "nil")")
     c.notifyTitle = "Påmindelse"
     check(c.notifyURL == "https://ntfy.sh/sk-abc123?priority=4&title=P%C3%A5mindelse", "ntfy-titel: \(c.notifyURL ?? "nil")")
+    var q = c; q.peekHaptics = false
+    check(q.notifyURL?.contains("priority=2") == true, "lydløs notifikation uden peek-vibration")
     c.ntfyServer = "ntfy.sh"
     check(c.notifyURL == nil, "server uden https afvises")
     let d = try! JSONDecoder().decode(KeysConfig.self, from: JSONEncoder().encode(c))
