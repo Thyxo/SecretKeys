@@ -1,75 +1,81 @@
-# SecretKeys – plan
+# SecretKeys – plan og overblik
 
-> **Status:** v1 er bygget (fase 1–5 i første udgave). Se README.md og CLAUDE.md. Peek bruger de eksisterende felter `googleLive`/`google`, så Fake Googles Peek-app og Bio virker uden ændringer.
+Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
+Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-Egen version af idéen bag KeyFX (hemmeligt iOS-tastatur til mentalisme). Bygges efter reglerne i https://github.com/Thyxo/Thyxo (AGENTS.md, guides/magi.md, guides/iphone-apps.md). Eget navn, egen kode, ingen kopi af KeyFX' UI eller branding.
+## Status nu: v1.3.0
 
-## Effekt (én sætning)
-
-Tilskueren skriver frit i en **ægte** app på din telefon (Spotify, Google, Kort, Noter …), og du kender ordet – eller det, de skriver, ændrer sig til din forudsigelse.
-
-## Research: hvad KeyFX gør
-
-| Funktion | Kort |
+| Version | Indhold |
 |---|---|
-| Covert typing | Det tilskueren skriver, sendes live til et API (peek) |
-| Ghost typing | Tastaturet "skriver selv" |
-| Force keyboard | Uanset hvilke taster der trykkes, kommer et forudvalgt ord ud |
-| Skjulte genveje | Usynlige zoner udløser iOS Genveje / makroer |
-| Integrationer | PeekSmith, Inject, Hydra m.fl. (tredjeparts-API'er) |
+| 1.0 | Tastatur (dansk, lys/mørk), peek, force, spøgelse, genvej, app med 3 faner |
+| 1.1 | Swipe-greb på forslagsbjælken, værktøjslinje, info-menu, note-liste, ægte tast-ikoner, hurtigere skrivning |
+| 1.2 | Notifikation til ur (ntfy), øvetilstand |
+| 1.3 | Ny app-UI i Thyxo-designsystemet: Klar, Peek, Indstillinger |
 
-iOS only, 75 USD. Ingen tekniske detaljer offentliggjort.
+**Ikke testet på telefon endnu:** 1.1, 1.2 og 1.3. Det er det vigtigste lige nu.
 
-## Metode
+## Hvad jeg skal bruge fra dig
 
-- **iOS Custom Keyboard Extension** (`UIInputViewController`) i en SwiftUI-værtsapp. Kræver *Tillad fuld adgang* for netværk.
-- Info ud: tastaturet sender teksten til **eksisterende relæ** (`magic-relay` på Railway), samme rum-system som Fake Google/Bio. Modtager = Peek-appen fra Fake Google (genbrug).
-- Info ind (force): ord vælges før showet i værtsappen eller sendes live via relæet. Delt via App Group (`group.dk.thyxo.secretkeys`).
+| # | Hvad | Hvorfor | Status |
+|---|---|---|---|
+| 1 | **Test 1.3 på telefonen** + skærmoptagelse af app og tastatur (åbn værktøjslinjen og ⓘ-menuen) | Subagenten har kun set appen, ikke tastaturets menuer. Jeg kan ikke køre iOS her | ⏳ |
+| 2 | **Skriv hurtigt** i fx Noter med SecretKeys og Apples tastatur. Er SecretKeys stadig langsommere? Hvilke taster? | Skrivefart var din største klage | ⏳ |
+| 3 | **Screenshot side om side** (samme app, samme felt): SecretKeys og Apples tastatur, mørk og lys | Så jeg kan måle Topafstand og ikoner igen | ⏳ |
+| 4 | **Video af dig, der holder på en tast** (e, a, o) og **swipe-skriver** på Apples tastatur | Skabelon til accenter og swipe-skrivning (fase B) | ⏳ |
+| 5 | **Lyd-optagelse** af Apples tastelyde (bogstav, slet, mellemrum) | Tre forskellige lyde som iOS | ⏳ |
+| 6 | **Vælg fase** nedenfor (eller byt om på rækkefølgen) | Så jeg bygger det, du vil bruge først | ⏳ |
+| 7 | **Skriveadgang til Thyxo/thyxo** (eller sig, at jeg skal springe det over) | SecretKeys i oversigten (projects.json + ikon) | ⏳ |
+| 8 | Har du **iPhone med Action-knap** (15 Pro eller nyere)? | Afgør, om fase C bruger Action-knappen | ⏳ |
 
-## Platform
+## Faser (forslag)
 
-**iPhone-app (SideStore)** – webapp er umulig, da kun native kan levere et systemtastatur.
+### A. Rettelser efter din test 🔜
+Alt fra punkt 1–3 ovenfor. Altid først.
 
-- Bundle: `dk.thyxo.secretkeys` + `dk.thyxo.secretkeys.keyboard`
-- OBS: gratis Apple-ID i SideStore = maks 3 app-id'er; udvidelsen tæller som ét ekstra.
-- Visningsnavn: neutralt (fx "Tastatur"), ikon neutralt.
+### B. Ægthed: tastaturet må ikke kunne skelnes fra Apples
+- Hold på en tast for accenter (é, ö, å …)
+- Tre tastelyde som iOS
+- Bedre danske forslag (ordhyppighed, lærer tilskuerens ord)
+- Ægte emoji-tastatur (kategorier, søgning)
+- Swipe-skrivning (stort stykke arbejde, gør det til sidst i fasen)
 
-## Funktioner – faser
+### C. Stærkere effekter
+- **Skift ved retur:** tilskueren ser sit eget ord, men retur skriver dit force-ord
+- **Forslags-force:** dit ord dukker op som forslag, tilskueren vælger det "selv"
+- Force-lister pr. kategori (kort, byer, navne, sange)
+- Peek → force i ét tryk fra Peek-fanen
 
-| Fase | Indhold |
+### D. Styring for dig
+- **Rutiner:** gem en hel opsætning ("Spotify-sang", "Kortet") og skift med ét tryk eller greb
+- Siri og Action-knap: "Sæt force-ord til Paris", force til/fra
+- Haptisk peek: telefon 2 vibrerer ordets længde eller første bogstav
+- Kopiér peek-link (soeg.vercel.app/peek.html?r=rum) på Klar
+
+### E. Luksus 💭
+- Live Activity / Dynamic Island med peek på telefon 2
+- Kryptering mellem telefonerne
+- Kø uden net
+- Show-tilstand der låser indstillingerne
+- Samspil med Bio og Mosaik
+
+## Beslutninger
+
+- **App-ikonet beholdes** (ejerens valg, 14-12-2026). Ændres aldrig uden besked.
+- Al styring på tastaturet sker med swipes på forslagsbjælken. Ingen hold-greb på taster.
+- App-UI følger designsystemet fra Penge Trick, MindTrace og Peek.
+- Alt udgives via main → SideStore-sourcen.
+
+## Pris og risiko
+
+- Widgets, Kontrolcenter og Live Activity kræver ekstra app-mål = ekstra App ID'er (gratis konto: 10 pr. 7 dage, 3 aktive apps). Siri og Action-knappen bør kunne laves uden.
+- Swipe-skrivning og ægte forslag er de største opgaver. Resten er mindre.
+- Peek kræver net og Fuld adgang. Force og spøgelse virker uden net (outs).
+
+## Peek-modtagere
+
+| Hvor | Adresse / app |
 |---|---|
-| **1. MVP** | Dansk tastatur pixel-klonet efter iOS 26 (mørk/lys, æøå), Peek via relæ, værtsapp med rum-kode + opsætningsguide |
-| **2. Force** | Force-ord (hver tast giver næste bogstav), forudsigelses-liste, deterministisk |
-| **3. Ghost** | Selvskrivning med realistisk tempo, udløst fra skjult zone eller relæ |
-| **4. Genveje** | Usynlige zoner → åbn `shortcuts://run-shortcut?name=…`, emoji/autocomplete-forslag som skjult indgang |
-| **5. Polish** | Haptik/klik-lyd som iOS, øve-tilstand, panik (tilbage til neutral), diagnose |
-
-## Hemmelig styring
-
-- Menu i værtsappen (5 tryk øverst til højre). I tastaturet: hold mellemrumstasten 1 sek. = skift mode (normal/peek/force). Panik: swipe ned på tastaturet → normal.
-- Aldrig synlige ekstra knapper.
-
-## Struktur (efter guiden)
-
-```
-ios/project.yml
-ios/SecretKeys/Model/      layout, force-logik, ghost-timing (ren Swift + tests)
-ios/SecretKeys/App/        relæ-klient, App Group-settings
-ios/SecretKeys/Views/      værtsapp (SwiftUI)
-ios/Keyboard/              UIInputViewController + tastatur-views
-ios/Tests/main.swift
-ref/                       screenshots af ægte iOS-tastatur (dansk, iOS 26)
-sidestore/apps.json
-.github/workflows/ios.yml  (fra skabeloner/ios.yml)
-CLAUDE.md, README.md
-```
-
-## Risici
-
-- Tastatur-udvidelser har ~70 MB hukommelse og ingen adgang i sikre felter (adgangskoder) – fint.
-- Pixel-klon af iOS-tastaturet er det sværeste: screenshots i `ref/` er et must.
-- Brug kun på din egen telefon som showrekvisit; ingen lagring af tekst ud over showet.
-
-## Tjek før show (fra magi.md)
-
-Offline-fallback (force virker uden net), Forstyr ikke, nulstil mellem tilskuere, outs-plan.
+| SecretKeys' Peek-fane | Samme rum som tastaturet |
+| Peek-appen (Fake Google) | Samme rum |
+| Web | https://soeg.vercel.app/peek.html?r=DIT-RUM |
+| Ur | ntfy-appen på telefon 2 (Indstillinger → Ur) |

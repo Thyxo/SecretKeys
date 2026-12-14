@@ -5,6 +5,7 @@
 **SecretKeys**: et tredjeparts-tastatur, der ligner det danske iOS 26-tastatur til forveksling. Tilskueren skriver i en ægte app (Spotify, Google, Noter …), og tastaturet sender teksten til relæet (peek), skriver et forudvalgt ord (force), skriver selv (spøgelse) eller kører en iOS-genvej. Dansk UI. Se README.md.
 
 Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md, guides/iphone-apps.md).
+Plan, faser og hvad ejeren skal levere: PLAN.md (opdatér den efter hver runde).
 
 ## Byg og udgiv
 
@@ -56,4 +57,4 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - `KeyboardView` ligger OVER forslagsbjælken (så popup-boblen tegnes over den) og lader tryk i bjælken gå igennem (`point(inside:)`).
 - Xcode kræver `APPLICATION_EXTENSION_API_ONLY: YES`. `shortcuts://` åbnes derfor via runtime (`openURL:options:completionHandler:` på UIApplication i responder-kæden), se `openURL` i controlleren.
 - Globus/mikrofon-rækken tegnes af iOS under tastaturet (Face ID-iPhones). Den skal vi ikke tegne.
-- Ikonet (`icons/icon-512.png`, `AppIcon.appiconset/icon-1024.png`) er en midlertidig pladsholder. Generér det ikke igen uden at blive bedt om det.
+- Ikonet (`icons/icon-512.png`, `AppIcon.appiconset/icon-1024.png`) er **endeligt** (ejerens valg). Ændr eller generér det aldrig.
