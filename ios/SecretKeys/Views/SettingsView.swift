@@ -258,6 +258,7 @@ struct SettingsView: View {
         FoldSection("Tastatur", icon: "keyboard", color: .gray, id: "keyboard", open: openSet) {
             Toggle("Forslag", isOn: $model.cfg.predictions)
             Toggle("Autokorrektur", isOn: $model.cfg.autocorrect)
+            Toggle("Hurtig skrivning", isOn: $model.cfg.fastTyping)
             Toggle("Swipe-skrivning", isOn: $model.cfg.swipeTyping)
             Toggle("Præcis skrivning", isOn: $model.cfg.smartTouch)
             Toggle("Vibration ved tryk", isOn: $model.cfg.haptics)
@@ -269,7 +270,7 @@ struct SettingsView: View {
             ValueSlider(title: "Topafstand", value: $model.cfg.topTrim, range: 0...24, step: 1,
                         text: "\(Int(model.cfg.topTrim)) pt")
         } footer: {
-            Text("Hemmelig vibration: 1 tik = til, 2 = fra, når du bruger et greb. Topafstand 16 pt flugter med iOS 26.")
+            Text("Hurtig skrivning skriver bogstavet, når fingeren rammer. Topafstand 16 pt flugter med iOS 26 i Apples apps.")
         }
     }
 

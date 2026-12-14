@@ -33,6 +33,27 @@ protocol KeyboardViewDelegate: AnyObject {
     func keyMoved(_ k: KeyDef, dx: CGFloat)
     /// Et swipe hen over bogstaverne (punkter i denne views koordinater)
     func swiped(_ path: [CGPoint])
+    /// Et swipe begyndte på en tast, hvis bogstav allerede er skrevet (skriv ved tryk ned): fjern det igen
+    func swipeBegan(retracting k: KeyDef)
+}
+
+/// iOS holder tryk tilbage nær skærmens kanter og bunden (systemets kant- og hjemme-greb, `delaysTouchesBegan`
+/// og `delaysTouchesEnded`). Det gør tredjepartstastaturer træge. Slå forsinkelsen fra på alle greb fra viewet
+/// op til vinduet. Grebene fjernes ikke, så systemet kan stadig overtage et tryk. Skal kaldes igen, når vinduet
+/// skifter, for iOS lægger nye greb på (se github.com/imogikk7/sayso/pull/20).
+func removeSystemTouchDelays(from view: UIView) {
+    var v: UIView? = view
+    while let x = v {
+        for g in x.gestureRecognizers ?? [] {
+            if g.delaysTouchesBegan { g.delaysTouchesBegan = false }
+            if g.delaysTouchesEnded { g.delaysTouchesEnded = false }
+        }
+        v = x.superview
+    }
+    for g in view.window?.gestureRecognizers ?? [] {
+        if g.delaysTouchesBegan { g.delaysTouchesBegan = false }
+        if g.delaysTouchesEnded { g.delaysTouchesEnded = false }
+    }
 }
 
 /// De ægte iOS-ikoner, klippet ud af ref-screenshots (3x, hele tasten, glyfen står præcis hvor iOS tegner den).
@@ -120,7 +141,7 @@ final class KeyPopup: UIView {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         shape.path = p.cgPath
         shape.shadowPath = p.cgPath      // uden shadowPath renderes skyggen offscreen ved hvert tryk (langsomt)
-        shape.fillColor = theme.key.cgColor
+        shape.fillColor = theme.popupFill.cgColor
         shape.shadowOpacity = theme.dark ? 0.5 : 0.28
         CATransaction.commit()
         label.text = text
@@ -154,6 +175,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         var start: CGPoint
         var path: [CGPoint]
         var swiping = false
+        var committed = false      // bogstavet er skrevet ved tryk ned
     }
     private var active: [UITouch: Track] = [:]
     private var builtWidth: CGFloat = 0
@@ -163,6 +185,8 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     var swipeEnabled = true
     /// Præcis skrivning: tryk på kanten mellem to bogstaver vælger det mest sandsynlige
     var smartTouch = true
+    /// Skriv bogstaver i det øjeblik fingeren rammer (hurtigst). Fra = ved slip (man kan glide til en anden tast).
+    var commitOnDown = true
     /// Tegnet før markøren (bruges af præcis skrivning)
     var prevChar: Character?
 
@@ -186,6 +210,11 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     override func layoutSubviews() {
         super.layoutSubviews()
         if abs(bounds.width - builtWidth) > 0.5 { rebuild() }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { removeSystemTouchDelays(from: self) } else { cancelAll() }
     }
 
     // Forslagsbjælken ligger UNDER denne view (så popup-boblen tegnes over den), så tryk i bjælken skal gå igennem.
@@ -347,11 +376,16 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             for (ot, v) in active where v.key.kind != .delete && v.key.kind != .shift && !(v.key.kind == .space && trackpad) {
                 active[ot] = nil
                 release(v.key)
-                delegate?.keyUp(v.key)
+                if !v.committed { delegate?.keyUp(v.key) }
             }
-            active[t] = Track(key: k, start: p, path: [p])
+            var tr = Track(key: k, start: p, path: [p])
             press(k)
             delegate?.keyDown(k)
+            if commitOnDown, k.isChar, !trackpad {
+                tr.committed = true
+                delegate?.keyUp(k)
+            }
+            active[t] = tr
         }
     }
 
@@ -373,13 +407,14 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                     v.swiping = true
                     release(v.key)
                     popup.hide()
+                    if v.committed { v.committed = false; delegate?.swipeBegan(retracting: v.key) }
                     active[t] = v
                     drawTrail(v.path)
                     continue
                 }
                 // Glid til en anden tast (som iOS), men kun når fingeren tydeligt er ude af den første tast,
                 // så små rystelser ved kanten ikke giver forkerte bogstaver.
-                if let n = Keyboard.hit(defs, x: Double(p.x), y: Double(p.y)), n != v.key, n.isChar {
+                if !v.committed, let n = Keyboard.hit(defs, x: Double(p.x), y: Double(p.y)), n != v.key, n.isChar {
                     let r = v.key.rect
                     let out = max(r.x - Double(p.x), Double(p.x) - r.maxX, r.y - Double(p.y), Double(p.y) - r.maxY)
                     if out > 6 {
@@ -407,7 +442,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                 continue
             }
             release(v.key)
-            delegate?.keyUp(v.key)
+            if !v.committed { delegate?.keyUp(v.key) }
         }
     }
 
@@ -417,6 +452,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             active[t] = nil
             release(v.key)
             if v.swiping { fadeTrail(); continue }
+            if v.committed { continue }
             // iOS afbryder nogle gange et tryk nær skærmens bund (systemets greb). Et bogstav skal stadig skrives.
             if v.key.isChar {
                 delegate?.keyUp(v.key)

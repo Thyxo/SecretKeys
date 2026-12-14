@@ -99,7 +99,7 @@ final class InfoPanel: UIView {
         return padded(l)
     }
 
-    func render(_ c: KeysConfig, theme: Theme, relay: String, online: Bool, fullAccess: Bool, sharedGroup: Bool, lastSent: String) {
+    func render(_ c: KeysConfig, theme: Theme, relay: String, online: Bool, fullAccess: Bool, sharedGroup: Bool, lastSent: String, diag: String = "") {
         self.theme = theme
         backgroundColor = theme.panel
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -134,7 +134,7 @@ final class InfoPanel: UIView {
         stack.addArrangedSubview(row([
             button("Rum …", action: .editRoom),
             button("Test", action: .sendTest),
-            button("Vibration", on: c.haptics || c.signalHaptics || c.peekHaptics, action: .toggleVibration),
+            button("Vibration", on: c.peekHaptics, action: .toggleVibration),
             button("Nulstil", action: .reset),
         ]))
 
@@ -152,6 +152,9 @@ final class InfoPanel: UIView {
             stack.addArrangedSubview(padded(r))
         } else if !lastSent.isEmpty {
             stack.addArrangedSubview(text("Sidst sendt: \(lastSent)", size: 12, color: theme.lang))
+        }
+        if !diag.isEmpty, !c.acrostic {
+            stack.addArrangedSubview(text(diag, size: 11, color: theme.lang))
         }
         layoutIfNeeded()
         // Vis det valgte force-ord

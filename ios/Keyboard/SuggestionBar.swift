@@ -42,6 +42,23 @@ final class SuggestionBar: UIView {
     private(set) var items: [Suggestion] = []
     private(set) var toolbarOpen = false
 
+    /// Første synlige y i bjælken. iOS 26 lægger en kant over tredjepartstastaturer i Apples egne apps,
+    /// som vi ikke kan tegne i (forum: developer.apple.com/forums/thread/800838). 0 = hele bjælken er synlig.
+    var visibleTop: CGFloat = 0 { didSet { if visibleTop != oldValue { setNeedsLayout() } } }
+
+    // Apples forslags-pille (målt på iOS 26, 393 pt): hele feltets bredde, 37,7 pt høj, centreret om teksten.
+    private static let pillH: CGFloat = 37.7
+    /// Pillens top og bund (bjælkens koordinater). Kan Apples pille ikke ses helt, rykkes den ned under kanten,
+    /// men bunden står samme sted som hos Apple, og al forslagstekst centreres i den.
+    private var pillBand: (top: CGFloat, bottom: CGFloat) {
+        let cy = CGFloat(L.barTextY)
+        let top = cy - Self.pillH / 2, bottom = cy + Self.pillH / 2
+        if visibleTop <= top { return (top, bottom) }
+        return (visibleTop + 1, bottom)
+    }
+    /// Midten af forslagsteksten
+    private var textCY: CGFloat { let b = pillBand; return (b.top + b.bottom) / 2 }
+
     private let slots = (0..<3).map { _ in UILabel() }
     private let seps = (0..<2).map { _ in UIView() }
     private let pill = UIView()
@@ -100,7 +117,7 @@ final class SuggestionBar: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let w = bounds.width / 3, cy = CGFloat(L.barTextY)
+        let w = bounds.width / 3, cy = textCY
         for (i, s) in slots.enumerated() {
             s.frame = CGRect(x: CGFloat(i) * w + 6, y: cy - 14, width: w - 12, height: 28)
         }
@@ -129,8 +146,9 @@ final class SuggestionBar: UIView {
     private func layoutPill() {
         guard let i = items.firstIndex(where: { $0.highlighted }), i < 3 else { pill.isHidden = true; return }
         let w = bounds.width / 3
-        let tw = min(w - 8, slots[i].intrinsicContentSize.width + 28)
-        pill.frame = CGRect(x: CGFloat(i) * w + (w - tw) / 2, y: CGFloat(L.barTextY) - 15, width: tw, height: 30)
+        let b = pillBand
+        pill.frame = CGRect(x: CGFloat(i) * w, y: b.top, width: w, height: b.bottom - b.top)
+        pill.layer.cornerRadius = (b.bottom - b.top) / 2
         pill.isHidden = editing || toolbarOpen || !message.isHidden
     }
 

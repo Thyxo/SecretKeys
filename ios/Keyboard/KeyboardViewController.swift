@@ -53,7 +53,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private var lastCursor = ""
     private var lastSent = ""
     private var lastImportRev: Double = -1
-    private var touchFixDone = false
+    private var undelayedWindow: UIWindow?
+    /// Plads over viewet i vores eget vindue (0 = iOS' kant ligger uden for os, og vi kan ikke tegne i den)
+    private var drawableAbove: CGFloat = 0
     private var styledDark: Bool?
 
     private enum EditTarget { case forceWord, room }
@@ -139,8 +141,14 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         impact.prepare()
     }
 
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        if let w = view.window, w !== undelayedWindow { undelayedWindow = w; removeTouchDelays() }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        unclip()
         let b = view.bounds
         let t = trim
         let e = extra
@@ -153,6 +161,24 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         emoji.frame = CGRect(x: 0, y: -t, width: b.width, height: b.height + t)
         let lowerY = CGFloat(L.barH) - t + e
         info.frame = CGRect(x: 4, y: max(0, lowerY - 8), width: b.width - 8, height: max(0, b.height - lowerY + 6))
+        // Hvor meget af bjælken kan ses? Alt over viewet, som ikke ligger i vores vindue, klippes af iOS.
+        drawableAbove = view.window.map { max(0, view.convert(CGPoint.zero, to: $0).y) } ?? 0
+        bar.visibleTop = max(0, t - e - drawableAbove)
+    }
+
+    /// Lad bjælken (forslags-pillen) tegne over viewets top, hvis der er plads i vores vindue
+    private func unclip() {
+        var v: UIView? = view
+        while let x = v, !(x is UIWindow) {
+            if x.clipsToBounds { x.clipsToBounds = false }
+            v = x.superview
+        }
+    }
+
+    /// Mål til info-menuen (så topafstanden kan tjekkes i forskellige apps)
+    private var diagnostics: String {
+        let sw = view.window?.windowScene?.screen.bounds.width ?? view.bounds.width
+        return "Skærm \(Int(sw)) · tastatur \(Int(view.bounds.width))×\(Int(view.bounds.height)) · plads over \(Int(drawableAbove)) · top \(Int(trim))"
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -172,6 +198,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         removeTouchDelays()
+        for d in [0.3, 1.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak self] in self?.removeTouchDelays() }
+        }
         importSyncCode()
         applyAppearance()
         refresh()
@@ -220,15 +249,10 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
 
     /// iOS forsinker tryk nær skærmkanten (systemets kant-greb). Det gør hurtig skrivning træg på Q/A/P/Å/Ø.
     /// Slå forsinkelsen fra på vinduets og forældrenes greb (kendt løsning fra tredjepartstastaturer).
+    /// Køres hver gang tastaturet vises, når vinduet skifter, og lidt efter (iOS lægger greb på efter visning).
     private func removeTouchDelays() {
-        guard !touchFixDone, let w = view.window else { return }
-        touchFixDone = true
-        var v: UIView? = view
-        while let x = v {
-            x.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false }
-            v = x.superview
-        }
-        w.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false }
+        removeSystemTouchDelays(from: keys)
+        removeSystemTouchDelays(from: view)
     }
 
     private func reloadConfig() {
@@ -253,6 +277,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         keys.popupsEnabled = cfg.popups
         keys.showLang = cfg.showLang
         keys.smartTouch = cfg.smartTouch
+        keys.commitOnDown = cfg.fastTyping
         updateReturnLook()
         updateTouchContext()
     }
@@ -296,7 +321,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         suggestWork?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.updateSuggestions() }
         suggestWork = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: w)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: w)
     }
 
     private func feedback(haptic: Bool = true) {
@@ -477,6 +502,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         if editTarget != nil || emojiMode == .search { typeText(" "); return }
         ensureForce()
         ensureLetters()
+        let swiped = swipeWord
         swipeWord = nil
         if lettering && cfg.lettersSpaces {
             typeText(" ")
@@ -495,7 +521,13 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         if forcing && cfg.forceSpace {
             typeText(" ")
         } else {
-            if cfg.autocorrect, !forcing, !lettering, let c = candidate, TextRules.currentWord(before).count > 1 { replaceCurrentWord(with: c) }
+            let cw = TextRules.currentWord(before)
+            if cfg.autocorrect, !forcing, !lettering, cw.count > 1, swiped != cw {
+                // Kom mellemrum før baggrunds-stavekontrollen, regnes rettelsen her (én gang pr. ord)
+                let c = candidateFor == cw ? candidate
+                    : Self.spell(cw, checker: checker, lang: lang, check: true, correct: true).candidate
+                if let c { replaceCurrentWord(with: c) }
+            }
             proxy.insertText(" ")
             realTyped += " "
         }
@@ -587,14 +619,39 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
                 .map { Suggestion(text: $0, shown: $0, kind: .predict) })
             return
         }
+        // Stavekontrollen kan tage 10–30 ms. Den kører i baggrunden, så tasterne aldrig venter på den.
+        let check = !lettering, correct = cfg.autocorrect && !forcing, lang = self.lang
+        suggestGen += 1
+        let gen = suggestGen
+        spellQueue.async { [weak self] in
+            guard let self else { return }
+            let r = Self.spell(w, checker: self.bgChecker, lang: lang, check: check, correct: correct)
+            DispatchQueue.main.async {
+                guard gen == self.suggestGen, self.editTarget == nil else { return }
+                self.candidate = r.candidate
+                self.candidateFor = w
+                self.bar.set(r.list)
+            }
+        }
+    }
+
+    private let spellQueue = DispatchQueue(label: "dk.thyxo.secretkeys.spell", qos: .userInitiated)
+    private let bgChecker = UITextChecker()     // bruges kun på spellQueue
+    private var suggestGen = 0
+    private var candidateFor: String?           // ordet, som `candidate` hører til
+
+    /// Forslag og autokorrektur for ét ord (ingen UI, så det kan køre i baggrunden)
+    private static func spell(_ w: String, checker: UITextChecker, lang: String, check: Bool, correct: Bool)
+        -> (list: [Suggestion], candidate: String?) {
         let r = NSRange(location: 0, length: (w as NSString).length)
         var list = [Suggestion(text: w, shown: TextRules.quoted(w), kind: .keepTyped)]
         var others: [String] = []
+        var cand: String?
         let miss = checker.rangeOfMisspelledWord(in: w, range: r, startingAt: 0, wrap: false, language: lang)
-        if miss.location != NSNotFound, w.count > 1, !lettering {
+        if miss.location != NSNotFound, w.count > 1, check {
             let g = (checker.guesses(forWordRange: r, in: w, language: lang) ?? []).map { TextRules.matchCase($0, like: w) }
-            if let first = g.first, cfg.autocorrect, !forcing {
-                candidate = first
+            if let first = g.first, correct {
+                cand = first
                 list.append(Suggestion(text: first, shown: first, kind: .replace, highlighted: true))
                 others = Array(g.dropFirst())
             } else {
@@ -607,7 +664,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
                 list.append(Suggestion(text: c, shown: c, kind: .replace))
             }
         }
-        bar.set(list)
+        return (list, cand)
     }
 
     private func pick(_ s: Suggestion) {
@@ -965,7 +1022,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         info.render(cfg, theme: keys.theme,
                     relay: hasFullAccess ? (cfg.hasRoom ? statusText(relayStatus) : "intet rum") : "kræver fuld adgang",
                     online: relayStatus == .online,
-                    fullAccess: hasFullAccess, sharedGroup: Store.hasSharedGroup, lastSent: lastSent)
+                    fullAccess: hasFullAccess, sharedGroup: Store.hasSharedGroup, lastSent: lastSent,
+                    diag: diagnostics)
         info.isHidden = false
         if !bar.toolbarOpen { openToolbar() }
     }
@@ -989,8 +1047,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         case .setPos(let n):
             cfg.acroPos = n; letters = nil; ensureLetters()
         case .toggleVibration:
-            let on = !(cfg.haptics || cfg.signalHaptics || cfg.peekHaptics)
-            cfg.haptics = on; cfg.signalHaptics = on; cfg.peekHaptics = on
+            // Kun vibrationen, når et peek sendes/modtages. Tastetryk styres i appen.
+            cfg.peekHaptics.toggle()
         case .togglePeek:
             cfg.peek.toggle()
         case .toggleCursor:
@@ -1084,6 +1142,16 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     }
 
     // MARK: Swipe-skrivning
+
+    func swipeBegan(retracting k: KeyDef) {
+        // Bogstavet blev skrevet ved tryk ned, men fingeren swiper: fjern det, swipet skriver hele ordet
+        guard k.char != nil, emojiMode == .off, editTarget == nil else { return }
+        proxy.deleteBackward()
+        if !realTyped.isEmpty { realTyped.removeLast() }
+        candidate = nil
+        updateAutoShift()
+        updateTouchContext()
+    }
 
     func swiped(_ pts: [CGPoint]) {
         guard pts.count >= 2 else { return }

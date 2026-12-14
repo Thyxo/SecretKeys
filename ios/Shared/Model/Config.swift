@@ -36,6 +36,7 @@ struct KeysConfig: Codable, Equatable {
     var signalHaptics = true        // hemmelige vibrationer (1 tik = til, 2 = fra) ved greb og modtaget force
     var peekHaptics = true          // vibration når et peek sendes (retur) og modtages (app + ntfy på uret)
     var swipeTyping = true          // swipe hen over bogstaverne for at skrive et ord (som iOS)
+    var fastTyping = true           // skriv bogstavet, når fingeren rammer (hurtigst); fra = ved slip
     var smartTouch = true           // tryk på kanten mellem to taster vælger det mest sandsynlige bogstav
     var letterSlots: [LetterSlot] = [LetterSlot(pos: 3, letter: "K"), LetterSlot(pos: 7, letter: "A")]
     var lettersArmed = false        // bogstav-rutinen er klar
@@ -131,7 +132,7 @@ struct KeysConfig: Codable, Equatable {
         case popups, haptics, clicks, showLang, autocorrect, predictions, solidBackground, rev
         case topTrim, cursorPeek, cursorWord, gestures
         case notify, ntfyServer, ntfyTopic, notifyTitle
-        case signalHaptics, peekHaptics, swipeTyping, smartTouch, letterSlots, lettersArmed, lettersSpaces, lettersOneShot
+        case signalHaptics, peekHaptics, fastTyping, swipeTyping, smartTouch, letterSlots, lettersArmed, lettersSpaces, lettersOneShot
         case lettersMode, acroPos, acroSkipFirst
     }
 
@@ -154,7 +155,7 @@ struct KeysConfig: Codable, Equatable {
         cursorWord = v(.cursorWord, d.cursorWord); gestures = v(.gestures, d.gestures)
         notify = v(.notify, d.notify); ntfyServer = v(.ntfyServer, d.ntfyServer)
         ntfyTopic = v(.ntfyTopic, d.ntfyTopic); notifyTitle = v(.notifyTitle, d.notifyTitle)
-        signalHaptics = v(.signalHaptics, d.signalHaptics); peekHaptics = v(.peekHaptics, d.peekHaptics); swipeTyping = v(.swipeTyping, d.swipeTyping)
+        signalHaptics = v(.signalHaptics, d.signalHaptics); peekHaptics = v(.peekHaptics, d.peekHaptics); fastTyping = v(.fastTyping, d.fastTyping); swipeTyping = v(.swipeTyping, d.swipeTyping)
         smartTouch = v(.smartTouch, d.smartTouch); letterSlots = v(.letterSlots, d.letterSlots)
         lettersArmed = v(.lettersArmed, d.lettersArmed); lettersSpaces = v(.lettersSpaces, d.lettersSpaces)
         lettersOneShot = v(.lettersOneShot, d.lettersOneShot)
@@ -179,7 +180,7 @@ struct KeysConfig: Codable, Equatable {
         try c.encode(cursorWord, forKey: .cursorWord); try c.encode(gestures, forKey: .gestures)
         try c.encode(notify, forKey: .notify); try c.encode(ntfyServer, forKey: .ntfyServer)
         try c.encode(ntfyTopic, forKey: .ntfyTopic); try c.encode(notifyTitle, forKey: .notifyTitle)
-        try c.encode(signalHaptics, forKey: .signalHaptics); try c.encode(peekHaptics, forKey: .peekHaptics); try c.encode(swipeTyping, forKey: .swipeTyping)
+        try c.encode(signalHaptics, forKey: .signalHaptics); try c.encode(peekHaptics, forKey: .peekHaptics); try c.encode(fastTyping, forKey: .fastTyping); try c.encode(swipeTyping, forKey: .swipeTyping)
         try c.encode(smartTouch, forKey: .smartTouch); try c.encode(letterSlots, forKey: .letterSlots)
         try c.encode(lettersArmed, forKey: .lettersArmed); try c.encode(lettersSpaces, forKey: .lettersSpaces)
         try c.encode(lettersOneShot, forKey: .lettersOneShot)
