@@ -39,7 +39,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Markør-peek (`cursorPeek`): `selectionDidChange` → 0,6 s → linjen/ordet (`TextRules.line/word`, punkttegn fjernet) sendes med `RelayCodec.cursorPatch` (`google.via:"cursor"`, `keys.cursor`).
 
 - Notifikation (`notify`, `ntfyTopic`): færdig tekst (retur/luk/markør) POST'es til `ntfyServer/emne` (`KeysConfig.notifyURL`, `KeysRelay.notify`). Uden for relæ-kontrakten.
-- Vibrationer: `haptics` (tastetryk), `signalHaptics` (hemmelige 1/2 tik ved greb), `peekHaptics` (appen ved nyt peek). Alle signaler går gennem `signal()`.
+- Vibrationer: `haptics` (tastetryk), `signalHaptics` (hemmelige 1/2 tik ved greb), `peekHaptics` (retur der sender, Peek-fanen, ntfy-prioritet; knappen "Vibration" i info-menuen). Alle signaler går gennem `signal()`.
 - Swipe-skrivning er slået fra, mens force eller bogstav-rutinen er slået til (hvert tryk skal tælle).
 - Øvetilstand: appens øvefelt starter med `Practice.marker` (usynlige tegn). Kun når tastaturet ser den, viser bjælken greb, force-tæller, markør og sendt-status. Fjern aldrig markør-tjekket: tilskueren må ikke se det.
 
@@ -53,7 +53,9 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 
 - `topTrim` (standard 16 pt): iOS 26 lægger luft over tredjepartstastaturer. Viewet er `L.height − topTrim` højt, og bjælke + taster tegnes `topTrim` over toppen. Justeres i appen.
 - Tast-ikonerne (⇧, ⌫, emoji, ⏎) er skabeloner klippet fra `ref/`-screenshots (`ios/Keyboard/Resources/key-*@3x.png`, `-light` = lys tilstand). Brug ikke SF Symbols i stedet.
-- Hurtig skrivning: tung logik (stavekontrol, peek) er debounced; `removeTouchDelays()` slår systemets kant-forsinkelse fra. Læg ikke arbejde i `afterEdit()`.
+- Hurtig skrivning: bogstaver skrives ved tryk ned (`commitOnDown`/`fastTyping`; et swipe fjerner bogstavet igen via `swipeBegan`). Stavekontrollen kører på `spellQueue` (egen `UITextChecker`), mellemrum regner rettelsen selv, hvis svaret ikke er kommet. `removeSystemTouchDelays` køres ved hver visning, når vinduet skifter og i `KeyboardView.didMoveToWindow` (iOS lægger nye greb på). Læg ikke arbejde i `afterEdit()`.
+- iOS 26-kanten over tastaturet (kun i Apples egne apps) ligger uden for vores vindue og kan ikke tegnes i. `SuggestionBar.visibleTop` rykker pillen ned under kanten; info-menuen viser målene (skærm, tastatur, plads over).
+- Mørke taster og forslags-pille er hvide med lav dækning (17,5 % / 38,6 %), som iOS 26's glas. Popup-boblen er uigennemsigtig (`popupFill`).
 - **Målene i `enum L` og `Theme` er målt** på `ref/*.png` (393 pt, 3x). Ret kun efter nye målinger. Testene i `main.swift` holder dem fast.
 - Tastaturet må **aldrig vise noget mistænkeligt**: ingen ekstra knapper, ingen engelske tekster, fejl ved netværk er tavse.
 - `KeyboardView` ligger OVER forslagsbjælken (så popup-boblen tegnes over den) og lader tryk i bjælken gå igennem (`point(inside:)`).
