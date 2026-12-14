@@ -3,7 +3,7 @@
 Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
 Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-## Status nu: v1.4.0
+## Status nu: v1.4.2
 
 | Version | Indhold |
 |---|---|
@@ -13,6 +13,9 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 1.3 | Ny app-UI i Thyxo-designsystemet: Klar, Peek, Indstillinger |
 | 1.4 | Swipe-skrivning, præcis skrivning (kant-tryk vælger det sandsynlige bogstav), bogstav-rutine, vibrationer kan slås fra, emoji-tastatur som iOS (søgning + kategorier), info-menu uden klip, SecretKeys i Thyxo-kataloget |
 
+| 1.4.1 | Ingen vibration når peeket sendes (retur, Peek-fanen og uret følger "Vibration ved peek") |
+| 1.4.2 | Hurtigere skrivning (bogstav ved tryk ned, stavekontrol i baggrunden, touch-forsinkelse fjernes ved hver visning), forslags-pille som iOS 26, glas-farver, ⓘ-knappen "Vibration" = kun peek, mål i ⓘ-menuen |
+
 **Ikke testet på telefon endnu:** 1.4. Swipe-skrivning og emoji-søgning er de nye, store dele.
 
 ## Hvad jeg skal bruge fra dig
@@ -21,7 +24,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 |---|---|---|---|
 | 1 | **Test 1.4 på telefonen**: swipe-skriv "Hej jeg hedder Daniel", skriv hurtigt, åbn emoji + søg, åbn ⓘ-menuen | Swipe og præcis skrivning er bygget uden en iPhone. Tallene skal justeres efter din test | ⏳ |
 | ✓ | Video af rutinen (KeyFX Acrostic) | Bygget som Akrostikon | ✅ |
-| 3 | **Screenshot side om side** (samme felt): SecretKeys og Apples tastatur, mørk og lys | Måle Topafstand og emoji-tastaturets højde | ⏳ |
+| 3 | **Screenshot af ⓘ-menuen i Beskeder og i Instagram** (målelinjen nederst: skærm, tastatur, plads over) | iOS 26 lægger kun en kant over tredjepartstastaturer i Apples egne apps. Med målene kan Topafstand stilles automatisk pr. app | ⏳ |
 | 4 | **Video af dig, der holder på en tast** (e, a, o) | Skabelon til accenter | ⏳ |
 | 5 | **Vælg fase** nedenfor (eller byt om på rækkefølgen) | Så jeg bygger det, du vil bruge først | ⏳ |
 | ✓ | Lyde | Ikke vigtige (din besked 14-12) | ✅ |
