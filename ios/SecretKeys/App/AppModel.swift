@@ -167,7 +167,7 @@ final class AppModel: ObservableObject {
                 lastFinalAt = at
                 history.insert(Peeked(at: Date(), text: text, real: k["real"] as? String ?? "", cursor: k["cursor"] != nil), at: 0)
                 if history.count > 30 { history.removeLast() }
-                haptic.notificationOccurred(.success)
+                if cfg.peekHaptics { haptic.notificationOccurred(.success) }
             }
         } else if let g = st["googleLive"] as? [String: Any], (RelayCodec.num(g["at"]) ?? 0) > started {
             liveText = g["q"] as? String ?? ""
@@ -200,7 +200,7 @@ final class AppModel: ObservableObject {
         relay.send(["keysCmd": cmd]) { [weak self] ok in
             MainActor.assumeIsolated { self?.sendResult = ok ? "✓ Sendt · \(label)" : "✗ Ikke sendt · tjek net" }
         }
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        if cfg.peekHaptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
     }
 
     /// Binding til et hemmeligt greb (BarGesture → GestureAction)
@@ -238,5 +238,29 @@ final class AppModel: ObservableObject {
 
     func resetGestures() {
         cfg.gestures = Dictionary(uniqueKeysWithValues: GestureAction.defaults.map { ($0.key.rawValue, $0.value.rawValue) })
+    }
+
+    // MARK: Bogstav-rutine
+
+    /// Kort oversigt, fx "3 K · 7 A"
+    var letterSummary: String {
+        let m = cfg.letterMap.sorted { $0.key < $1.key }
+        return m.isEmpty ? "Ingen pladser" : m.map { "\($0.key) \($0.value.uppercased())" }.joined(separator: " · ")
+    }
+
+    func addLetterSlot() {
+        let next = (cfg.letterSlots.map { $0.pos }.max() ?? 0) + 1
+        cfg.letterSlots.append(LetterSlot(pos: next, letter: ""))
+    }
+
+    func deleteLetterSlots(at o: IndexSet) {
+        cfg.letterSlots.remove(atOffsets: o)
+    }
+
+    /// Lav pladserne ud fra et ord: hvert bogstav på hver n'te plads (fx ord "KAT", hver 3. → 3 K, 6 A, 9 T)
+    func lettersFromWord(_ word: String, every n: Int) {
+        let w = word.filter { !$0.isWhitespace }
+        let step = max(1, n)
+        cfg.letterSlots = w.enumerated().map { LetterSlot(pos: ($0.offset + 1) * step, letter: String($0.element)) }
     }
 }

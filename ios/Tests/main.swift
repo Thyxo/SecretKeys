@@ -182,4 +182,71 @@ do {
     check(RelayCodec.ago(0, now: 7_200_000) == "for 2 t siden", "ago t")
     check(RelayCodec.ago(0, now: 86_400_000 * 3) == "for 3 dage siden", "ago dage")
 }
+// Bogstav-rutine
+do {
+    var e = LetterEngine([3: "K", 5: "a"])
+    let typed = ["h", "e", "j", " ", "m", "e", "d"].map { e.type($0, upper: false) }.joined()
+    check(typed == "hek mad", "bogstaver på plads 3 og 5: \(typed)")
+    check(e.isDone, "færdig efter sidste plads")
+    var u = LetterEngine([1: "k"])
+    check(u.type("h", upper: true) == "K", "shift giver stort")
+    var b = LetterEngine([2: "X"])
+    _ = b.type("a", upper: false); b.back(deleted: "a")
+    check(b.type("q", upper: false) == "q" && b.type("w", upper: false) == "x", "slet går tilbage")
+    var sp = LetterEngine([2: "Z"], countSpaces: true)
+    check(sp.type("a", upper: false) == "a" && sp.type(" ", upper: false) == "z", "mellemrum tæller med")
+    var c = KeysConfig()
+    c.letterSlots = [LetterSlot(pos: 2, letter: " q "), LetterSlot(pos: 0, letter: "x"), LetterSlot(pos: 4, letter: "")]
+    check(c.letterMap == [2: "q"], "letterMap renses \(c.letterMap)")
+    let d = try! JSONDecoder().decode(KeysConfig.self, from: JSONEncoder().encode(c))
+    check(d.letterSlots == c.letterSlots && d.signalHaptics && d.swipeTyping, "nye felter gemmes")
+    check(GestureAction(rawValue: "letters")?.label == "Bogstaver til/fra", "greb til rutinen")
+}
+
+// Præcis skrivning
+do {
+    let k = Keyboard.keys(.letters, width: 393)
+    func at(_ ch: String) -> KeyDef { k.first { $0.char == ch }! }
+    let e = at("e"), w = at("w")
+    check(Keyboard.smartHit(k, x: e.rect.midX, y: e.rect.midY, prev: "h")?.char == "e", "midt på e → e")
+    check(Keyboard.smartHit(k, x: w.rect.midX, y: w.rect.midY, prev: "h")?.char == "w", "midt på w → w")
+    let edge = (w.rect.maxX + e.rect.x) / 2
+    check(Keyboard.smartHit(k, x: edge, y: e.rect.midY, prev: "h")?.char == "e", "h + kant w|e → e")
+    check(Keyboard.smartHit(k, x: 200, y: 258, prev: "h")?.kind == .space, "mellemrum uændret")
+    check(DanishWords.logP("e", after: "h") > DanishWords.logP("w", after: "h"), "he er mere sandsynligt end hw")
+}
+
+// Swipe-skrivning
+do {
+    let k = Keyboard.keys(.letters, width: 393)
+    let c = Swipe.centers(k)
+    func path(_ word: String, jitter: Double = 3) -> [Swipe.P] {
+        var out: [Swipe.P] = []
+        let t = Swipe.template(word, centers: c)!
+        for (a, b) in zip(t, t.dropFirst()) {
+            for i in 0..<8 {
+                let f = Double(i) / 8
+                out.append(.init(x: a.x + (b.x - a.x) * f + (i % 2 == 0 ? jitter : -jitter), y: a.y + (b.y - a.y) * f))
+            }
+        }
+        out.append(t.last!)
+        return out
+    }
+    let cands: [(word: String, rank: Int?)] = ["hej", "her", "hedder", "heller", "jeg", "det", "daniel", "dansk", "god"].map { ($0, DanishWords.rank[$0]) }
+    for w in ["hej", "jeg", "hedder", "daniel", "det"] {
+        let r = Swipe.decode(path(w), keys: k, candidates: cands)
+        check(r.first?.word == w, "swipe \(w) → \(r.map { $0.word })")
+    }
+    check(Swipe.keysAlong(path("hej"), keys: k).first == "h", "spor starter på h")
+    check(Swipe.letters(near: c["q"]!, keys: k, radius: 4).first == "q", "bogstav nær punkt")
+    check(Swipe.resample([.init(x: 0, y: 0), .init(x: 10, y: 0)], 11)[5] == .init(x: 5, y: 0), "jævn fordeling")
+}
+
+// Emoji
+do {
+    check(EmojiData.categories.count == 8 && EmojiData.categories.allSatisfy { $0.emojis.count > 20 }, "emoji-kategorier")
+    check(EmojiData.search("hun").contains("🐶"), "søg hund")
+    check(EmojiData.search("hjerte").first == "😍" || EmojiData.search("hjerte").contains("❤️"), "søg hjerte")
+    check(EmojiData.search("").isEmpty, "tom søgning")
+}
 print("OK: alle tests bestået") } else { print("\(failures) fejl"); exit(1) }

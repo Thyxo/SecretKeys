@@ -1,7 +1,7 @@
 import UIKit
 
 struct Suggestion: Equatable {
-    enum Kind { case keepTyped, replace, predict }
+    enum Kind { case keepTyped, replace, predict, swipeAlt }
     var text: String          // det der indsættes
     var shown: String         // det der vises (fx med citationstegn)
     var kind: Kind
@@ -10,12 +10,13 @@ struct Suggestion: Equatable {
 
 /// Knapper i den hemmelige værktøjslinje (åbnes med et swipe på bjælken)
 enum ToolItem: CaseIterable {
-    case close, force, nextWord, peek, cursor, ghost, shortcut, info
+    case close, force, letters, nextWord, peek, cursor, ghost, shortcut, info
 
     var symbol: String {
         switch self {
         case .close: return "xmark"
         case .force: return "character.cursor.ibeam"
+        case .letters: return "textformat.abc"
         case .nextWord: return "lightbulb.fill"
         case .peek: return "paperplane.fill"
         case .cursor: return "list.bullet"

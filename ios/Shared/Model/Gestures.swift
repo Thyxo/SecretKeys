@@ -38,7 +38,7 @@ enum BarGesture: String, CaseIterable {
 }
 
 enum GestureAction: String, CaseIterable {
-    case none, force, nextWord, peek, cursor, ghost, toolbar, info, shortcut, panic
+    case none, force, nextWord, peek, cursor, ghost, toolbar, info, shortcut, panic, letters
 
     var label: String {
         switch self {
@@ -52,6 +52,7 @@ enum GestureAction: String, CaseIterable {
         case .info: return "Info"
         case .shortcut: return "Genvej"
         case .panic: return "Panik"
+        case .letters: return "Bogstaver til/fra"
         }
     }
 

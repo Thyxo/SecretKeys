@@ -30,6 +30,40 @@ struct ForceEngine: Equatable {
     mutating func reset() { index = 0 }
 }
 
+/// Bogstav-rutinen: tilskueren skriver frit, men på bestemte pladser (fx 3. og 7. tegn) skriver tastaturet
+/// et forudvalgt bogstav i stedet for det tastede. Store/små bogstaver følger tilskuerens tryk (shift).
+struct LetterEngine: Equatable {
+    let slots: [Int: String]
+    let countSpaces: Bool
+    private(set) var count = 0
+
+    init(_ slots: [Int: String], countSpaces: Bool = false) {
+        self.slots = slots
+        self.countSpaces = countSpaces
+    }
+
+    var last: Int { slots.keys.max() ?? 0 }
+    var isDone: Bool { count >= last }
+
+    /// Det, der skal indsættes, når tilskueren taster `s`. Mellemrum tæller kun med, hvis `countSpaces`.
+    mutating func type(_ s: String, upper: Bool) -> String {
+        if s == " " && !countSpaces { return s }
+        guard !isDone else { return upper ? s.uppercased() : s }
+        count += 1
+        if let l = slots[count] { return upper ? l.uppercased() : l.lowercased() }
+        return upper ? s.uppercased() : s
+    }
+
+    /// Slet: gå en plads tilbage, hvis det slettede tegn talte med
+    mutating func back(deleted: Character?) {
+        guard count > 0 else { return }
+        if deleted == " " && !countSpaces { return }
+        count -= 1
+    }
+
+    mutating func reset() { count = 0 }
+}
+
 /// Deterministisk PRNG (SplitMix64): samme tekst og seed giver altid samme rytme.
 struct SeededRNG {
     private var state: UInt64

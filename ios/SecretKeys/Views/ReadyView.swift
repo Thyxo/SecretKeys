@@ -49,6 +49,10 @@ struct ReadyView: View {
                     Toggle(isOn: $model.cfg.forceArmed) {
                         RowLabel("Force", icon: "character.cursor.ibeam", color: .purple)
                     }
+                    Toggle(isOn: $model.cfg.lettersArmed) {
+                        RowLabel("Bogstaver", icon: "textformat.abc", color: .indigo,
+                                 detail: model.letterSummary)
+                    }
                     Toggle(isOn: $model.cfg.peek) {
                         RowLabel("Peek", icon: "eye.fill", color: .blue)
                     }

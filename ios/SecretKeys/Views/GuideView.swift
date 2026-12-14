@@ -22,6 +22,8 @@ struct GuideView: View {
             Section {
                 RowLabel("Force", icon: "textformat", color: .purple,
                          detail: "Hvert tryk skriver næste bogstav i dit ord.")
+                RowLabel("Bogstaver", icon: "textformat.abc", color: .indigo,
+                         detail: "Tilskueren skriver frit. På dine pladser skrives dit bogstav.")
                 RowLabel("Note-liste", icon: "list.bullet", color: .green,
                          detail: "Tilskueren trykker på en linje i Noter. Linjen sendes.")
                 RowLabel("Ur", icon: "applewatch", color: .red,
@@ -49,6 +51,7 @@ struct GuideView: View {
             Section {
                 ToolRow(icon: "xmark", text: "Luk")
                 ToolRow(icon: "character.cursor.ibeam", text: "Force til/fra")
+                ToolRow(icon: "textformat.abc", text: "Bogstaver til/fra")
                 ToolRow(icon: "lightbulb.fill", text: "Næste force-ord")
                 ToolRow(icon: "paperplane.fill", text: "Peek til/fra")
                 ToolRow(icon: "list.bullet", text: "Note-liste til/fra")
@@ -65,6 +68,7 @@ struct GuideView: View {
                 Text("Ingen peek: tjek Klar-fanen og samme rum på begge telefoner.")
                 Text("Ændringer når ikke tastaturet: luk og åbn tastaturet. Er Synk ikke grøn under Klar, så tryk Synk.")
                 Text("Bjælken flugter ikke: justér Topafstand under Indstillinger → Tastatur.")
+                Text("Vibrerer når den ikke skal: slå Hemmelig vibration fra under Indstillinger → Tastatur.")
             } header: {
                 Text("Fejlfinding")
             }

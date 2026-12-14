@@ -7,6 +7,7 @@ struct ReturnLook: Equatable {
     var title: String?       // nil = ikon ⏎
     var blue = false
     var enabled = true
+    var check = false        // blå ✓ (emoji-søgning)
 
     static func from(_ t: UIReturnKeyType, enabled: Bool) -> ReturnLook {
         switch t {
@@ -30,6 +31,8 @@ protocol KeyboardViewDelegate: AnyObject {
     func keyCancelled(_ k: KeyDef)
     /// Fingeren flyttes på en tast (bruges til mellemrum-trackpad og slet). dx i pt fra start.
     func keyMoved(_ k: KeyDef, dx: CGFloat)
+    /// Et swipe hen over bogstaverne (punkter i denne views koordinater)
+    func swiped(_ path: [CGPoint])
 }
 
 /// De ægte iOS-ikoner, klippet ud af ref-screenshots (3x, hele tasten, glyfen står præcis hvor iOS tegner den).
@@ -146,8 +149,22 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     private(set) var defs: [KeyDef] = []
     private var caps: [KeyCap] = []
     private let popup = KeyPopup()
-    private var active: [UITouch: (key: KeyDef, start: CGPoint)] = [:]
+    private struct Track {
+        var key: KeyDef
+        var start: CGPoint
+        var path: [CGPoint]
+        var swiping = false
+    }
+    private var active: [UITouch: Track] = [:]
     private var builtWidth: CGFloat = 0
+    private let trail = CAShapeLayer()
+
+    /// Swipe-skrivning (slås fra under force, bogstav-rutine og redigering)
+    var swipeEnabled = true
+    /// Præcis skrivning: tryk på kanten mellem to bogstaver vælger det mest sandsynlige
+    var smartTouch = true
+    /// Tegnet før markøren (bruges af præcis skrivning)
+    var prevChar: Character?
 
     var enableInputClicksWhenVisible: Bool { true }
 
@@ -157,6 +174,11 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         isExclusiveTouch = false
         backgroundColor = .clear
         addSubview(popup)
+        trail.fillColor = nil
+        trail.lineWidth = 7
+        trail.lineCap = .round
+        trail.lineJoin = .round
+        layer.addSublayer(trail)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -224,7 +246,9 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                     c.lang.font = .systemFont(ofSize: 12.5, weight: .semibold, width: .condensed)
                 }
             case .ret:
-                if let t = returnLook.title {
+                if returnLook.check {
+                    c.icon.image = symbol("checkmark", 20, .semibold)
+                } else if let t = returnLook.title {
                     c.label.text = t; c.label.font = .systemFont(ofSize: CGFloat(L.smallFont))
                 } else {
                     c.icon.image = KeyIcons.image("key-return", dark: theme.dark)
@@ -265,7 +289,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         guard let c = cap(k) else { return }
         c.alpha = 1
         paint(c, pressed: false)
-        if !active.values.contains(where: { $0.key.isChar && $0.key != k }) { popup.hide() }
+        if !active.values.contains(where: { $0.key.isChar && $0.key != k && !$0.swiping }) { popup.hide() }
     }
 
     /// Lyser en tast op et kort øjeblik (spøgelses-skrivning)
@@ -278,13 +302,46 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         for (_, v) in active { release(v.key); delegate?.keyCancelled(v.key) }
         active.removeAll()
         popup.hide()
+        trail.path = nil
+    }
+
+    private func drawTrail(_ pts: [CGPoint]) {
+        let p = UIBezierPath()
+        let tail = pts.suffix(36)
+        guard let f = tail.first else { trail.path = nil; return }
+        p.move(to: f)
+        tail.dropFirst().forEach { p.addLine(to: $0) }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        trail.strokeColor = theme.text.withAlphaComponent(theme.dark ? 0.32 : 0.22).cgColor
+        trail.opacity = 1
+        trail.path = p.cgPath
+        CATransaction.commit()
+    }
+
+    private func fadeTrail() {
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.25)
+        CATransaction.setCompletionBlock { [weak self] in self?.trail.path = nil }
+        trail.opacity = 0
+        CATransaction.commit()
+    }
+
+    /// Bogstav-taster (kun dem kan et swipe starte på)
+    private func isLetter(_ k: KeyDef) -> Bool {
+        guard mode == .letters, let c = k.char, c.count == 1, let f = c.first else { return false }
+        return f.isLetter
     }
 
     // MARK: Berøring
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        // Under et swipe ignoreres nye fingre (som iOS)
+        if active.values.contains(where: { $0.swiping }) { return }
         for t in touches {
             let p = t.location(in: self)
-            guard let k = Keyboard.hit(defs, x: Double(p.x), y: Double(p.y)) else { continue }
+            let k = smartTouch
+                ? Keyboard.smartHit(defs, x: Double(p.x), y: Double(p.y), prev: prevChar)
+                : Keyboard.hit(defs, x: Double(p.x), y: Double(p.y))
+            guard let k else { continue }
             // Hurtig skrivning: et nyt tryk afslutter de taster, der stadig holdes nede (som iOS).
             // Slet og shift har allerede virket ved tryk ned; mellemrum i trackpad-tilstand slippes ikke.
             for (ot, v) in active where v.key.kind != .delete && v.key.kind != .shift && !(v.key.kind == .space && trackpad) {
@@ -292,7 +349,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
                 release(v.key)
                 delegate?.keyUp(v.key)
             }
-            active[t] = (k, p)
+            active[t] = Track(key: k, start: p, path: [p])
             press(k)
             delegate?.keyDown(k)
         }
@@ -300,14 +357,38 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches {
-            guard let v = active[t] else { continue }
+            guard var v = active[t] else { continue }
             let p = t.location(in: self)
             if v.key.isChar, !trackpad {
-                if let n = Keyboard.hit(defs, x: Double(p.x), y: Double(p.y)), n != v.key, n.isChar {
-                    release(v.key)
-                    active[t] = (n, v.start)
-                    press(n)
+                v.path.append(p)
+                if v.swiping {
+                    active[t] = v
+                    drawTrail(v.path)
+                    continue
                 }
+                // Swipe-skrivning: fingeren er trukket mere end ca. én tast væk fra et bogstav
+                let pitch = v.key.rect.w + L.gap
+                if swipeEnabled, active.count == 1, isLetter(v.key),
+                   hypot(p.x - v.start.x, p.y - v.start.y) > CGFloat(pitch) * 1.15 {
+                    v.swiping = true
+                    release(v.key)
+                    popup.hide()
+                    active[t] = v
+                    drawTrail(v.path)
+                    continue
+                }
+                // Glid til en anden tast (som iOS), men kun når fingeren tydeligt er ude af den første tast,
+                // så små rystelser ved kanten ikke giver forkerte bogstaver.
+                if let n = Keyboard.hit(defs, x: Double(p.x), y: Double(p.y)), n != v.key, n.isChar {
+                    let r = v.key.rect
+                    let out = max(r.x - Double(p.x), Double(p.x) - r.maxX, r.y - Double(p.y), Double(p.y) - r.maxY)
+                    if out > 6 {
+                        release(v.key)
+                        v.key = n
+                        press(n)
+                    }
+                }
+                active[t] = v
             } else {
                 delegate?.keyMoved(v.key, dx: p.x - v.start.x)
             }
@@ -318,6 +399,13 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         for t in touches {
             guard let v = active[t] else { continue }
             active[t] = nil
+            if v.swiping {
+                var path = v.path
+                path.append(t.location(in: self))
+                fadeTrail()
+                delegate?.swiped(path)
+                continue
+            }
             release(v.key)
             delegate?.keyUp(v.key)
         }
@@ -328,7 +416,13 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
             guard let v = active[t] else { continue }
             active[t] = nil
             release(v.key)
-            delegate?.keyCancelled(v.key)
+            if v.swiping { fadeTrail(); continue }
+            // iOS afbryder nogle gange et tryk nær skærmens bund (systemets greb). Et bogstav skal stadig skrives.
+            if v.key.isChar {
+                delegate?.keyUp(v.key)
+            } else {
+                delegate?.keyCancelled(v.key)
+            }
         }
     }
 }

@@ -33,6 +33,14 @@ struct KeysConfig: Codable, Equatable {
     var ntfyServer = "https://ntfy.sh"
     var ntfyTopic = ""              // hemmeligt emne; appen laver et tilfældigt ved første start
     var notifyTitle = ""            // tom = ingen titel (diskret)
+    var signalHaptics = true        // hemmelige vibrationer (1 tik = til, 2 = fra) ved greb og modtaget force
+    var peekHaptics = true          // Peek-telefonen vibrerer, når et peek kommer, og når der sendes
+    var swipeTyping = true          // swipe hen over bogstaverne for at skrive et ord (som iOS)
+    var smartTouch = true           // tryk på kanten mellem to taster vælger det mest sandsynlige bogstav
+    var letterSlots: [LetterSlot] = [LetterSlot(pos: 3, letter: "K"), LetterSlot(pos: 7, letter: "A")]
+    var lettersArmed = false        // bogstav-rutinen er klar
+    var lettersSpaces = false       // mellemrum tæller med som en plads
+    var lettersOneShot = true       // slå rutinen fra, når sidste bogstav er skrevet
     var rev: Double = 0             // ms; den nyeste kopi vinder
 
     init() {}
@@ -43,6 +51,16 @@ struct KeysConfig: Codable, Equatable {
         let list = forceWords.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !list.isEmpty else { return "" }
         return list[max(0, min(forceIndex, list.count - 1))]
+    }
+
+    /// Bogstav-rutinen som opslag: plads (1, 2, 3 …) → bogstav. Tomme og ugyldige pladser springes over.
+    var letterMap: [Int: String] {
+        var m: [Int: String] = [:]
+        for s in letterSlots where s.pos > 0 {
+            let l = s.letter.trimmingCharacters(in: .whitespaces)
+            if let f = l.first { m[s.pos] = String(f) }
+        }
+        return m
     }
 
     func action(for g: BarGesture) -> GestureAction {
@@ -107,6 +125,7 @@ struct KeysConfig: Codable, Equatable {
         case popups, haptics, clicks, showLang, autocorrect, predictions, solidBackground, rev
         case topTrim, cursorPeek, cursorWord, gestures
         case notify, ntfyServer, ntfyTopic, notifyTitle
+        case signalHaptics, peekHaptics, swipeTyping, smartTouch, letterSlots, lettersArmed, lettersSpaces, lettersOneShot
     }
 
     init(from decoder: Decoder) throws {
@@ -128,6 +147,10 @@ struct KeysConfig: Codable, Equatable {
         cursorWord = v(.cursorWord, d.cursorWord); gestures = v(.gestures, d.gestures)
         notify = v(.notify, d.notify); ntfyServer = v(.ntfyServer, d.ntfyServer)
         ntfyTopic = v(.ntfyTopic, d.ntfyTopic); notifyTitle = v(.notifyTitle, d.notifyTitle)
+        signalHaptics = v(.signalHaptics, d.signalHaptics); peekHaptics = v(.peekHaptics, d.peekHaptics); swipeTyping = v(.swipeTyping, d.swipeTyping)
+        smartTouch = v(.smartTouch, d.smartTouch); letterSlots = v(.letterSlots, d.letterSlots)
+        lettersArmed = v(.lettersArmed, d.lettersArmed); lettersSpaces = v(.lettersSpaces, d.lettersSpaces)
+        lettersOneShot = v(.lettersOneShot, d.lettersOneShot)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -147,5 +170,30 @@ struct KeysConfig: Codable, Equatable {
         try c.encode(cursorWord, forKey: .cursorWord); try c.encode(gestures, forKey: .gestures)
         try c.encode(notify, forKey: .notify); try c.encode(ntfyServer, forKey: .ntfyServer)
         try c.encode(ntfyTopic, forKey: .ntfyTopic); try c.encode(notifyTitle, forKey: .notifyTitle)
+        try c.encode(signalHaptics, forKey: .signalHaptics); try c.encode(peekHaptics, forKey: .peekHaptics); try c.encode(swipeTyping, forKey: .swipeTyping)
+        try c.encode(smartTouch, forKey: .smartTouch); try c.encode(letterSlots, forKey: .letterSlots)
+        try c.encode(lettersArmed, forKey: .lettersArmed); try c.encode(lettersSpaces, forKey: .lettersSpaces)
+        try c.encode(lettersOneShot, forKey: .lettersOneShot)
     }
+}
+
+/// Én plads i bogstav-rutinen: på plads `pos` (1 = første tegn) skrives `letter` i stedet for det tastede.
+struct LetterSlot: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var pos: Int
+    var letter: String
+
+    init(pos: Int, letter: String) { self.pos = pos; self.letter = letter }
+
+    private enum K: String, CodingKey { case pos, letter }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        pos = (try? c.decode(Int.self, forKey: .pos)) ?? 1
+        letter = (try? c.decode(String.self, forKey: .letter)) ?? ""
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: K.self)
+        try c.encode(pos, forKey: .pos); try c.encode(letter, forKey: .letter)
+    }
+    static func == (a: LetterSlot, b: LetterSlot) -> Bool { a.pos == b.pos && a.letter == b.letter }
 }

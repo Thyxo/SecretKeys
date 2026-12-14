@@ -7,6 +7,8 @@ struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("secretkeys.settings.open") private var openRaw = "force"
     @State private var newWord = ""
+    @State private var letterWord = ""
+    @State private var letterEvery = 3
 
     private var openSet: Binding<Set<String>> {
         Binding(get: { Set(openRaw.split(separator: ",").map(String.init)) },
@@ -17,6 +19,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 forceSection
+                lettersSection
                 gestureSection
                 peekSection
                 noteSection
@@ -89,6 +92,51 @@ struct SettingsView: View {
         newWord = ""
     }
 
+    // MARK: Bogstav-rutine
+
+    private var lettersSection: some View {
+        FoldSection("Bogstaver", icon: "textformat.abc", color: .indigo, id: "letters",
+                    detail: model.cfg.lettersArmed ? "Til · \(model.letterSummary)" : "Fra", open: openSet) {
+            Toggle("Bogstaver til", isOn: $model.cfg.lettersArmed)
+            ForEach($model.cfg.letterSlots) { $slot in
+                HStack {
+                    Stepper(value: $slot.pos, in: 1...99) {
+                        Text("Plads \(slot.pos)").monospacedDigit()
+                    }
+                    TextField("A", text: Binding(
+                        get: { slot.letter },
+                        set: { slot.letter = String($0.filter { !$0.isWhitespace }.suffix(1)).uppercased() }))
+                        .multilineTextAlignment(.center)
+                        .font(.body.weight(.semibold))
+                        .frame(width: 44)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                }
+            }
+            .onDelete { model.deleteLetterSlots(at: $0) }
+            Button("Tilføj plads") { model.addLetterSlot() }
+            HStack {
+                TextField("Ord", text: $letterWord)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                Picker("Hver", selection: $letterEvery) {
+                    ForEach(1...6, id: \.self) { Text("hver \($0).").tag($0) }
+                }
+                .labelsHidden()
+                Button("Lav") {
+                    model.lettersFromWord(letterWord, every: letterEvery)
+                    letterWord = ""
+                }
+                .buttonStyle(.borderless)
+                .disabled(letterWord.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            Toggle("Mellemrum tæller", isOn: $model.cfg.lettersSpaces)
+            Toggle("Kun én gang", isOn: $model.cfg.lettersOneShot)
+        } footer: {
+            Text("Tilskueren skriver frit. På de valgte pladser skriver tastaturet dit bogstav i stedet.")
+        }
+    }
+
     // MARK: Greb
 
     private var gestureSection: some View {
@@ -114,6 +162,7 @@ struct SettingsView: View {
             Toggle("Peek", isOn: $model.cfg.peek)
             FieldRow(title: "Rum", text: $model.cfg.room, prompt: "rum")
             Toggle("Send ved luk", isOn: $model.cfg.peekOnClose)
+            Toggle("Vibration ved peek", isOn: $model.cfg.peekHaptics)
         } footer: {
             Text("Brug samme rum på begge telefoner (også i Peek-appen).")
         }
@@ -194,7 +243,10 @@ struct SettingsView: View {
         FoldSection("Tastatur", icon: "keyboard", color: .gray, id: "keyboard", open: openSet) {
             Toggle("Forslag", isOn: $model.cfg.predictions)
             Toggle("Autokorrektur", isOn: $model.cfg.autocorrect)
-            Toggle("Haptik", isOn: $model.cfg.haptics)
+            Toggle("Swipe-skrivning", isOn: $model.cfg.swipeTyping)
+            Toggle("Præcis skrivning", isOn: $model.cfg.smartTouch)
+            Toggle("Vibration ved tryk", isOn: $model.cfg.haptics)
+            Toggle("Hemmelig vibration", isOn: $model.cfg.signalHaptics)
             Toggle("Klik-lyd", isOn: $model.cfg.clicks)
             Toggle("Popup over tasterne", isOn: $model.cfg.popups)
             Toggle("\"DA\" på mellemrum", isOn: $model.cfg.showLang)
@@ -202,7 +254,7 @@ struct SettingsView: View {
             ValueSlider(title: "Topafstand", value: $model.cfg.topTrim, range: 0...24, step: 1,
                         text: "\(Int(model.cfg.topTrim)) pt")
         } footer: {
-            Text("Topafstand: 16 pt flugter med Apples tastatur på iOS 26.")
+            Text("Hemmelig vibration: 1 tik = til, 2 = fra, når du bruger et greb. Topafstand 16 pt flugter med iOS 26.")
         }
     }
 
