@@ -3,7 +3,7 @@
 Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
 Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-## Status nu: v1.4.2
+## Status nu: v1.4.3
 
 | Version | Indhold |
 |---|---|
@@ -15,6 +15,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 
 | 1.4.1 | Ingen vibration når peeket sendes (retur, Peek-fanen og uret følger "Vibration ved peek") |
 | 1.4.2 | Hurtigere skrivning (bogstav ved tryk ned, stavekontrol i baggrunden, touch-forsinkelse fjernes ved hver visning), forslags-pille som iOS 26, glas-farver, ⓘ-knappen "Vibration" = kun peek, mål i ⓘ-menuen |
+| 1.4.3 | Tryk mellem tasterne vælger det bogstav, der fortsætter et kendt ord (egen ordliste + iOS-ordbog), ellers det mest sandsynlige efter forrige bogstav |
 
 **Ikke testet på telefon endnu:** 1.4. Swipe-skrivning og emoji-søgning er de nye, store dele.
 

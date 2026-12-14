@@ -231,6 +231,23 @@ do {
     check(!c.acrostic, "faste pladser")
 }
 
+// Tryk mellem tasterne
+do {
+    let k = Keyboard.keys(.letters, width: 393)
+    func at(_ ch: String) -> KeyDef { k.first { $0.char == ch }! }
+    let w = at("w"), e = at("e"), r = at("r"), d = at("d")
+    let gx = (w.rect.maxX + e.rect.x) / 2, gy = w.rect.midY
+    check(Keyboard.gapHit(k, x: gx, y: gy, word: "h", prev: "h")?.char == "e", "mellem w|e efter h → e")
+    let gx2 = (e.rect.maxX + r.rect.x) / 2
+    check(Keyboard.gapHit(k, x: gx2, y: gy, word: "fo", prev: "o")?.char == "r", "mellem e|r efter fo → r")
+    let gy3 = (e.rect.maxY + d.rect.y) / 2
+    check(Keyboard.gapHit(k, x: e.rect.midX, y: gy3, word: "ve", prev: "e")?.char == "d", "mellem e/d efter ve → d")
+    check(Keyboard.gapHit(k, x: e.rect.midX, y: e.rect.midY, word: "h", prev: "h") == nil, "inde i en tast er ikke et mellemrum")
+    let x = at("x"), sp = k.first { $0.kind == .space }!
+    check(Keyboard.gapHit(k, x: x.rect.midX + 6, y: sp.rect.y - 2, word: "", prev: nil) == nil, "tæt på mellemrum → ikke et bogstav")
+    check(DanishWords.isPrefix("hej") && !DanishWords.isPrefix("hqx"), "ord-begyndelser")
+}
+
 // Præcis skrivning
 do {
     let k = Keyboard.keys(.letters, width: 393)

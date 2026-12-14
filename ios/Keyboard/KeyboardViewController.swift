@@ -278,6 +278,13 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         keys.showLang = cfg.showLang
         keys.smartTouch = cfg.smartTouch
         keys.commitOnDown = cfg.fastTyping
+        keys.isPrefix = { [weak self] w in
+            // kendt ordbegyndelse: egen ordliste først (hurtig), ellers iOS' ordbog
+            if DanishWords.isPrefix(w) { return true }
+            guard let self, w.count > 1 else { return false }
+            let r = NSRange(location: 0, length: (w as NSString).length)
+            return !(self.checker.completions(forPartialWordRange: r, in: w, language: self.lang) ?? []).isEmpty
+        }
         updateReturnLook()
         updateTouchContext()
     }
@@ -291,6 +298,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     /// Præcis skrivning og swipe skal kende tegnet før markøren og hvad der er slået til
     private func updateTouchContext() {
         keys.prevChar = emojiMode == .search ? nil : before.last
+        keys.wordBefore = emojiMode == .search ? "" : TextRules.currentWord(before)
         keys.swipeEnabled = cfg.swipeTyping && editTarget == nil && emojiMode == .off && !forcing && !lettering
             && !cfg.forceArmed && !cfg.lettersArmed
     }

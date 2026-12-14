@@ -189,6 +189,9 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
     var commitOnDown = true
     /// Tegnet før markøren (bruges af præcis skrivning)
     var prevChar: Character?
+    /// Ordet før markøren og en ordbogs-test (bruges ved tryk mellem tasterne)
+    var wordBefore = ""
+    var isPrefix: (String) -> Bool = DanishWords.isPrefix
 
     var enableInputClicksWhenVisible: Bool { true }
 
@@ -367,9 +370,12 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         if active.values.contains(where: { $0.swiping }) { return }
         for t in touches {
             let p = t.location(in: self)
+            let x = Double(p.x), y = Double(p.y)
+            // Præcis skrivning: tryk mellem tasterne → det bogstav, der passer i ordet; ellers nærmeste/mest sandsynlige
             let k = smartTouch
-                ? Keyboard.smartHit(defs, x: Double(p.x), y: Double(p.y), prev: prevChar)
-                : Keyboard.hit(defs, x: Double(p.x), y: Double(p.y))
+                ? (Keyboard.gapHit(defs, x: x, y: y, word: wordBefore, prev: prevChar, isPrefix: isPrefix)
+                    ?? Keyboard.smartHit(defs, x: x, y: y, prev: prevChar))
+                : Keyboard.hit(defs, x: x, y: y)
             guard let k else { continue }
             // Hurtig skrivning: et nyt tryk afslutter de taster, der stadig holdes nede (som iOS).
             // Slet og shift har allerede virket ved tryk ned; mellemrum i trackpad-tilstand slippes ikke.

@@ -65,6 +65,15 @@ enum DanishWords {
         return out
     }()
 
+    /// Alle begyndelser af de hyppige ord ("h", "he", "hej" …)
+    static let prefixes: Set<String> = {
+        var out = Set<String>()
+        for w in common { var p = ""; for c in w.lowercased() { p.append(c); out.insert(p) } }
+        return out
+    }()
+
+    static func isPrefix(_ s: String) -> Bool { prefixes.contains(s.lowercased()) }
+
     static func logP(_ c: Character, after prev: Character?) -> Double {
         let p: Character = prev.map { Character($0.lowercased()) }.flatMap { alphabet.contains($0) ? $0 : nil } ?? " "
         return bigram[p]?[Character(c.lowercased())] ?? log(1.0 / 29)
@@ -91,6 +100,40 @@ extension Keyboard {
             // kun nabotaster: højst en tast væk vandret og en række lodret
             guard abs(k.rect.midX - x) < pitch * 1.05, abs(k.rect.midY - y) < L.rowPitch * 0.95 else { continue }
             let sc = score(k)
+            if sc > bestS { bestS = sc; best = k }
+        }
+        return best
+    }
+
+    /// Tryk i mellemrummet mellem taster (ikke inde i nogen tast): vælg det bogstav, der giver mest mening i ordet.
+    /// Kandidater = bogstavtaster højst `reach` pt væk. Et bogstav, der fortsætter et kendt ord, vinder; ellers
+    /// bogstav-sandsynligheden efter det forrige tegn; afstanden afgør, når resten står lige. nil = ikke et mellemrum.
+    static func gapHit(_ keys: [KeyDef], x: Double, y: Double, word: String, prev: Character?,
+                       isPrefix: (String) -> Bool = DanishWords.isPrefix) -> KeyDef? {
+        guard y >= L.barH - 8, !keys.contains(where: { $0.rect.contains(x, y) }) else { return nil }
+        let reach = 9.0
+        func dist(_ k: KeyDef) -> Double {
+            let dx = max(k.rect.x - x, 0, x - k.rect.maxX), dy = max(k.rect.y - y, 0, y - k.rect.maxY)
+            return (dx * dx + dy * dy).squareRoot()
+        }
+        func letter(_ k: KeyDef) -> Character? {
+            guard let s = k.char, s.count == 1, let c = s.first, DanishWords.alphabet.contains(c) else { return nil }
+            return c
+        }
+        // nærmeste tast skal være et bogstav (mellemrum, shift og slet afgøres som før)
+        guard let near = keys.min(by: { dist($0) < dist($1) }), letter(near) != nil else { return nil }
+        var cands: [(KeyDef, Character, Double)] = []
+        for k in keys {
+            guard let c = letter(k) else { continue }
+            let d = dist(k)
+            if d <= reach { cands.append((k, c, d)) }
+        }
+        guard cands.count > 1 else { return cands.first?.0 }
+        let w = word.lowercased()
+        var best: KeyDef?, bestS = -Double.infinity
+        for (k, c, d) in cands {
+            let known = isPrefix(w + String(c)) ? 3.0 : 0
+            let sc = known + 0.45 * DanishWords.logP(c, after: prev) - 0.5 * (d / 4) * (d / 4)
             if sc > bestS { bestS = sc; best = k }
         }
         return best
