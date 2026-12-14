@@ -203,6 +203,32 @@ do {
     check(GestureAction(rawValue: "letters")?.label == "Bogstaver til/fra", "greb til rutinen")
 }
 
+// Akrostikon (videoen: ANDY på plads 3, første linje er demo)
+do {
+    var a = AcrosticEngine("Andy", pos: 3)
+    func line(_ t: String) -> String {
+        let out = t.map { a.type(String($0), upper: true) }.joined()
+        a.newline()
+        return out
+    }
+    check(line("qorurhaksk") == "QORURHAKSK", "demo-linje urørt")
+    check(line("hsxwhejcc") == "HSAWHEJCC", "A på plads 3")
+    check(line("shmsj") == "SHNSJ", "N på plads 3")
+    let l3 = "wbqbs".map { a.type(String($0), upper: true) }.joined()
+    check(l3 == "WBDBS", "D på plads 3")
+    a.back(deleted: "s"); a.back(deleted: "b"); a.back(deleted: "D")
+    check(a.type("x", upper: false) == "d", "slet og skriv igen giver stadig D")
+    a.newline()
+    check(line("ooqy") == "OOYY" && a.isDone, "Y og færdig")
+    var b = AcrosticEngine("ok", pos: 2, skipFirst: false)
+    _ = b.type("a", upper: false); b.newline(); b.back(deleted: "\n")
+    check(b.type("z", upper: false) == "o", "slet linjeskift går en linje tilbage")
+    var c = KeysConfig()
+    check(c.acrostic && c.acroPos == 3, "akrostikon er standard")
+    c.lettersMode = "slots"
+    check(!c.acrostic, "faste pladser")
+}
+
 // Præcis skrivning
 do {
     let k = Keyboard.keys(.letters, width: 393)

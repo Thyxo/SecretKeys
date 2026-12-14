@@ -3,7 +3,7 @@
 Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
 Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-## Status nu: v1.3.0
+## Status nu: v1.4.0
 
 | Version | Indhold |
 |---|---|
@@ -11,33 +11,40 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 1.1 | Swipe-greb på forslagsbjælken, værktøjslinje, info-menu, note-liste, ægte tast-ikoner, hurtigere skrivning |
 | 1.2 | Notifikation til ur (ntfy), øvetilstand |
 | 1.3 | Ny app-UI i Thyxo-designsystemet: Klar, Peek, Indstillinger |
+| 1.4 | Swipe-skrivning, præcis skrivning (kant-tryk vælger det sandsynlige bogstav), bogstav-rutine, vibrationer kan slås fra, emoji-tastatur som iOS (søgning + kategorier), info-menu uden klip, SecretKeys i Thyxo-kataloget |
 
-**Ikke testet på telefon endnu:** 1.1, 1.2 og 1.3. Det er det vigtigste lige nu.
+**Ikke testet på telefon endnu:** 1.4. Swipe-skrivning og emoji-søgning er de nye, store dele.
 
 ## Hvad jeg skal bruge fra dig
 
 | # | Hvad | Hvorfor | Status |
 |---|---|---|---|
-| 1 | **Test 1.3 på telefonen** + skærmoptagelse af app og tastatur (åbn værktøjslinjen og ⓘ-menuen) | Subagenten har kun set appen, ikke tastaturets menuer. Jeg kan ikke køre iOS her | ⏳ |
-| 2 | **Skriv hurtigt** i fx Noter med SecretKeys og Apples tastatur. Er SecretKeys stadig langsommere? Hvilke taster? | Skrivefart var din største klage | ⏳ |
-| 3 | **Screenshot side om side** (samme app, samme felt): SecretKeys og Apples tastatur, mørk og lys | Så jeg kan måle Topafstand og ikoner igen | ⏳ |
-| 4 | **Video af dig, der holder på en tast** (e, a, o) og **swipe-skriver** på Apples tastatur | Skabelon til accenter og swipe-skrivning (fase B) | ⏳ |
-| 5 | **Lyd-optagelse** af Apples tastelyde (bogstav, slet, mellemrum) | Tre forskellige lyde som iOS | ⏳ |
-| 6 | **Vælg fase** nedenfor (eller byt om på rækkefølgen) | Så jeg bygger det, du vil bruge først | ⏳ |
-| 7 | **Skriveadgang til Thyxo/thyxo** (eller sig, at jeg skal springe det over) | SecretKeys i oversigten (projects.json + ikon) | ⏳ |
-| 8 | Har du **iPhone med Action-knap** (15 Pro eller nyere)? | Afgør, om fase C bruger Action-knappen | ⏳ |
+| 1 | **Test 1.4 på telefonen**: swipe-skriv "Hej jeg hedder Daniel", skriv hurtigt, åbn emoji + søg, åbn ⓘ-menuen | Swipe og præcis skrivning er bygget uden en iPhone. Tallene skal justeres efter din test | ⏳ |
+| ✓ | Video af rutinen (KeyFX Acrostic) | Bygget som Akrostikon | ✅ |
+| 3 | **Screenshot side om side** (samme felt): SecretKeys og Apples tastatur, mørk og lys | Måle Topafstand og emoji-tastaturets højde | ⏳ |
+| 4 | **Video af dig, der holder på en tast** (e, a, o) | Skabelon til accenter | ⏳ |
+| 5 | **Vælg fase** nedenfor (eller byt om på rækkefølgen) | Så jeg bygger det, du vil bruge først | ⏳ |
+| ✓ | Lyde | Ikke vigtige (din besked 14-12) | ✅ |
+| ✓ | Skriveadgang til Thyxo | SecretKeys står nu i projects.json med ikon | ✅ |
+| ✓ | iPhone 15 | Har **ikke** Action-knap (kun 15 Pro og nyere). Fase D bruger Tilbagetryk (Back Tap) og Siri i stedet | ✅ |
 
 ## Faser (forslag)
 
 ### A. Rettelser efter din test 🔜
 Alt fra punkt 1–3 ovenfor. Altid først.
 
+### A2. Bogstav-rutinen ✅ (1.4)
+- **Akrostikon** (standard, som i videoen): du skriver en demo-linje, tilskuerne maser bogstaver linje for linje (retur = ny linje). På deres tal (fx 3) står force-ordet lodret: HS**A**…, SH**N**…, WB**D**…, OO**Y**… = ANDY
+- Ordet = force-ordet, eller sendt live fra Peek (Send → Force) mens rutinen kører. Tallet vælges diskret med 1–9 i ⓘ-menuen
+- Faste pladser (3 = K, 7 = A …) som alternativ, eller "Lav" ud fra et ord (hvert n'te tegn)
+- Slås til i værktøjslinjen (ABC-ikonet), info-menuen eller via et greb
+- Mellemrum tæller med eller ej · Kun én gang · Slet går en plads tilbage
+
 ### B. Ægthed: tastaturet må ikke kunne skelnes fra Apples
 - Hold på en tast for accenter (é, ö, å …)
-- Tre tastelyde som iOS
 - Bedre danske forslag (ordhyppighed, lærer tilskuerens ord)
-- Ægte emoji-tastatur (kategorier, søgning)
-- Swipe-skrivning (stort stykke arbejde, gør det til sidst i fasen)
+- ✅ Emoji-tastatur med kategorier og søgning (1.4)
+- ✅ Swipe-skrivning (1.4, finjusteres efter test)
 
 ### C. Stærkere effekter
 - **Skift ved retur:** tilskueren ser sit eget ord, men retur skriver dit force-ord
@@ -47,7 +54,7 @@ Alt fra punkt 1–3 ovenfor. Altid først.
 
 ### D. Styring for dig
 - **Rutiner:** gem en hel opsætning ("Spotify-sang", "Kortet") og skift med ét tryk eller greb
-- Siri og Action-knap: "Sæt force-ord til Paris", force til/fra
+- Siri og Tilbagetryk (Back Tap, iPhone 15): "Sæt force-ord til Paris", force til/fra
 - Haptisk peek: telefon 2 vibrerer ordets længde eller første bogstav
 - Kopiér peek-link (soeg.vercel.app/peek.html?r=rum) på Klar
 
@@ -61,6 +68,8 @@ Alt fra punkt 1–3 ovenfor. Altid først.
 ## Beslutninger
 
 - **App-ikonet beholdes** (ejerens valg, 14-12-2026). Ændres aldrig uden besked.
+- Tastelyde er ikke vigtige (14-12-2026).
+- Vibrationer: tastetryk og hemmelige signaler kan slås fra hver for sig; Peek-telefonen har sin egen.
 - Al styring på tastaturet sker med swipes på forslagsbjælken. Ingen hold-greb på taster.
 - App-UI følger designsystemet fra Penge Trick, MindTrace og Peek.
 - Alt udgives via main → SideStore-sourcen.
@@ -68,7 +77,7 @@ Alt fra punkt 1–3 ovenfor. Altid først.
 ## Pris og risiko
 
 - Widgets, Kontrolcenter og Live Activity kræver ekstra app-mål = ekstra App ID'er (gratis konto: 10 pr. 7 dage, 3 aktive apps). Siri og Action-knappen bør kunne laves uden.
-- Swipe-skrivning og ægte forslag er de største opgaver. Resten er mindre.
+- Swipe-skrivning afhænger af iOS' danske ordbog på telefonen. Ord, den ikke kender, kan ikke swipes (skriv dem med tryk).
 - Peek kræver net og Fuld adgang. Force og spøgelse virker uden net (outs).
 
 ## Peek-modtagere

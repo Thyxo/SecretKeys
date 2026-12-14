@@ -98,42 +98,57 @@ struct SettingsView: View {
         FoldSection("Bogstaver", icon: "textformat.abc", color: .indigo, id: "letters",
                     detail: model.cfg.lettersArmed ? "Til · \(model.letterSummary)" : "Fra", open: openSet) {
             Toggle("Bogstaver til", isOn: $model.cfg.lettersArmed)
-            ForEach($model.cfg.letterSlots) { $slot in
-                HStack {
-                    Stepper(value: $slot.pos, in: 1...99) {
-                        Text("Plads \(slot.pos)").monospacedDigit()
+            Picker("Rutine", selection: $model.cfg.lettersMode) {
+                Text("Akrostikon").tag("acrostic")
+                Text("Faste pladser").tag("slots")
+            }
+            .pickerStyle(.segmented)
+            if model.cfg.acrostic {
+                LabeledContent("Ord", value: model.cfg.forceWord.isEmpty ? "–" : model.cfg.forceWord)
+                Stepper(value: $model.cfg.acroPos, in: 1...12) {
+                    Text("Plads i hver linje: \(model.cfg.acroPos)").monospacedDigit()
+                }
+                Toggle("Første linje er din demo", isOn: $model.cfg.acroSkipFirst)
+            } else {
+                ForEach($model.cfg.letterSlots) { $slot in
+                    HStack {
+                        Stepper(value: $slot.pos, in: 1...99) {
+                            Text("Plads \(slot.pos)").monospacedDigit()
+                        }
+                        TextField("A", text: Binding(
+                            get: { slot.letter },
+                            set: { slot.letter = String($0.filter { !$0.isWhitespace }.suffix(1)).uppercased() }))
+                            .multilineTextAlignment(.center)
+                            .font(.body.weight(.semibold))
+                            .frame(width: 44)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
                     }
-                    TextField("A", text: Binding(
-                        get: { slot.letter },
-                        set: { slot.letter = String($0.filter { !$0.isWhitespace }.suffix(1)).uppercased() }))
-                        .multilineTextAlignment(.center)
-                        .font(.body.weight(.semibold))
-                        .frame(width: 44)
+                }
+                .onDelete { model.deleteLetterSlots(at: $0) }
+                Button("Tilføj plads") { model.addLetterSlot() }
+                HStack {
+                    TextField("Ord", text: $letterWord)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
+                    Picker("Hver", selection: $letterEvery) {
+                        ForEach(1...6, id: \.self) { Text("hver \($0).").tag($0) }
+                    }
+                    .labelsHidden()
+                    Button("Lav") {
+                        model.lettersFromWord(letterWord, every: letterEvery)
+                        letterWord = ""
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(letterWord.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-            }
-            .onDelete { model.deleteLetterSlots(at: $0) }
-            Button("Tilføj plads") { model.addLetterSlot() }
-            HStack {
-                TextField("Ord", text: $letterWord)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                Picker("Hver", selection: $letterEvery) {
-                    ForEach(1...6, id: \.self) { Text("hver \($0).").tag($0) }
-                }
-                .labelsHidden()
-                Button("Lav") {
-                    model.lettersFromWord(letterWord, every: letterEvery)
-                    letterWord = ""
-                }
-                .buttonStyle(.borderless)
-                .disabled(letterWord.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Toggle("Mellemrum tæller", isOn: $model.cfg.lettersSpaces)
             Toggle("Kun én gang", isOn: $model.cfg.lettersOneShot)
         } footer: {
-            Text("Tilskueren skriver frit. På de valgte pladser skriver tastaturet dit bogstav i stedet.")
+            Text(model.cfg.acrostic
+                 ? "Hver linje får næste bogstav i force-ordet på tilskuerens plads. Ordet læses lodret."
+                 : "Tilskueren skriver frit. På de valgte pladser skriver tastaturet dit bogstav i stedet.")
         }
     }
 

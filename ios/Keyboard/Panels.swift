@@ -6,7 +6,7 @@ import UIKit
 final class InfoPanel: UIView {
     enum Action {
         case toggleForce, toggleLetters, togglePeek, toggleCursor, toggleVibration
-        case selectWord(Int), newWord, editRoom, sendTest, reset, close
+        case selectWord(Int), newWord, editRoom, sendTest, reset, close, setPos(Int)
     }
     var onAction: ((Action) -> Void)?
 
@@ -138,7 +138,19 @@ final class InfoPanel: UIView {
             button("Nulstil", action: .reset),
         ]))
 
-        if !lastSent.isEmpty {
+        // 5. Akrostikon: tilskuerens tal (pladsen i hver linje). Erstatter "Sidst sendt" for at holde højden.
+        if c.acrostic {
+            let r = UIStackView(arrangedSubviews: (1...9).map { n in
+                let b = button("\(n)", on: n == c.acroPos, action: .setPos(n))
+                var cf = b.configuration; cf?.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 2, bottom: 7, trailing: 2)
+                b.configuration = cf
+                return b
+            })
+            r.axis = .horizontal
+            r.spacing = 4
+            r.distribution = .fillEqually
+            stack.addArrangedSubview(padded(r))
+        } else if !lastSent.isEmpty {
             stack.addArrangedSubview(text("Sidst sendt: \(lastSent)", size: 12, color: theme.lang))
         }
         layoutIfNeeded()

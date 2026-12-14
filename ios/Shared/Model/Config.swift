@@ -41,6 +41,9 @@ struct KeysConfig: Codable, Equatable {
     var lettersArmed = false        // bogstav-rutinen er klar
     var lettersSpaces = false       // mellemrum tæller med som en plads
     var lettersOneShot = true       // slå rutinen fra, når sidste bogstav er skrevet
+    var lettersMode = "acrostic"    // "acrostic" = ordet lodret, ét bogstav pr. linje · "slots" = faste pladser
+    var acroPos = 3                 // akrostikon: pladsen i hver linje (tilskuerens tal)
+    var acroSkipFirst = true        // akrostikon: første linje er din demo
     var rev: Double = 0             // ms; den nyeste kopi vinder
 
     init() {}
@@ -62,6 +65,8 @@ struct KeysConfig: Codable, Equatable {
         }
         return m
     }
+
+    var acrostic: Bool { lettersMode != "slots" }
 
     func action(for g: BarGesture) -> GestureAction {
         GestureAction(rawValue: gestures[g.rawValue] ?? "") ?? GestureAction.defaults[g] ?? .none
@@ -126,6 +131,7 @@ struct KeysConfig: Codable, Equatable {
         case topTrim, cursorPeek, cursorWord, gestures
         case notify, ntfyServer, ntfyTopic, notifyTitle
         case signalHaptics, peekHaptics, swipeTyping, smartTouch, letterSlots, lettersArmed, lettersSpaces, lettersOneShot
+        case lettersMode, acroPos, acroSkipFirst
     }
 
     init(from decoder: Decoder) throws {
@@ -151,6 +157,8 @@ struct KeysConfig: Codable, Equatable {
         smartTouch = v(.smartTouch, d.smartTouch); letterSlots = v(.letterSlots, d.letterSlots)
         lettersArmed = v(.lettersArmed, d.lettersArmed); lettersSpaces = v(.lettersSpaces, d.lettersSpaces)
         lettersOneShot = v(.lettersOneShot, d.lettersOneShot)
+        lettersMode = v(.lettersMode, d.lettersMode); acroPos = v(.acroPos, d.acroPos)
+        acroSkipFirst = v(.acroSkipFirst, d.acroSkipFirst)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -174,6 +182,8 @@ struct KeysConfig: Codable, Equatable {
         try c.encode(smartTouch, forKey: .smartTouch); try c.encode(letterSlots, forKey: .letterSlots)
         try c.encode(lettersArmed, forKey: .lettersArmed); try c.encode(lettersSpaces, forKey: .lettersSpaces)
         try c.encode(lettersOneShot, forKey: .lettersOneShot)
+        try c.encode(lettersMode, forKey: .lettersMode); try c.encode(acroPos, forKey: .acroPos)
+        try c.encode(acroSkipFirst, forKey: .acroSkipFirst)
     }
 }
 

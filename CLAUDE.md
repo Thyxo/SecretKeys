@@ -17,9 +17,9 @@ Plan, faser og hvad ejeren skal levere: PLAN.md (opdatér den efter hver runde).
 
 ## Arkitektur
 
-- `ios/Shared/Model/` – ren Swift (kun Foundation), testes: `Layout` (målte tal i `enum L`, taster pr. lag, hit-test), `Force` (`ForceEngine`, `Ghost`, `SeededRNG`), `TextRules` (auto-stort, dobbelt mellemrum, næste-ord-tabel), `Config` (`KeysConfig` + synk-kode `SK1:`), `RelayCodec` (felter og kommandoer), `SSEParser` (fra Fake Google).
+- `ios/Shared/Model/` – ren Swift (kun Foundation), testes: `Layout` (målte tal i `enum L`, taster pr. lag, hit-test), `Force` (`ForceEngine`, `LetterEngine` = bogstav-rutine, `Ghost`, `SeededRNG`), `Swipe` (`DanishWords`, `Keyboard.smartHit` = præcis skrivning, `Swipe.decode` = swipe-skrivning), `Emoji` (kategorier + dansk søgning), `TextRules` (auto-stort, dobbelt mellemrum, næste-ord-tabel), `Config` (`KeysConfig` + synk-kode `SK1:`), `RelayCodec` (felter og kommandoer), `SSEParser` (fra Fake Google).
 - `ios/Shared/Relay/` – `Store` (UserDefaults + App Group, nyeste `rev` vinder), `KeysRelay` (SSE + POST).
-- `ios/Keyboard/` – `KeyboardViewController` (al logik), `KeyboardView` (taster, popup, berøring), `SuggestionBar`, `Panels` (info-menu, emoji), `Theme` (målte farver).
+- `ios/Keyboard/` – `KeyboardViewController` (al logik), `KeyboardView` (taster, popup, berøring, swipe-spor), `SuggestionBar`, `Panels` (info-menu uden rul, emoji-tastatur som iOS: 52 pt højere, søgning bruger bogstav-tasterne), `Theme` (målte farver).
 - `ios/SecretKeys/` – SwiftUI-app med 3 faner: **Klar** (tjekliste: tastatur, fuld adgang + rum via `keysSeen`, relæ, synk; show-kort; Øv og "Sådan virker det"), **Peek** (som Peek-appen: stor tekst, Send-ark, Nulstil, Skjul), **Indstillinger** (`FoldSection`er). Tryk udenfor lukker tastaturet (`KeyboardDismisser`).
 - Designsystem = ejerens andre apps (Penge Trick, MindTrace, Peek): `Views/Components.swift` (`RowIcon`/`RowLabel` 29×29 farvet ikon, `FoldSection`, `ValueSlider`, `PillButton`, `FieldRow`, `TopBar`, `Caption`, `StatusRow`). Inline titler, korte footers (én sætning), ingen udviklerord (feltnavne, URL'er) i UI'en, emnet maskeres. Tint orange.
 
@@ -39,6 +39,8 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Markør-peek (`cursorPeek`): `selectionDidChange` → 0,6 s → linjen/ordet (`TextRules.line/word`, punkttegn fjernet) sendes med `RelayCodec.cursorPatch` (`google.via:"cursor"`, `keys.cursor`).
 
 - Notifikation (`notify`, `ntfyTopic`): færdig tekst (retur/luk/markør) POST'es til `ntfyServer/emne` (`KeysConfig.notifyURL`, `KeysRelay.notify`). Uden for relæ-kontrakten.
+- Vibrationer: `haptics` (tastetryk), `signalHaptics` (hemmelige 1/2 tik ved greb), `peekHaptics` (appen ved nyt peek). Alle signaler går gennem `signal()`.
+- Swipe-skrivning er slået fra, mens force eller bogstav-rutinen er slået til (hvert tryk skal tælle).
 - Øvetilstand: appens øvefelt starter med `Practice.marker` (usynlige tegn). Kun når tastaturet ser den, viser bjælken greb, force-tæller, markør og sendt-status. Fjern aldrig markør-tjekket: tilskueren må ikke se det.
 
 ## Synk mellem app og tastatur

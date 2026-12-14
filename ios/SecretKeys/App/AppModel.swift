@@ -244,6 +244,7 @@ final class AppModel: ObservableObject {
 
     /// Kort oversigt, fx "3 K · 7 A"
     var letterSummary: String {
+        if cfg.acrostic { return "Akrostikon · \(cfg.forceWord) · plads \(cfg.acroPos)" }
         let m = cfg.letterMap.sorted { $0.key < $1.key }
         return m.isEmpty ? "Ingen pladser" : m.map { "\($0.key) \($0.value.uppercased())" }.joined(separator: " · ")
     }

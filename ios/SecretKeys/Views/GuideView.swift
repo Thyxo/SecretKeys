@@ -23,7 +23,7 @@ struct GuideView: View {
                 RowLabel("Force", icon: "textformat", color: .purple,
                          detail: "Hvert tryk skriver næste bogstav i dit ord.")
                 RowLabel("Bogstaver", icon: "textformat.abc", color: .indigo,
-                         detail: "Tilskueren skriver frit. På dine pladser skrives dit bogstav.")
+                         detail: "Akrostikon: tilskuerne maser bogstaver linje for linje. Force-ordet står lodret på deres tal.")
                 RowLabel("Note-liste", icon: "list.bullet", color: .green,
                          detail: "Tilskueren trykker på en linje i Noter. Linjen sendes.")
                 RowLabel("Ur", icon: "applewatch", color: .red,

@@ -25,7 +25,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private var relayKey = ""
 
     private var force: ForceEngine?
-    private var letters: LetterEngine?
+    /// Bogstav-rutinen: faste pladser (`letters`) eller akrostikon (`acro`). Nulstilles `letters`, nulstilles begge.
+    private var letters: LetterEngine? { didSet { if letters == nil { acro = nil } } }
+    private var acro: AcrosticEngine?
     private enum EmojiMode { case off, grid, search }
     private var emojiMode: EmojiMode = .off
     /// Det sidste ord skrevet med swipe (og alternativerne), så slet fjerner hele ordet og bjælken kan bytte det
@@ -72,7 +74,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private var practicing: Bool { Practice.active(before + after) }
     private var canNetwork: Bool { hasFullAccess && cfg.hasRoom }
     private var forcing: Bool { cfg.forceArmed && force.map { !$0.isDone } == true }
-    private var lettering: Bool { cfg.lettersArmed && letters.map { !$0.isDone } == true }
+    private var lettering: Bool {
+        cfg.lettersArmed && (letters.map { !$0.isDone } == true || acro.map { !$0.isDone } == true)
+    }
     private var extra: CGFloat { emojiMode == .off ? 0 : EmojiPanel.extra }
     private var trim: CGFloat { CGFloat(max(0, min(30, cfg.topTrim))) }
 
@@ -194,6 +198,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             realTyped = ""
             if var f = force, f.index > 0, !f.isDone { f.reset(); force = f }   // nyt/tømt felt: start forfra
             if var l = letters, l.count > 0, !l.isDone { l.reset(); letters = l }
+            if let a = acro, a.line > 0 || a.col > 0, !a.isDone { acro = nil; ensureLetters() }
             swipeWord = nil
         }
         refresh()
@@ -408,6 +413,16 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     }
 
     private func ensureLetters() {
+        if cfg.lettersArmed, cfg.acrostic {
+            let w = cfg.forceWord.filter { !$0.isWhitespace }
+            guard !w.isEmpty else { letters = nil; return }
+            if letters != nil { letters = nil }
+            if acro == nil || acro?.word != Array(w) || acro?.pos != max(1, cfg.acroPos)
+                || acro?.skipFirst != cfg.acroSkipFirst || acro?.countSpaces != cfg.lettersSpaces {
+                acro = AcrosticEngine(w, pos: cfg.acroPos, skipFirst: cfg.acroSkipFirst, countSpaces: cfg.lettersSpaces)
+            }
+            return
+        }
         let m = cfg.letterMap
         guard cfg.lettersArmed, !m.isEmpty else { letters = nil; return }
         if letters == nil || letters?.slots != m || letters?.countSpaces != cfg.lettersSpaces {
@@ -444,6 +459,13 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
                 bar.flashMessage("Plads \(e.count) → \(l.uppercased())\(e.isDone ? " ✓ færdig" : "")", seconds: 1.2)
             }
             if e.isDone { lettersFinished() }
+        } else if cfg.lettersArmed, var a = acro, !a.isDone {
+            let n0 = a.placed
+            proxy.insertText(a.type(s, upper: keys.mode == .letters && shift != .off))
+            acro = a
+            if practicing, a.placed != n0 {
+                bar.flashMessage("Linje \(a.placed): \(String(a.word[a.placed - 1]).uppercased()) på plads \(a.pos)", seconds: 1.2)
+            }
         } else {
             proxy.insertText((keys.mode == .letters && shift != .off) ? s.uppercased() : s)
         }
@@ -504,6 +526,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         swipeWord = nil
         if var f = force, cfg.forceArmed, f.index > 0 { f.back(); force = f }
         if var l = letters, cfg.lettersArmed, l.count > 0 { l.back(deleted: before.last); letters = l }
+        if var a = acro, cfg.lettersArmed { a.back(deleted: before.last); acro = a }
         proxy.deleteBackward()
         if !realTyped.isEmpty { realTyped.removeLast() }
         candidate = nil
@@ -517,6 +540,11 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         let text = fullText
         sendPeek(done: true)
         proxy.insertText("\n")
+        if cfg.lettersArmed, var a = acro, !a.isDone {
+            a.newline()
+            acro = a
+            if a.isDone { lettersFinished() }
+        }
         if cfg.shortcutOnReturn { runShortcut(input: text) }
         realTyped = ""
         candidate = nil
@@ -699,7 +727,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     // MARK: Bogstav-rutine
 
     private var letterSummary: String {
-        cfg.letterMap.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.uppercased())" }.joined(separator: " ")
+        if cfg.acrostic { return "\(cfg.forceWord) · plads \(cfg.acroPos)" }
+        return cfg.letterMap.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.uppercased())" }.joined(separator: " ")
     }
 
     private func toggleLetters() {
@@ -852,6 +881,13 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
 
     private func run(_ c: RelayCodec.Command) {
         switch c.kind {
+        case .force where cfg.lettersArmed && cfg.acrostic:
+            // Akrostikon kører: ordet fra Peek bliver akrostikonets ord (force slås ikke til)
+            cfg.liveForce = c.text
+            acro = nil
+            ensureLetters()
+            save()
+            signal(true)
         case .force:
             cfg.liveForce = c.text
             cfg.forceArmed = true
@@ -949,6 +985,8 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             cfg.forceArmed.toggle(); force = nil; ensureForce()
         case .toggleLetters:
             cfg.lettersArmed.toggle(); letters = nil; ensureLetters()
+        case .setPos(let n):
+            cfg.acroPos = n; letters = nil; ensureLetters()
         case .toggleVibration:
             let on = !(cfg.haptics || cfg.signalHaptics)
             cfg.haptics = on; cfg.signalHaptics = on

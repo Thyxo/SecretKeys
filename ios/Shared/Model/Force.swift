@@ -64,6 +64,63 @@ struct LetterEngine: Equatable {
     mutating func reset() { count = 0 }
 }
 
+/// Akrostikon (som KeyFX' "Acrostic"): tilskuerne "maser" tilfældige bogstaver, én linje ad gangen.
+/// På plads `pos` i hver linje skrives næste bogstav i ordet, så ordet kan læses lodret (fx ANDY på plads 3).
+/// `skipFirst`: første linje er performerens egen demo og får intet bogstav.
+struct AcrosticEngine: Equatable {
+    let word: [Character]
+    let pos: Int
+    let skipFirst: Bool
+    let countSpaces: Bool
+    private(set) var line = 0          // linjer skrevet siden start (retur = ny linje)
+    private(set) var col = 0           // tegn på den aktuelle linje
+    private var colStack: [Int] = []   // længden af tidligere linjer (til slet over linjeskift)
+
+    init(_ word: String, pos: Int, skipFirst: Bool = true, countSpaces: Bool = false) {
+        self.word = Array(word.filter { !$0.isWhitespace })
+        self.pos = max(1, pos)
+        self.skipFirst = skipFirst
+        self.countSpaces = countSpaces
+    }
+
+    /// Hvilket bogstav i ordet den aktuelle linje skal have (nil = ingen)
+    private var letterIndex: Int? {
+        let i = line - (skipFirst ? 1 : 0)
+        return i >= 0 && i < word.count ? i : nil
+    }
+
+    var isDone: Bool { line - (skipFirst ? 1 : 0) >= word.count || word.isEmpty }
+    /// Bogstaver sat indtil nu
+    var placed: Int { max(0, min(word.count, line - (skipFirst ? 1 : 0) + (col >= pos ? 1 : 0))) }
+
+    mutating func type(_ s: String, upper: Bool) -> String {
+        if s == " " && !countSpaces { return s }
+        col += 1
+        if col == pos, let i = letterIndex {
+            let l = String(word[i])
+            return upper ? l.uppercased() : l.lowercased()
+        }
+        return upper ? s.uppercased() : s
+    }
+
+    mutating func newline() {
+        colStack.append(col)
+        line += 1
+        col = 0
+    }
+
+    mutating func back(deleted: Character?) {
+        if deleted == "\n" {
+            guard line > 0 else { return }
+            line -= 1
+            col = colStack.popLast() ?? 0
+            return
+        }
+        if deleted == " " && !countSpaces { return }
+        if col > 0 { col -= 1 }
+    }
+}
+
 /// Deterministisk PRNG (SplitMix64): samme tekst og seed giver altid samme rytme.
 struct SeededRNG {
     private var state: UInt64
