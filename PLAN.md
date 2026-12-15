@@ -3,7 +3,7 @@
 Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
 Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-## Status nu: v1.5.0
+## Status nu: v1.5.1
 
 | Version | Indhold |
 |---|---|
@@ -22,6 +22,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 1.4.7 | Forslagsteksten står hvor Apples gør (var 6,5 pt for lav under iOS' kant); valg af appens eget forslag tæller som færdig (peek + inject) |
 | 1.4.8 | Forslags-pillen fuld højde nedad (ordet centreres i den); peek/inject når appen tømmer feltet ved forslag (sidst sete tekst, iOS giver tid til at sende); flere mål i ⓘ (vindue, far, y, sikker) for at finde iOS' skiftende kant |
 | 1.5.0 | **SecretKeys Ur**: iPhone-app med ur-app (egen IPA, installeres med WatchBridge på Windows, se UR.md). Uret henter fra relæet hvert sekund, viser teksten stort, vibrerer 2× når tilskueren er færdig, holder sig i gang op til 1 time |
+| 1.5.1 | Uret bygget ind i SecretKeys (`SecretKeys-Watch.ipa`, WatchBridge): iPhonen tillader kun 3 gratis apps i alt, uanset Apple ID, så en separat ur-app kunne ikke være der. Appen sender rummet til uret (Indstillinger → Ur) |
 
 **Ikke testet på telefon endnu:** 1.4. Swipe-skrivning og emoji-søgning er de nye, store dele.
 

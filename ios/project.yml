@@ -1,6 +1,6 @@
 # XcodeGen-projekt (der committes ingen .xcodeproj): `xcodegen` i ios/ laver SecretKeys.xcodeproj.
 # Mål: appen (opsætning, effekter, peek) og tastatur-udvidelsen (Shared/ i begge).
-# UrHost + UrWatch = "SecretKeys Ur" (egen IPA til WatchBridge; CI lægger uret i UrHost.app/Watch/).
+# KeysWatch = ur-appen (CI lægger den i SecretKeys.app/Watch/ → SecretKeys-Watch.ipa til WatchBridge).
 name: SecretKeys
 options:
   bundleIdPrefix: dk.thyxo
@@ -10,7 +10,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "1.5.0"
+    MARKETING_VERSION: "1.5.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
@@ -77,33 +77,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dk.thyxo.secretkeys.keyboard
         PRODUCT_NAME: Keyboard
         APPLICATION_EXTENSION_API_ONLY: YES
-  # "SecretKeys Ur": lille iPhone-app med ur-appen indeni. Installeres med WatchBridge, ikke SideStore.
-  UrHost:
-    type: application
-    platform: iOS
-    sources:
-      - path: Ur/Host
-      - path: Ur/Common
-      - path: Shared/Model
-    info:
-      path: Ur/Host/Info.plist
-      properties:
-        CFBundleDisplayName: SecretKeys Ur
-        CFBundleName: SecretKeysUr
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDevelopmentRegion: da
-        LSRequiresIPhoneOS: true
-        UILaunchScreen: {}
-        UIRequiresFullScreen: true
-        UIUserInterfaceStyle: Dark
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: dk.thyxo.secretkeys.ur
-        PRODUCT_NAME: SecretKeysUr
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  UrWatch:
+  # Ur-appen. CI lægger den i SecretKeys.app/Watch/ (SecretKeys-Watch.ipa, installeres med WatchBridge, se UR.md).
+  KeysWatch:
     type: application
     platform: watchOS
     deploymentTarget: "10.0"
@@ -115,16 +90,16 @@ targets:
       path: Ur/Watch/Info.plist
       properties:
         CFBundleDisplayName: SecretKeys
-        CFBundleName: SecretKeysUrWatch
+        CFBundleName: SecretKeysWatch
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: da
         WKApplication: true
-        WKCompanionAppBundleIdentifier: dk.thyxo.secretkeys.ur
+        WKCompanionAppBundleIdentifier: dk.thyxo.secretkeys
         WKBackgroundModes: [mindfulness]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dk.thyxo.secretkeys.ur.watchkitapp
-        PRODUCT_NAME: SecretKeysUrWatch
+        PRODUCT_BUNDLE_IDENTIFIER: dk.thyxo.secretkeys.watchkitapp
+        PRODUCT_NAME: SecretKeysWatch
         TARGETED_DEVICE_FAMILY: "4"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Combine
 
 /// Appens tilstand: indstillinger (deles med tastaturet), status-tjek og Peek-modtager.
 @MainActor
@@ -28,6 +29,8 @@ final class AppModel: ObservableObject {
     @Published var notifyResult = ""
 
     private let relay = KeysRelay()
+    let watch = WatchLink()
+    private var watchSub: AnyCancellable?
     private let started = RelayCodec.nowMs()
     private var lastFinalAt: Double = 0
     private var listening = false
@@ -50,7 +53,16 @@ final class AppModel: ObservableObject {
         // KeysRelay kalder altid på main-køen
         relay.onStatus = { [weak self] s in MainActor.assumeIsolated { self?.relayStatus = s } }
         relay.onState = { [weak self] st in MainActor.assumeIsolated { self?.onState(st) } }
+        // Urets status (parret, app installeret) skal opdatere Indstillinger
+        watchSub = watch.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.objectWillChange.send() }
+        }
+        watch.start()
+        watch.send(relay: cfg.relay, room: cfg.room)
     }
+
+    /// Send rummet til SecretKeys på uret igen (knap i Ur-sektionen)
+    func sendRoomToWatch() { watch.send(relay: cfg.relay, room: cfg.room) }
 
     private var roomKey: String { cfg.relay + "|" + cfg.roomClean }
 
@@ -59,7 +71,9 @@ final class AppModel: ObservableObject {
         let saved = Store.save(cfg)
         syncCode = saved.syncCode
         if listening && roomKey != listenKey { listen() }
+        if roomKey != watchKey { watchKey = roomKey; watch.send(relay: cfg.relay, room: cfg.room) }
     }
+    private var watchKey = ""
 
     /// Hent tastaturets ændringer (force, panik, rum …), før appen viser eller gemmer noget.
     /// Kun en nyere kopi tages; ellers ville appen overskrive tastaturet med en gammel kopi.

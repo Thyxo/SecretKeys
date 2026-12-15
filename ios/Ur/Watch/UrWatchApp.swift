@@ -174,7 +174,7 @@ struct WatchSettings: View {
                 .textInputAutocapitalization(.never)
                 .onSubmit { m.setRoom(room) }
             Toggle("Hold i gang", isOn: Binding(get: { m.showing }, set: { _ in m.toggleShowing() }))
-            Text("Rummet sendes normalt fra SecretKeys Ur på iPhonen.")
+            Text("Rummet sendes selv fra SecretKeys på iPhonen.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

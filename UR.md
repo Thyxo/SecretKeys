@@ -1,8 +1,8 @@
-# SecretKeys Ur – installation med WatchBridge (Windows)
+# SecretKeys med ur – installation med WatchBridge (Windows)
 
-"SecretKeys Ur" er en lille iPhone-app med ur-appen indeni. Uret viser tilskuerens tekst stort og vibrerer to gange, når de er færdige (retur eller et valgt forslag). Uret henter selv fra relæet, så det virker, også når iPhonen er låst op.
+`SecretKeys-Watch.ipa` er den almindelige SecretKeys (app + tastatur) med ur-appen indeni. Uret viser tilskuerens tekst stort og vibrerer to gange, når de er færdige (retur eller et valgt forslag). Uret henter selv fra relæet, så det virker, også når iPhonen er låst op.
 
-SideStore og SecretKeys-tastaturet røres ikke. Ur-appen bruger det 3. app-slot på en gratis Apple ID.
+Den bruger **ingen ekstra app-plads** (iPhonen tillader 3 apps med gratis profil i alt, uanset Apple ID). Til gengæld installeres og fornyes SecretKeys nu med WatchBridge på laptoppen i stedet for SideStore.
 
 ## Det skal du have klar
 
@@ -12,23 +12,26 @@ SideStore og SecretKeys-tastaturet røres ikke. Ur-appen bruger det 3. app-slot 
 - iPhone med **Udviklertilstand** slået til (Indstillinger → Anonymitet & sikkerhed)
 - Uret: opladet, på håndleddet, låst op, kun ét ur parret
 - Apple ID + telefonen til to-faktor-koden
-- `SecretKeys-Ur.ipa` fra den nyeste Release: https://github.com/Thyxo/SecretKeys/releases/latest
+- `SecretKeys-Watch.ipa` fra den nyeste Release: https://github.com/Thyxo/SecretKeys/releases/latest
 
 ## Første gang (ca. 30 min)
 
-1. Sæt iPhonen i laptoppen med kablet. Tryk **Har tillid** på iPhonen.
-2. Start `WatchBridge.exe`, og vælg din iPhone.
-3. **Udviklertilstand på uret:** følg WatchBridge. Tryk **Har tillid** på uret, når det spørger. Gå på uret til Indstillinger → Anonymitet & sikkerhed → **Udviklertilstand** → slå til → uret genstarter → bekræft. Tryk "Tjek igen" i WatchBridge.
-4. Log ind med din Apple ID i WatchBridge.
-5. Vælg `SecretKeys-Ur.ipa` → **Signér og installér**. Først kommer iPhone-appen, så ur-appen (det tager et par minutter).
-6. På iPhonen: Indstillinger → Generelt → VPN og enhedsadministration → din Apple ID → **Hav tillid**.
-7. Åbn **SecretKeys Ur** på iPhonen, og skriv dit rum (samme som i SecretKeys). Det sendes selv til uret.
-8. Åbn **SecretKeys** på uret én gang. Øverst står rummet og en grøn prik.
+1. **Slet SecretKeys** på iPhonen (og "SecretKeys Ur", hvis den kom ind). Skriv dit rum ned først.
+2. Sæt iPhonen i laptoppen med kablet. Tryk **Har tillid** på iPhonen.
+3. Start `WatchBridge.exe`, og vælg din iPhone.
+4. **Udviklertilstand på uret:** følg WatchBridge. Tryk **Har tillid** på uret, når det spørger. Gå på uret til Indstillinger → Anonymitet & sikkerhed → **Udviklertilstand** → slå til → uret genstarter → bekræft. Tryk "Tjek igen" i WatchBridge.
+5. Log ind med din Apple ID i WatchBridge.
+6. Vælg `SecretKeys-Watch.ipa` → **Signér og installér**. Først kommer iPhone-appen, så ur-appen (et par minutter).
+7. På iPhonen: Indstillinger → Generelt → VPN og enhedsadministration → din Apple ID → **Hav tillid**.
+8. Åbn **SecretKeys**, sæt dit rum ind igen (Peek-fanen: tryk på "rum" øverst), og slå tastaturet til igen (Indstillinger → Generelt → Tastatur → Tastaturer → Dansk (SecretKeys) → Tillad fuld adgang).
+9. SecretKeys → Indstillinger → **Ur**: "App på uret ✓" → tryk **Send rum til uret**.
+10. Åbn **SecretKeys** på uret én gang. Øverst står rummet og en grøn prik.
 
 ## Test
 
 1. Skriv med SecretKeys-tastaturet, og tryk retur.
-2. "SecretKeys Ur" på iPhonen viser teksten under **Test**, og uret vibrerer to gange og viser den stort.
+2. Uret vibrerer to gange og viser teksten stort (Peek-fanen viser det samme).
+3. Klar-fanen: er alt grønt? Står der noget om synk, så brug synk-koden (se nedenfor).
 
 ## Under showet
 
@@ -40,9 +43,13 @@ SideStore og SecretKeys-tastaturet røres ikke. Ur-appen bruger det 3. app-slot 
 
 En gratis Apple ID udløber efter 7 dage. WatchBridge fornyer selv over Wi-Fi, når laptoppen er tændt og på samme net (efter første gang med kabel). Ellers: sæt kablet i og tryk forny.
 
+Ny version af SecretKeys: hent den nye `SecretKeys-Watch.ipa` og installér den med WatchBridge (indstillingerne bliver).
+
 ## Hvis noget fejler
 
+- **Indstillinger når ikke tastaturet** (fx force-ord): WatchBridge kan have sprunget App Group over. Klar-fanen viser "Tryk Synk": tryk Synk, og skift til SecretKeys med globus-tasten efter hver ændring.
 - **"Kan ikke læse urets oplysninger"**: lås uret op, og hold det tæt på telefonen. Se WatchBridge-loggen ("Indstillinger og logs").
-- **App på uret ✗** i SecretKeys Ur: installér igen fra WatchBridge.
+- **App på uret ✗**: installér igen fra WatchBridge.
 - **Rød prik på uret**: forkert rum, eller uret har ikke net (iPhone eller Wi-Fi).
+- **Tilbage til SideStore**: slet SecretKeys, og installér den fra SideStore igen (uden ur).
 - Send et screenshot af WatchBridge-loggen, så retter vi det.
