@@ -3,7 +3,7 @@
 Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
 Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-## Status nu: v1.4.8
+## Status nu: v1.5.0
 
 | Version | Indhold |
 |---|---|
@@ -21,6 +21,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 1.4.6 | Fyldfarven bag tasterne er sort i stedet for grå (den grå gav en lys bar over tastaturet) |
 | 1.4.7 | Forslagsteksten står hvor Apples gør (var 6,5 pt for lav under iOS' kant); valg af appens eget forslag tæller som færdig (peek + inject) |
 | 1.4.8 | Forslags-pillen fuld højde nedad (ordet centreres i den); peek/inject når appen tømmer feltet ved forslag (sidst sete tekst, iOS giver tid til at sende); flere mål i ⓘ (vindue, far, y, sikker) for at finde iOS' skiftende kant |
+| 1.5.0 | **SecretKeys Ur**: iPhone-app med ur-app (egen IPA, installeres med WatchBridge på Windows, se UR.md). Uret henter fra relæet hvert sekund, viser teksten stort, vibrerer 2× når tilskueren er færdig, holder sig i gang op til 1 time |
 
 **Ikke testet på telefon endnu:** 1.4. Swipe-skrivning og emoji-søgning er de nye, store dele.
 
@@ -35,7 +36,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 5 | **Vælg fase** nedenfor (eller byt om på rækkefølgen) | Så jeg bygger det, du vil bruge først | ⏳ |
 | ✓ | Lyde | Ikke vigtige (din besked 14-12) | ✅ |
 | ✓ | Skriveadgang til Thyxo | SecretKeys står nu i projects.json med ikon | ✅ |
-| ✓ | iPhone 15 | Har **ikke** Action-knap (kun 15 Pro og nyere). Fase D bruger Tilbagetryk (Back Tap) og Siri i stedet | ✅ |
+| ✓ | iPhone 15 Pro + Apple Watch SE (1. gen., watchOS 10.6.2) | Har Action-knap (fase D kan bruge den, ud over Tilbagetryk og Siri). Ur-appen bygges til watchOS 10 | ✅ |
 
 ## Faser (forslag)
 
@@ -63,7 +64,7 @@ Alt fra punkt 1–3 ovenfor. Altid først.
 
 ### D. Styring for dig
 - **Rutiner:** gem en hel opsætning ("Spotify-sang", "Kortet") og skift med ét tryk eller greb
-- Siri og Tilbagetryk (Back Tap, iPhone 15): "Sæt force-ord til Paris", force til/fra
+- Siri, Action-knap og Tilbagetryk (Back Tap, iPhone 15 Pro): "Sæt force-ord til Paris", force til/fra
 - Haptisk peek: telefon 2 vibrerer ordets længde eller første bogstav
 - Kopiér peek-link (soeg.vercel.app/peek.html?r=rum) på Klar
 
