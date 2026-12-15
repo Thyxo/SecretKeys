@@ -74,7 +74,7 @@ final class SuggestionBar: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .clear
+        backgroundColor = Theme.touchable
         isMultipleTouchEnabled = false
         pill.layer.cornerRadius = 15
         pill.layer.cornerCurve = .continuous

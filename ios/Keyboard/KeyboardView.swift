@@ -199,7 +199,7 @@ final class KeyboardView: UIView, UIInputViewAudioFeedback {
         super.init(frame: frame)
         isMultipleTouchEnabled = true
         isExclusiveTouch = false
-        backgroundColor = .clear
+        backgroundColor = Theme.touchable   // ikke .clear: iOS sender ikke tryk på gennemsigtige punkter til tastaturet
         addSubview(popup)
         trail.fillColor = nil
         trail.lineWidth = 7

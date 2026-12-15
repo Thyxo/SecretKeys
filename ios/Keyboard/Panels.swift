@@ -223,7 +223,7 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
         field.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(fieldTap)))
         addSubview(field)
 
-        grid.backgroundColor = .clear
+        grid.backgroundColor = Theme.touchable
         grid.showsHorizontalScrollIndicator = false
         grid.dataSource = self
         grid.delegate = self

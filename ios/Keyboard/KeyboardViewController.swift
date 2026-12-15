@@ -273,7 +273,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             bar.theme = t
             emoji.style(t)
         }
-        bg.backgroundColor = cfg.solidBackground ? t.background : .clear
+        bg.backgroundColor = cfg.solidBackground ? t.background : Theme.touchable
         keys.popupsEnabled = cfg.popups
         keys.showLang = cfg.showLang
         keys.smartTouch = cfg.smartTouch

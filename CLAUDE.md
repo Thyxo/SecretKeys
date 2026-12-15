@@ -55,6 +55,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Tast-ikonerne (⇧, ⌫, emoji, ⏎) er skabeloner klippet fra `ref/`-screenshots (`ios/Keyboard/Resources/key-*@3x.png`, `-light` = lys tilstand). Brug ikke SF Symbols i stedet.
 - Hurtig skrivning: bogstaver skrives ved tryk ned (`commitOnDown`/`fastTyping`; et swipe fjerner bogstavet igen via `swipeBegan`). Stavekontrollen kører på `spellQueue` (egen `UITextChecker`), mellemrum regner rettelsen selv, hvis svaret ikke er kommet. `removeSystemTouchDelays` køres ved hver visning, når vinduet skifter og i `KeyboardView.didMoveToWindow` (iOS lægger nye greb på). Læg ikke arbejde i `afterEdit()`.
 - iOS 26-kanten over tastaturet (kun i Apples egne apps) ligger uden for vores vindue og kan ikke tegnes i. `SuggestionBar.visibleTop` rykker pillen ned under kanten; info-menuen viser målene (skærm, tastatur, plads over).
+- **Aldrig `.clear` som baggrund** i tastaturet: iOS ignorerer tryk på helt gennemsigtige punkter (død plads mellem tasterne). Brug `Theme.touchable` (næsten usynlig).
 - Mørke taster og forslags-pille er hvide med lav dækning (17,5 % / 38,6 %), som iOS 26's glas. Popup-boblen er uigennemsigtig (`popupFill`).
 - **Målene i `enum L` og `Theme` er målt** på `ref/*.png` (393 pt, 3x). Ret kun efter nye målinger. Testene i `main.swift` holder dem fast.
 - Tastaturet må **aldrig vise noget mistænkeligt**: ingen ekstra knapper, ingen engelske tekster, fejl ved netværk er tavse.

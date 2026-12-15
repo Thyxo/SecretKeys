@@ -2,6 +2,10 @@ import UIKit
 
 /// Farver målt på ref/*.png (iOS 26). Alle taster har samme farve i iOS 26 (også shift/slet/retur).
 struct Theme {
+    /// Næsten usynlig fyldfarve. iOS ignorerer tryk på helt gennemsigtige punkter i et tastatur
+    /// (død plads mellem tasterne), så baggrunden må aldrig være .clear.
+    static let touchable = UIColor(white: 0.5, alpha: 0.012)
+
     let dark: Bool
 
     private static func rgb(_ r: Int, _ g: Int, _ b: Int, _ a: CGFloat = 1) -> UIColor {
