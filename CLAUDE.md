@@ -25,7 +25,7 @@ Plan, faser og hvad ejeren skal levere: PLAN.md (opdatér den efter hver runde).
 
 ## Relæ-felter (tilføj kun, ændr aldrig)
 
-Skriver: `googleLive {q,at,done}` mens der skrives, `keysSeen {at,full}` når tastaturet åbnes (Klar-tjek), `google {q,at,via:"keys"|"cursor"}` ved retur/luk eller markør-peek, `keys {text,real,at,done,cursor?}`, `injectAck {id,at}`, `inject {id,q,at}` ved retur/luk når `injectOut` er til (tilskuerens ord → Fake Google; eget id gemmes i `Store.handled`, så tastaturet ikke kører det selv).
+Skriver: `googleLive {q,at,done}` mens der skrives, `keysSeen {at,full}` når tastaturet åbnes (Klar-tjek), `google {q,at,via:"keys"|"cursor"}` ved retur/luk eller markør-peek, `keys {text,real,at,done,cursor?}`, `injectAck {id,at}`, `inject {id,q,at}` ved retur/luk når `injectOut` er til (tilskuerens ord → Fake Google; vælger de et forslag i appen (`hostText`: appen ændrer teksten uden tastetryk), tæller luk også som færdig; eget id gemmes i `Store.handled`, så tastaturet ikke kører det selv).
 Appen skriver `keysTest {id,at}` (Test relæ: skriv og læs igen).
 Læser: `inject {id,q,at}` (Peek-appens Send → force/spøgelse/indsæt efter `injectAction`), `keysCmd {id,at,force|ghost|insert|arm}` (SecretKeys-appen).
 En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under 15 min gammel.
@@ -54,7 +54,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - `topTrim` (standard 16 pt): iOS 26 lægger luft over tredjepartstastaturer. Viewet er `L.height − topTrim` højt, og bjælke + taster tegnes `topTrim` over toppen. Justeres i appen.
 - Tast-ikonerne (⇧, ⌫, emoji, ⏎) er skabeloner klippet fra `ref/`-screenshots (`ios/Keyboard/Resources/key-*@3x.png`, `-light` = lys tilstand). Brug ikke SF Symbols i stedet.
 - Hurtig skrivning: bogstaver skrives ved tryk ned (`commitOnDown`/`fastTyping`; et swipe fjerner bogstavet igen via `swipeBegan`). Stavekontrollen kører på `spellQueue` (egen `UITextChecker`), mellemrum regner rettelsen selv, hvis svaret ikke er kommet. `removeSystemTouchDelays` køres ved hver visning, når vinduet skifter og i `KeyboardView.didMoveToWindow` (iOS lægger nye greb på). Læg ikke arbejde i `afterEdit()`.
-- iOS 26-kanten over tastaturet (kun i Apples egne apps) ligger uden for vores vindue og kan ikke tegnes i. `SuggestionBar.visibleTop` rykker pillen ned under kanten; info-menuen viser målene (skærm, tastatur, plads over).
+- iOS 26-kanten over tastaturet (kun i Apples egne apps) ligger uden for vores vindue og kan ikke tegnes i. `SuggestionBar.visibleTop` rykker pillen ned under kanten, men teksten står altid på `L.barTextY` (som Apples); info-menuen viser målene (skærm, tastatur, plads over).
 - **Aldrig `.clear` som baggrund** i tastaturet: iOS ignorerer tryk på helt gennemsigtige punkter (død plads mellem tasterne). Brug `Theme.touchable` (sort, 1,2 %; grå giver en synlig lys bar, fordi iOS blander i lineært lys).
 - Mørke taster og forslags-pille er hvide med lav dækning (17,5 % / 38,6 %), som iOS 26's glas. Popup-boblen er uigennemsigtig (`popupFill`).
 - **Målene i `enum L` og `Theme` er målt** på `ref/*.png` (393 pt, 3x). Ret kun efter nye målinger. Testene i `main.swift` holder dem fast.

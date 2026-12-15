@@ -48,16 +48,17 @@ final class SuggestionBar: UIView {
 
     // Apples forslags-pille (målt på iOS 26, 393 pt): hele feltets bredde, 37,7 pt høj, centreret om teksten.
     private static let pillH: CGFloat = 37.7
-    /// Pillens top og bund (bjælkens koordinater). Kan Apples pille ikke ses helt, rykkes den ned under kanten,
-    /// men bunden står samme sted som hos Apple, og al forslagstekst centreres i den.
+    /// Pillens top og bund (bjælkens koordinater). Teksten står ALTID hvor Apples står (målt i Safari: midt mellem
+    /// glassets top og første tasterække). Kan Apples pille ikke ses helt, bliver den lavere, men næsten centreret om teksten.
     private var pillBand: (top: CGFloat, bottom: CGFloat) {
         let cy = CGFloat(L.barTextY)
         let top = cy - Self.pillH / 2, bottom = cy + Self.pillH / 2
         if visibleTop <= top { return (top, bottom) }
-        return (visibleTop + 1, bottom)
+        let t = visibleTop + 1
+        return (t, min(bottom, max(2 * cy - t + 4, t + 16)))
     }
-    /// Midten af forslagsteksten
-    private var textCY: CGFloat { let b = pillBand; return (b.top + b.bottom) / 2 }
+    /// Midten af forslagsteksten (fast, som hos Apple)
+    private var textCY: CGFloat { CGFloat(L.barTextY) }
 
     private let slots = (0..<3).map { _ in UILabel() }
     private let seps = (0..<2).map { _ in UIView() }

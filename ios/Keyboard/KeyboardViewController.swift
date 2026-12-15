@@ -51,6 +51,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private var lastPeek = ""
     private var lastDone = ""
     private var lastInject = ""
+    private var lastKeyAt = Date.distantPast
+    /// Tekst som appen selv har skrevet i feltet (tilskueren valgte et af appens forslag i stedet for at trykke retur)
+    private var hostText = ""
     private var lastCursor = ""
     private var lastSent = ""
     private var lastImportRev: Double = -1
@@ -184,6 +187,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        hostText = ""
         reloadConfig()
         ensureForce()
         ensureLetters()
@@ -209,8 +213,10 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        if cfg.peekOnClose { sendPeek(done: true) }
-        if cfg.injectOut == "close" { sendInject() }
+        if cfg.peekOnClose || !hostText.isEmpty { sendPeek(done: true) }
+        // Retur sendes i returnKey. Lukker tastaturet, fordi tilskueren valgte et af appens forslag, er de også færdige.
+        if cfg.injectOut == "close" || (cfg.injectOut == "return" && !hostText.isEmpty) { sendInject(fallback: hostText) }
+        hostText = ""
         stopGhost()
         holdTimer?.invalidate(); repeatTimer?.invalidate()
         keys.cancelAll()
@@ -231,6 +237,11 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             if var l = letters, l.count > 0, !l.isDone { l.reset(); letters = l }
             if let a = acro, a.line > 0 || a.col > 0, !a.isDone { acro = nil; ensureLetters() }
             swipeWord = nil
+        }
+        // Ændret af appen, ikke af en tast eller spøgelset: tilskueren har valgt et forslag i appen → de er færdige
+        if Date().timeIntervalSince(lastKeyAt) > 0.4, ghostTimer == nil {
+            let t = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { hostText = t }
         }
         refresh()
         scheduleCursorPeek()
@@ -353,6 +364,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     // MARK: KeyboardViewDelegate
 
     func keyDown(_ k: KeyDef) {
+        lastKeyAt = Date()
         stopGhost()
         // Retur sender peeket: ingen vibration her, hvis "Vibration ved peek" er slået fra
         feedback(haptic: k.kind != .ret || cfg.peekHaptics)
@@ -583,6 +595,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         let text = fullText
         sendPeek(done: true)
         if cfg.injectOut != "off" { sendInject() }
+        hostText = ""
         proxy.insertText("\n")
         if cfg.lettersArmed, var a = acro, !a.isDone {
             a.newline()
@@ -879,8 +892,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     }
 
     /// Inject videre: tilskuerens færdige tekst (retur, eller luk hvis valgt) → Fake Google i samme rum.
-    private func sendInject() {
-        let t = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func sendInject(fallback: String = "") {
+        var t = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { t = fallback }   // appen kan have tømt feltet, når den skifter side
         guard !t.isEmpty, t != lastInject, editTarget == nil else { return }
         lastInject = t
         if practicing { bar.flashMessage(canNetwork ? "Sendt til Google ✓" : "Ingen forbindelse", seconds: 1.5) }
