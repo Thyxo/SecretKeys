@@ -4,7 +4,8 @@ import UIKit
 struct Theme {
     /// Næsten usynlig fyldfarve. iOS ignorerer tryk på helt gennemsigtige punkter i et tastatur
     /// (død plads mellem tasterne), så baggrunden må aldrig være .clear.
-    static let touchable = UIColor(white: 0.5, alpha: 0.012)
+    // Sort, ikke grå: iOS blander i lineært lys, så selv 1 % grå ses som en lys bar oven på mørkt glas.
+    static let touchable = UIColor(white: 0, alpha: 0.012)
 
     let dark: Bool
 
