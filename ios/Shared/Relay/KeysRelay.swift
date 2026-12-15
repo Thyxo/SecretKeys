@@ -85,14 +85,24 @@ final class KeysRelay {
     }
 
     /// POST et patch (felter merges i rummet, NSNull sletter). Fejl ignoreres stille (aldrig synligt for tilskueren).
-    func send(_ patch: [String: Any], done: ((Bool) -> Void)? = nil) {
+    /// `urgent`: tastaturet er ved at lukke. Bed iOS om lidt tid, så beskeden når ud, før udvidelsen fryses.
+    func send(_ patch: [String: Any], urgent: Bool = false, done: ((Bool) -> Void)? = nil) {
         guard let base, let body = try? JSONSerialization.data(withJSONObject: patch) else { done?(false); return }
+        var finished: DispatchSemaphore?
+        if urgent {
+            let sem = DispatchSemaphore(value: 0)
+            finished = sem
+            ProcessInfo.processInfo.performExpiringActivity(withReason: "send") { expired in
+                if !expired { _ = sem.wait(timeout: .now() + 6) }
+            }
+        }
         var req = URLRequest(url: base, timeoutInterval: 6)
         req.httpMethod = "POST"
         req.setValue("text/plain", forHTTPHeaderField: "Content-Type")
         req.httpBody = body
         session.dataTask(with: req) { _, resp, err in
             let ok = err == nil && ((resp as? HTTPURLResponse)?.statusCode ?? 0) / 100 == 2
+            finished?.signal()
             if let done { DispatchQueue.main.async { done(ok) } }
         }.resume()
     }

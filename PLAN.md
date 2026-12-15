@@ -3,7 +3,7 @@
 Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
 Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-## Status nu: v1.4.7
+## Status nu: v1.4.8
 
 | Version | Indhold |
 |---|---|
@@ -20,6 +20,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 1.4.5 | Send til Fake Google: tilskuerens færdige ord (retur, eller retur/luk) sendes som inject, så Fake Google på en anden telefon søger det |
 | 1.4.6 | Fyldfarven bag tasterne er sort i stedet for grå (den grå gav en lys bar over tastaturet) |
 | 1.4.7 | Forslagsteksten står hvor Apples gør (var 6,5 pt for lav under iOS' kant); valg af appens eget forslag tæller som færdig (peek + inject) |
+| 1.4.8 | Forslags-pillen fuld højde nedad (ordet centreres i den); peek/inject når appen tømmer feltet ved forslag (sidst sete tekst, iOS giver tid til at sende); flere mål i ⓘ (vindue, far, y, sikker) for at finde iOS' skiftende kant |
 
 **Ikke testet på telefon endnu:** 1.4. Swipe-skrivning og emoji-søgning er de nye, store dele.
 

@@ -54,8 +54,7 @@ final class SuggestionBar: UIView {
         let cy = CGFloat(L.barTextY)
         let top = cy - Self.pillH / 2, bottom = cy + Self.pillH / 2
         if visibleTop <= top { return (top, bottom) }
-        let t = visibleTop + 1
-        return (t, min(bottom, max(2 * cy - t + 4, t + 16)))
+        return (visibleTop + 1, bottom)     // samme bund som Apples; det fremhævede ord centreres i pillen
     }
     /// Midten af forslagsteksten (fast, som hos Apple)
     private var textCY: CGFloat { CGFloat(L.barTextY) }
@@ -119,8 +118,11 @@ final class SuggestionBar: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let w = bounds.width / 3, cy = textCY
+        let band = pillBand, pc = (band.top + band.bottom) / 2
         for (i, s) in slots.enumerated() {
-            s.frame = CGRect(x: CGFloat(i) * w + 6, y: cy - 14, width: w - 12, height: 28)
+            // Ordet i pillen står midt i den (pillen kan være rykket ned under iOS' kant); de andre som Apples
+            let y = items.indices.contains(i) && items[i].highlighted && !editing && !toolbarOpen ? pc : cy
+            s.frame = CGRect(x: CGFloat(i) * w + 6, y: y - 14, width: w - 12, height: 28)
         }
         let hair = 1 / max(1, traitCollection.displayScale) + 0.34
         for (i, v) in seps.enumerated() {

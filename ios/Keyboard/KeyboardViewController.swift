@@ -182,12 +182,18 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     /// Mål til info-menuen (så topafstanden kan tjekkes i forskellige apps)
     private var diagnostics: String {
         let sw = view.window?.windowScene?.screen.bounds.width ?? view.bounds.width
-        return "Skærm \(Int(sw)) · tastatur \(Int(view.bounds.width))×\(Int(view.bounds.height)) · plads over \(Int(drawableAbove)) · top \(Int(trim))"
+        // Ekstra mål til at finde iOS' skiftende kant: vindue, forældre-views og sikre marginer
+        let win = view.window.map { "\(Int($0.bounds.height))" } ?? "-"
+        let sup = view.superview.map { "\(Int($0.bounds.height))" } ?? "-"
+        let sa = view.safeAreaInsets
+        let y = view.window.map { Int(view.convert(CGPoint.zero, to: $0.screen.coordinateSpace).y) } ?? -1
+        return "Skærm \(Int(sw)) · tastatur \(Int(view.bounds.width))×\(Int(view.bounds.height)) · plads over \(Int(drawableAbove)) · top \(Int(trim)) · vindue \(win) · far \(sup) · y \(y) · sikker \(Int(sa.top))/\(Int(sa.bottom))"
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         hostText = ""
+        lastPeek = ""
         reloadConfig()
         ensureForce()
         ensureLetters()
@@ -213,9 +219,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        if cfg.peekOnClose || !hostText.isEmpty { sendPeek(done: true) }
+        if cfg.peekOnClose || !hostText.isEmpty { sendPeek(done: true, urgent: true) }
         // Retur sendes i returnKey. Lukker tastaturet, fordi tilskueren valgte et af appens forslag, er de også færdige.
-        if cfg.injectOut == "close" || (cfg.injectOut == "return" && !hostText.isEmpty) { sendInject(fallback: hostText) }
+        if cfg.injectOut == "close" || (cfg.injectOut == "return" && !hostText.isEmpty) { sendInject(fallback: hostText.isEmpty ? lastPeek : hostText, urgent: true) }
         hostText = ""
         stopGhost()
         holdTimer?.invalidate(); repeatTimer?.invalidate()
@@ -596,6 +602,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         sendPeek(done: true)
         if cfg.injectOut != "off" { sendInject() }
         hostText = ""
+        lastKeyAt = Date().addingTimeInterval(3)   // appens egne ændringer lige efter retur (fx ny adresse) er ikke et valgt forslag
         proxy.insertText("\n")
         if cfg.lettersArmed, var a = acro, !a.isDone {
             a.newline()
@@ -892,7 +899,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     }
 
     /// Inject videre: tilskuerens færdige tekst (retur, eller luk hvis valgt) → Fake Google i samme rum.
-    private func sendInject(fallback: String = "") {
+    private func sendInject(fallback: String = "", urgent: Bool = false) {
         var t = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { t = fallback }   // appen kan have tømt feltet, når den skifter side
         guard !t.isEmpty, t != lastInject, editTarget == nil else { return }
@@ -903,11 +910,14 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         var h = Store.handled
         h.insert("inj:" + id)      // vores egen inject må ikke blive til force her
         Store.handled = h
-        relay.send(RelayCodec.injectPatch(t, id: id, now: RelayCodec.nowMs()))
+        relay.send(RelayCodec.injectPatch(t, id: id, now: RelayCodec.nowMs()), urgent: urgent)
     }
 
-    private func sendPeek(done: Bool) {
-        let t = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func sendPeek(done: Bool, urgent: Bool = false) {
+        var t = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Appen kan have tømt feltet, før tastaturet lukker (fx Safari, når et forslag vælges): brug det sidst sete
+        if done, t.isEmpty { t = hostText.isEmpty ? lastPeek : hostText }
+        if done { peekWork?.cancel() }
         if done {
             guard !t.isEmpty, t != lastDone else { return }
             lastDone = t
@@ -919,7 +929,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         guard canNetwork, cfg.peek else { return }
         lastPeek = t
         if !t.isEmpty { lastSent = t }
-        relay.send(RelayCodec.peekPatch(text: t, real: realTyped, done: done, now: RelayCodec.nowMs()))
+        relay.send(RelayCodec.peekPatch(text: t, real: realTyped, done: done, now: RelayCodec.nowMs()), urgent: urgent)
     }
 
     /// Push til din anden telefon/ur (ntfy). Kun færdig tekst. Fejl er tavse, undtagen i øvetilstand.

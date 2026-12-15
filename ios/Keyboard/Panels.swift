@@ -89,10 +89,10 @@ final class InfoPanel: UIView {
         return w
     }
 
-    private func text(_ s: String, size: CGFloat = 13, color: UIColor? = nil) -> UIView {
+    private func text(_ s: String, size: CGFloat = 13, color: UIColor? = nil, lines: Int = 1) -> UIView {
         let l = UILabel()
         l.text = s
-        l.numberOfLines = 1
+        l.numberOfLines = lines
         l.lineBreakMode = .byTruncatingTail
         l.font = .systemFont(ofSize: size)
         l.textColor = color ?? theme.text
@@ -154,7 +154,7 @@ final class InfoPanel: UIView {
             stack.addArrangedSubview(text("Sidst sendt: \(lastSent)", size: 12, color: theme.lang))
         }
         if !diag.isEmpty, !c.acrostic {
-            stack.addArrangedSubview(text(diag, size: 11, color: theme.lang))
+            stack.addArrangedSubview(text(diag, size: 10, color: theme.lang, lines: 2))
         }
         layoutIfNeeded()
         // Vis det valgte force-ord
