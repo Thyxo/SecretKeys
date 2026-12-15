@@ -10,6 +10,9 @@ enum Store {
 
     static var groupID: String? {
         var ids = (Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String]) ?? []
+        // WatchBridge m.fl.: det rigtige navn står kun i signatur-profilen (vores grupper først)
+        let prov = Provision.bundleGroups()
+        ids += prov.filter { $0.contains("secretkeys") } + prov
         ids.append(defaultGroup)
         return ids.first { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil }
     }

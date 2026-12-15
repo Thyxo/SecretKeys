@@ -46,7 +46,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 
 ## Synk mellem app og tastatur
 
-1. App Group (`group.dk.thyxo.secretkeys`, eller navnet SideStore skriver i `ALTAppGroups`).
+1. App Group (`group.dk.thyxo.secretkeys`, navnet SideStore skriver i `ALTAppGroups`, eller navnet i `embedded.mobileprovision` (`Provision.bundleGroups`, til WatchBridge)).
 2. Virker den ikke: synk-koden. Appen viser `SK1:…` i et felt; når tastaturet åbnes i feltet, læser det koden fra `documentContextBeforeInput`.
 3. Tastaturets egen hemmelige menu.
 

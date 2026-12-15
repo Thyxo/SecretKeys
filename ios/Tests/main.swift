@@ -231,6 +231,18 @@ do {
     check(!c.acrostic, "faste pladser")
 }
 
+// App Group fra signatur-profil
+do {
+    let xml = """
+    <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Entitlements</key><dict>\
+    <key>com.apple.security.application-groups</key><array><string>group.dk.thyxo.secretkeys.ABC123</string></array>\
+    </dict></dict></plist>
+    """
+    var d = Data([0x30, 0x82, 0x01, 0x00]); d.append(Data(xml.utf8)); d.append(Data([0xA0, 0x00]))
+    check(Provision.groups(in: d) == ["group.dk.thyxo.secretkeys.ABC123"], "App Group fra profil")
+    check(Provision.groups(in: Data([1, 2, 3])).isEmpty, "ingen profil → ingen grupper")
+}
+
 // Ur-peek
 do {
     let live: [String: Any] = ["keys": ["text": "Par", "at": 100.0, "done": false]]
