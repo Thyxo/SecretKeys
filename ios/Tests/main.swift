@@ -231,6 +231,22 @@ do {
     check(!c.acrostic, "faste pladser")
 }
 
+// Ur-peek
+do {
+    let live: [String: Any] = ["keys": ["text": "Par", "at": 100.0, "done": false]]
+    check(UrPeek.read(live) == UrPeek(live: "Par", final: "", finalAt: 0), "ur: live")
+    let done: [String: Any] = ["keys": ["text": "Paris", "at": 200.0, "done": true],
+                               "googleLive": ["q": "Paris", "at": 190.0, "done": false]]
+    let d = UrPeek.read(done)
+    check(d.final == "Paris" && d.live == "" && d.finalAt == 200, "ur: færdig slår gammel live")
+    let fg: [String: Any] = ["google": ["q": "london", "at": 300.0], "keys": ["text": "Paris", "at": 200.0, "done": true]]
+    check(UrPeek.read(fg).final == "london", "ur: Fake Google (nyere google)")
+    check(UrPeek.isNew(d, lastFinalAt: 0, startedAt: 100) && !UrPeek.isNew(d, lastFinalAt: 200, startedAt: 100)
+          && !UrPeek.isNew(d, lastFinalAt: 0, startedAt: 250), "ur: vibrér kun for ny tekst")
+    let typing2: [String: Any] = ["keys": ["text": "Paris", "at": 200.0, "done": true], "googleLive": ["q": "Ro", "at": 260.0]]
+    check(UrPeek.read(typing2).live == "Ro", "ur: ny live efter færdig")
+}
+
 // Inject videre
 do {
     let p = RelayCodec.injectPatch("Paris", id: "x1", now: 5)

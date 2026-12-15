@@ -86,20 +86,56 @@ jobs:
           zip -qry SecretKeys.ipa Payload
           ls -la SecretKeys.ipa
 
+      # "SecretKeys Ur" (iPhone-app + ur-app) til WatchBridge. Må ikke stoppe SecretKeys-udgivelsen, hvis den fejler.
+      - name: Byg SecretKeys Ur (iPhone + ur)
+        id: ur
+        continue-on-error: true
+        run: |
+          set -e
+          cd ios
+          COMMON="-project SecretKeys.xcodeproj -configuration Release ONLY_ACTIVE_ARCH=NO SYMROOT=$PWD/build/ur CURRENT_PROJECT_VERSION=${{ steps.v.outputs.build }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="
+          xcodebuild build -target UrWatch -sdk watchos $COMMON > build/ur-watch.log 2>&1 || true
+          grep -E "error:|\*\* BUILD" build/ur-watch.log | head -60 || true
+          W=build/ur/Release-watchos/SecretKeysUrWatch.app
+          test -d "$W" || { grep -B2 -A6 "error:" build/ur-watch.log | head -120; exit 1; }
+          xcodebuild build -target UrHost -sdk iphoneos $COMMON > build/ur-host.log 2>&1 || true
+          grep -E "error:|\*\* BUILD" build/ur-host.log | head -60 || true
+          H=build/ur/Release-iphoneos/SecretKeysUr.app
+          test -d "$H" || { grep -B2 -A6 "error:" build/ur-host.log | head -120; exit 1; }
+          # Uret skal ligge i Watch/ inde i iPhone-appen (det kræver WatchBridge)
+          mkdir -p "$H/Watch"
+          cp -R "$W" "$H/Watch/"
+          lipo -info "$H/Watch/SecretKeysUrWatch.app/SecretKeysUrWatch"
+          /usr/libexec/PlistBuddy -c "Print :WKApplication" "$H/Watch/SecretKeysUrWatch.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :WKCompanionAppBundleIdentifier" "$H/Watch/SecretKeysUrWatch.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$H/Watch/SecretKeysUrWatch.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$H/Info.plist"
+          codesign -f -s - "$H/Watch/SecretKeysUrWatch.app"
+          codesign -f -s - "$H"
+          rm -rf ur-pay && mkdir -p ur-pay/Payload && cp -R "$H" ur-pay/Payload/
+          (cd ur-pay && zip -qry ../build/SecretKeys-Ur.ipa Payload)
+          unzip -l build/SecretKeys-Ur.ipa | grep -E "Watch/SecretKeysUrWatch.app/(Info.plist|SecretKeysUrWatch)$"
+          ls -la build/SecretKeys-Ur.ipa
+
       - uses: actions/upload-artifact@v4
         with:
           name: SecretKeys-${{ steps.v.outputs.tag }}
-          path: ios/build/SecretKeys.ipa
+          path: |
+            ios/build/SecretKeys.ipa
+            ios/build/SecretKeys-Ur.ipa
+          if-no-files-found: warn
 
       - name: GitHub Release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.v.outputs.tag }}" ios/build/SecretKeys.ipa \
+          FILES="ios/build/SecretKeys.ipa"
+          if [ -f ios/build/SecretKeys-Ur.ipa ]; then FILES="$FILES ios/build/SecretKeys-Ur.ipa"; fi
+          gh release create "${{ steps.v.outputs.tag }}" $FILES \
             --target "${{ github.sha }}" \
             --title "SecretKeys ${{ steps.v.outputs.version }} (${{ steps.v.outputs.build }})" \
-            --notes "Bygget fra ${{ github.ref_name }} @ ${GITHUB_SHA::7}. Installeres med SideStore (source: https://raw.githubusercontent.com/${{ github.repository }}/main/sidestore/apps.json)."
+            --notes "Bygget fra ${{ github.ref_name }} @ ${GITHUB_SHA::7}. Installeres med SideStore (source: https://raw.githubusercontent.com/${{ github.repository }}/main/sidestore/apps.json). SecretKeys-Ur.ipa (uret) installeres med WatchBridge, se UR.md."
 
       - name: Opdatér SideStore-source
         if: github.ref == 'refs/heads/main'
