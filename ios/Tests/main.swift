@@ -231,7 +231,18 @@ do {
     check(!c.acrostic, "faste pladser")
 }
 
-// Tryk mellem tasterne
+// Inject videre
+do {
+    let p = RelayCodec.injectPatch("Paris", id: "x1", now: 5)
+    let i = p["inject"] as? [String: Any]
+    check(i?["q"] as? String == "Paris" && i?["id"] as? String == "x1", "inject-felt")
+    let cmds = RelayCodec.commands(p, injectAction: "force")
+    check(cmds.count == 1 && !RelayCodec.shouldRun(cmds[0], handled: ["inj:x1"], now: 6), "egen inject køres ikke igen")
+    var d = KeysConfig(); d.injectOut = "close"
+    let back = try? JSONDecoder().decode(KeysConfig.self, from: JSONEncoder().encode(d))
+    check(back?.injectOut == "close" && KeysConfig().injectOut == "off", "injectOut gemmes, fra som standard")
+}
+
 do {
     let k = Keyboard.keys(.letters, width: 393)
     func at(_ ch: String) -> KeyDef { k.first { $0.char == ch }! }

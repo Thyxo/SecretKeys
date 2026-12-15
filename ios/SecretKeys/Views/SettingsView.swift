@@ -178,8 +178,13 @@ struct SettingsView: View {
             FieldRow(title: "Rum", text: $model.cfg.room, prompt: "rum")
             Toggle("Send ved luk", isOn: $model.cfg.peekOnClose)
             Toggle("Vibration ved peek", isOn: $model.cfg.peekHaptics)
+            Picker("Send til Fake Google", selection: $model.cfg.injectOut) {
+                Text("Fra").tag("off")
+                Text("Ved retur").tag("return")
+                Text("Retur eller luk").tag("close")
+            }
         } footer: {
-            Text("Brug samme rum på begge telefoner. Vibration ved peek gælder retur, Peek-fanen og uret.")
+            Text("Brug samme rum på begge telefoner. Send til Fake Google søger tilskuerens ord på den anden telefon, når de er færdige.")
         }
     }
 

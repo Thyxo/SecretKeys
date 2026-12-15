@@ -47,6 +47,12 @@ enum RelayCodec {
         return p
     }
 
+    /// Tilskuerens færdige ord sendt videre som inject (Fake Google springer til en ægte søgning).
+    /// Afsenderen gemmer selv "inj:"+id som håndteret, så tastaturet ikke kører sin egen kommando.
+    static func injectPatch(_ q: String, id: String, now: Double) -> [String: Any] {
+        ["inject": ["id": id, "q": q, "at": now] as [String: Any]]
+    }
+
     /// Markør-peek: ordet/linjen tilskueren har sat markøren i (note-liste). Sendes som en færdig "søgning".
     static func cursorPatch(_ text: String, now: Double) -> [String: Any] {
         [

@@ -18,6 +18,7 @@ struct KeysConfig: Codable, Equatable {
     var shortcutName = ""
     var shortcutOnReturn = false    // kør genvejen med teksten, når der trykkes retur
     var injectAction = "force"      // force | ghost | insert | ignore
+    var injectOut = "off"           // send tilskuerens færdige ord til Fake Google: off | return | close (retur eller luk)
     var popups = true
     var haptics = true
     var clicks = true
@@ -128,7 +129,7 @@ struct KeysConfig: Codable, Equatable {
     // MARK: Codable med standardværdier for manglende felter
     private enum K: String, CodingKey {
         case relay, room, peek, peekOnClose, forceWords, forceIndex, liveForce, forceArmed, forceOneShot, forceSpace
-        case ghostText, ghostSpeed, shortcutName, shortcutOnReturn, injectAction
+        case ghostText, ghostSpeed, shortcutName, shortcutOnReturn, injectAction, injectOut
         case popups, haptics, clicks, showLang, autocorrect, predictions, solidBackground, rev
         case topTrim, cursorPeek, cursorWord, gestures
         case notify, ntfyServer, ntfyTopic, notifyTitle
@@ -146,7 +147,7 @@ struct KeysConfig: Codable, Equatable {
         forceArmed = v(.forceArmed, d.forceArmed); forceOneShot = v(.forceOneShot, d.forceOneShot)
         forceSpace = v(.forceSpace, d.forceSpace); ghostText = v(.ghostText, d.ghostText)
         ghostSpeed = v(.ghostSpeed, d.ghostSpeed); shortcutName = v(.shortcutName, d.shortcutName)
-        shortcutOnReturn = v(.shortcutOnReturn, d.shortcutOnReturn); injectAction = v(.injectAction, d.injectAction)
+        shortcutOnReturn = v(.shortcutOnReturn, d.shortcutOnReturn); injectAction = v(.injectAction, d.injectAction); injectOut = v(.injectOut, d.injectOut)
         popups = v(.popups, d.popups); haptics = v(.haptics, d.haptics); clicks = v(.clicks, d.clicks)
         showLang = v(.showLang, d.showLang); autocorrect = v(.autocorrect, d.autocorrect)
         predictions = v(.predictions, d.predictions); solidBackground = v(.solidBackground, d.solidBackground)
@@ -171,7 +172,7 @@ struct KeysConfig: Codable, Equatable {
         try c.encode(forceArmed, forKey: .forceArmed); try c.encode(forceOneShot, forKey: .forceOneShot)
         try c.encode(forceSpace, forKey: .forceSpace); try c.encode(ghostText, forKey: .ghostText)
         try c.encode(ghostSpeed, forKey: .ghostSpeed); try c.encode(shortcutName, forKey: .shortcutName)
-        try c.encode(shortcutOnReturn, forKey: .shortcutOnReturn); try c.encode(injectAction, forKey: .injectAction)
+        try c.encode(shortcutOnReturn, forKey: .shortcutOnReturn); try c.encode(injectAction, forKey: .injectAction); try c.encode(injectOut, forKey: .injectOut)
         try c.encode(popups, forKey: .popups); try c.encode(haptics, forKey: .haptics); try c.encode(clicks, forKey: .clicks)
         try c.encode(showLang, forKey: .showLang); try c.encode(autocorrect, forKey: .autocorrect)
         try c.encode(predictions, forKey: .predictions); try c.encode(solidBackground, forKey: .solidBackground)

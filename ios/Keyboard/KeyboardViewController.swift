@@ -50,6 +50,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private var cursorWork: DispatchWorkItem?
     private var lastPeek = ""
     private var lastDone = ""
+    private var lastInject = ""
     private var lastCursor = ""
     private var lastSent = ""
     private var lastImportRev: Double = -1
@@ -209,6 +210,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         if cfg.peekOnClose { sendPeek(done: true) }
+        if cfg.injectOut == "close" { sendInject() }
         stopGhost()
         holdTimer?.invalidate(); repeatTimer?.invalidate()
         keys.cancelAll()
@@ -580,6 +582,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         swipeWord = nil
         let text = fullText
         sendPeek(done: true)
+        if cfg.injectOut != "off" { sendInject() }
         proxy.insertText("\n")
         if cfg.lettersArmed, var a = acro, !a.isDone {
             a.newline()
@@ -873,6 +876,20 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         let w = DispatchWorkItem { [weak self] in self?.sendPeek(done: false) }
         peekWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: w)
+    }
+
+    /// Inject videre: tilskuerens færdige tekst (retur, eller luk hvis valgt) → Fake Google i samme rum.
+    private func sendInject() {
+        let t = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t != lastInject, editTarget == nil else { return }
+        lastInject = t
+        if practicing { bar.flashMessage(canNetwork ? "Sendt til Google ✓" : "Ingen forbindelse", seconds: 1.5) }
+        guard canNetwork else { return }
+        let id = RelayCodec.newID()
+        var h = Store.handled
+        h.insert("inj:" + id)      // vores egen inject må ikke blive til force her
+        Store.handled = h
+        relay.send(RelayCodec.injectPatch(t, id: id, now: RelayCodec.nowMs()))
     }
 
     private func sendPeek(done: Bool) {
