@@ -96,7 +96,7 @@ final class LockModel: ObservableObject {
     var fontReady: Bool { fonts.contains(s.font) }
 
     func clockFont(size: CGFloat? = nil) -> CTFont {
-        LockFonts.font(s.font, size: size ?? CGFloat(s.clockSize),
+        LockFonts.font(s.font, size: size ?? 200,
                        axes: ["wght": s.clockWeight, "HGHT": s.clockHeight, "wdth": s.clockWidth, "opsz": 256])
     }
 

@@ -21,16 +21,16 @@ struct LockSettings: Codable, Equatable {
     var showHome = true
 
     // Tekster
-    var title = "Indtast kode"
+    var title = "Skriv kode"
     var faceIDText = false
     var carrier = ""
 
     // Uret
     var font = LockFontInfo.defaultID
-    var clockSize = 108.0
-    var clockWeight = 560.0
-    var clockHeight = 100.0      // HGHT-aksen (iOS 26 høje ur), 100–500
-    var clockWidth = 100.0       // wdth-aksen
+    var clockSize = 238.0        // cifrenes højde (pt), målt på iOS 26 (iPhone 15 Pro)
+    var clockWeight = 700.0
+    var clockHeight = 230.0      // HGHT-aksen (iOS 26 høje ur), 100–500
+    var clockWidth = 95.0        // wdth-aksen
     var clockY = 0.0             // flyt uret op/ned (pt)
     var clockSep = "."           // 10.47 (dansk) eller 10:47
     var clockGlass = true        // glas (iOS 26) eller ensfarvet hvid
@@ -42,13 +42,17 @@ struct LockSettings: Codable, Equatable {
 
     /// Urskiven på Apple Watch under Perform: "activity", "orange", "modular"
     var watchFace = "activity"
+    /// Tekst nederst på låseskærmen (fx dit navn), tom = ingen
+    var footer = ""
+    /// Udgave af målene. 1 = 1.7.0 (uret var for lille): urets mål nulstilles ved læsning.
+    var layout = 2
 
     init() {}
 
     enum K: String, CodingKey {
         case codeLength, unlock, fixedCode, unlockAttempt, convert, sendLive, showHome, title, faceIDText, carrier
         case font, clockSize, clockWeight, clockHeight, clockWidth, clockY, clockSep, clockGlass, clockOpacity
-        case dim, passcodeBlur, watchFace
+        case dim, passcodeBlur, watchFace, footer, layout
     }
 
     init(from decoder: Decoder) throws {
@@ -77,6 +81,15 @@ struct LockSettings: Codable, Equatable {
         dim = v(.dim, d.dim)
         passcodeBlur = v(.passcodeBlur, d.passcodeBlur)
         watchFace = v(.watchFace, d.watchFace)
+        footer = v(.footer, d.footer)
+        layout = v(.layout, 1)
+        if layout < 2 {
+            // 1.7.0 havde forkerte mål: ur og overskrift følger nu den ægte låseskærm
+            clockSize = d.clockSize; clockWeight = d.clockWeight; clockHeight = d.clockHeight
+            clockWidth = d.clockWidth; clockY = d.clockY
+            if title == "Indtast kode" { title = d.title }
+            layout = 2
+        }
     }
 
     func encode(to encoder: Encoder) throws {
@@ -103,6 +116,8 @@ struct LockSettings: Codable, Equatable {
         try c.encode(dim, forKey: .dim)
         try c.encode(passcodeBlur, forKey: .passcodeBlur)
         try c.encode(watchFace, forKey: .watchFace)
+        try c.encode(footer, forKey: .footer)
+        try c.encode(layout, forKey: .layout)
     }
 
     var length: Int { codeLength == 6 ? 6 : 4 }
@@ -276,9 +291,10 @@ enum LockLogic {
         "\(hour)\(sep)" + (minute < 10 ? "0" : "") + "\(minute)"
     }
 
-    /// "Onsdag 16. december" (iOS' dato over uret)
+    /// "ons. 16. dec." (iOS 26's dato over uret på dansk)
     static func dateLine(weekday: Int, day: Int, month: Int) -> String {
-        let days = ["Søndag", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag"]
-        return "\(days[(weekday - 1 + 7) % 7]) \(day). \(LockConvert.months[month - 1])"
+        let days = ["søn.", "man.", "tirs.", "ons.", "tors.", "fre.", "lør."]
+        let months = ["jan.", "feb.", "mar.", "apr.", "maj", "jun.", "jul.", "aug.", "sep.", "okt.", "nov.", "dec."]
+        return "\(days[(weekday - 1 + 7) % 7]) \(day). \(months[month - 1])"
     }
 }

@@ -209,7 +209,9 @@ do {
     check(LockFontInfo.id(forFile: "__MACOSX/x/._SFNumeric-VF.otf") == nil, "mac-støj")
     check(LockFontInfo.all.count == 13, "13 skrifter")
     check(LockLogic.time(hour: 9, minute: 5, sep: ".") == "9.05", "tid")
-    check(LockLogic.dateLine(weekday: 4, day: 16, month: 12) == "Onsdag 16. december", "dato-linje")
+    check(LockLogic.dateLine(weekday: 4, day: 16, month: 12) == "ons. 16. dec.", "dato-linje")
+    let v170 = try! JSONDecoder().decode(LockSettings.self, from: Data("{\"clockSize\":108,\"title\":\"Indtast kode\"}".utf8))
+    check(v170.clockSize == 238 && v170.title == "Skriv kode" && v170.layout == 2, "1.7.0-mål nulstilles")
 
     // uret læser koden
     let live = UrPeek.read(LockLogic.patch(digits: "12", text: "", done: false, attempt: 2, unlocked: false, now: 500,

@@ -48,9 +48,9 @@ struct LockSettingsView: View {
                         Text(lock.fonts.contains(f.id) ? f.name : f.name + " (mangler)").tag(f.id)
                     }
                 }
-                ValueSlider(title: "Størrelse", value: $lock.s.clockSize, range: 60...160, step: 1, text: "\(Int(lock.s.clockSize))")
+                ValueSlider(title: "Størrelse", value: $lock.s.clockSize, range: 120...320, step: 1, text: "\(Int(lock.s.clockSize)) pt")
                 ValueSlider(title: "Vægt", value: $lock.s.clockWeight, range: 100...1000, step: 10, text: "\(Int(lock.s.clockWeight))")
-                ValueSlider(title: "Højde", value: $lock.s.clockHeight, range: 100...500, step: 5, text: "\(Int(lock.s.clockHeight))")
+                ValueSlider(title: "Strækning", value: $lock.s.clockHeight, range: 100...500, step: 5, text: "\(Int(lock.s.clockHeight))")
                 ValueSlider(title: "Bredde", value: $lock.s.clockWidth, range: 30...150, step: 1, text: "\(Int(lock.s.clockWidth))")
                 ValueSlider(title: "Placering", value: $lock.s.clockY, range: -40...120, step: 1, text: "\(Int(lock.s.clockY)) pt")
                 Picker("Skilletegn", selection: $lock.s.clockSep) {
@@ -69,7 +69,7 @@ struct LockSettingsView: View {
                     Button("Slet skrifterne", role: .destructive) { lock.removeFonts() }
                 }
             } header: { Text("Uret") } footer: {
-                Text("Vælg zip-filen \"iOS 26.3 Clock Fonts\" (eller .otf-filerne) i Filer. Den gemmes i appen. Højde virker med SF Adaptive og New York (iOS 26's høje ur). Glas lader baggrunden skinne igennem cifrene.")
+                Text("Vælg zip-filen \"iOS 26.3 Clock Fonts\" (eller .otf-filerne) i Filer. Den gemmes i appen. Standard er målt på iOS 26. Strækning virker med SF Adaptive og New York. Glas lader baggrunden skinne igennem cifrene.")
             }
 
             Section {
@@ -106,7 +106,7 @@ struct LockSettingsView: View {
             Section {
                 FieldRow(title: "Overskrift", text: $lock.s.title, prompt: "Indtast kode")
                 Toggle("Face ID-tekst", isOn: $lock.s.faceIDText)
-                FieldRow(title: "Operatør", text: $lock.s.carrier, prompt: "fx 3 eller TDC")
+                FieldRow(title: "Tekst nederst", text: $lock.s.footer, prompt: "ingen")
             } header: { Text("Tekster") }
 
             Section {
@@ -203,14 +203,16 @@ struct LockPreview: View {
                 Color.black.opacity(lock.s.dim)
                 VStack(spacing: 0) {
                     Text(LockLogic.dateLine(weekday: c.weekday ?? 1, day: c.day ?? 1, month: c.month ?? 1))
-                        .font(.system(size: 21 * k, weight: .semibold))
+                        .font(.system(size: 22 * k, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.95))
                         .frame(height: 26 * k)
-                        .padding(.top, 95 * k)
+                        .padding(.top, (93 - 13) * k * screen.height / 852)
                     ClockGlyphs(text: LockLogic.time(hour: c.hour ?? 0, minute: c.minute ?? 0, sep: lock.s.clockSep),
-                                font: lock.clockFont(size: CGFloat(lock.s.clockSize) * k), color: .white, rev: lock.fontRev)
-                        .opacity(lock.s.clockGlass ? 0.8 * lock.s.clockOpacity : lock.s.clockOpacity)
-                        .padding(.top, (4 + CGFloat(lock.s.clockY)) * k)
+                                font: lock.clockFont(size: 200), color: .white, height: CGFloat(lock.s.clockSize) * k * screen.height / 852,
+                                rev: lock.fontRev)
+                        .frame(height: CGFloat(lock.s.clockSize) * k * screen.height / 852)
+                        .opacity(lock.s.clockGlass ? 0.75 * lock.s.clockOpacity : lock.s.clockOpacity)
+                        .padding(.top, (114 - 93 - 13 + CGFloat(lock.s.clockY)) * k * screen.height / 852)
                     Spacer(minLength: 0)
                 }
             }
