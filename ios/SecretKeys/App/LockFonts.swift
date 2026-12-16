@@ -67,7 +67,7 @@ enum LockFonts {
     static func font(_ id: String, size: CGFloat, axes: [String: Double]) -> CTFont {
         if var d = descriptor(id) {
             let base = CTFontCreateWithFontDescriptor(d, size, nil)
-            let known = (CTFontCopyVariationAxes(base) as? [[String: Any]]) ?? []
+            let known = ((CTFontCopyVariationAxes(base) as NSArray?) as? [[String: Any]]) ?? []
             for a in known {
                 guard let ident = a[kCTFontVariationAxisIdentifierKey as String] as? NSNumber else { continue }
                 let name = axisName(ident.intValue)

@@ -190,17 +190,25 @@ struct PerformView: View {
         guard code.count == s.length else { return }
         busy = true
         let entered = code
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+        after(0.12) {
             let ok = lock.finished(entered, attempt: attempt)
             attempt += 1
             if ok { unlock() } else { wrong() }
         }
     }
 
+    /// Vent lidt (på main actor)
+    private func after(_ sec: Double, _ f: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(sec * 1_000_000_000))
+            f()
+        }
+    }
+
     private func wrong() {
         UINotificationFeedbackGenerator().notificationOccurred(.error)
         withAnimation(.linear(duration: 0.5)) { shakes += 1 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        after(0.5) {
             code = ""
             busy = false
         }
@@ -210,13 +218,13 @@ struct PerformView: View {
         guard s.showHome, home.ready else {
             // Ingen hjemmeskærm: tilbage til låseskærmen, som når iPhonen låses igen
             withAnimation(.easeInOut(duration: 0.35)) { p = 0 }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { phase = .lock; code = ""; busy = false }
+            after(0.35) { phase = .lock; code = ""; busy = false }
             return
         }
         homeIn = 0
         phase = .home
         withAnimation(.timingCurve(0.2, 0.85, 0.25, 1, duration: 0.5)) { homeIn = 1 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { code = ""; busy = false }
+        after(0.5) { code = ""; busy = false }
     }
 
     private func deleteOrCancel() {
