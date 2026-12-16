@@ -22,6 +22,15 @@
       },
       "versions": [
         {
+          "version": "1.7.0",
+          "buildVersion": "40",
+          "date": "2026-12-16T16:55:31Z",
+          "localizedDescription": "Build 40",
+          "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v1.7.0-40/SecretKeys.ipa",
+          "size": 675853,
+          "minOSVersion": "18.0"
+        },
+        {
           "version": "1.6.0",
           "buildVersion": "37",
           "date": "2026-12-16T10:24:49Z",
@@ -101,21 +110,12 @@
           "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v1.4.4-22/SecretKeys.ipa",
           "size": 453028,
           "minOSVersion": "18.0"
-        },
-        {
-          "version": "1.4.3",
-          "buildVersion": "20",
-          "date": "2026-12-14T21:50:06Z",
-          "localizedDescription": "Build 20",
-          "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v1.4.3-20/SecretKeys.ipa",
-          "size": 452925,
-          "minOSVersion": "18.0"
         }
       ],
-      "version": "1.6.0",
-      "versionDate": "2026-12-16T10:24:49Z",
-      "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v1.6.0-37/SecretKeys.ipa",
-      "size": 476751
+      "version": "1.7.0",
+      "versionDate": "2026-12-16T16:55:31Z",
+      "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v1.7.0-40/SecretKeys.ipa",
+      "size": 675853
     }
   ],
   "news": []
