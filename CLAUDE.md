@@ -36,7 +36,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Kun swipes på forslagsbjælken (`BarGesture` i `Gestures.swift`, kortlægning i `KeysConfig.gestures`, vælges i appen). Ingen hold-greb på tasterne (kun mellemrum = trackpad).
 - Standard: ↓ 1. ord = force (1 tik til, 2 fra), ↓ 2. ord = værktøjslinje, ↓ 3. ord = spøgelse, → = næste force-ord, ← = panik.
 - Værktøjslinjen (`ToolItem` i `SuggestionBar`) glider ind over forslagene: ✕, force, næste ord, peek, markør-peek, spøgelse, genvej, ⓘ info. Orange = til.
-- Info-menuen (`InfoPanel`) viser endpoint, status, sidst sendt, force-ord, rum, test og et greb-overblik.
+- Info-menuen (`InfoPanel`) viser endpoint, status, sidst sendt, force-ord, rum, Hent (appens indstillinger fra relæet, `keysSync`), test og et greb-overblik.
 - Markør-peek (`cursorPeek`): `selectionDidChange` → 0,6 s → linjen/ordet (`TextRules.line/word`, punkttegn fjernet) sendes med `RelayCodec.cursorPatch` (`google.via:"cursor"`, `keys.cursor`).
 
 - Notifikation (`notify`, `ntfyTopic`): færdig tekst (retur/luk/markør) POST'es til `ntfyServer/emne` (`KeysConfig.notifyURL`, `KeysRelay.notify`). Uden for relæ-kontrakten.

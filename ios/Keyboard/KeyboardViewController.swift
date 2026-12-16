@@ -1125,6 +1125,22 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         case .editRoom:
             startEdit(.room, initial: cfg.room)
             return
+        case .loadConfig:
+            // Hent appens gemte indstillinger fra relæet nu (også hvis tastaturets egen kopi er nyere)
+            guard canNetwork else { bar.flashMessage("Kræver fuld adgang"); return }
+            bar.flashMessage("Henter …", seconds: 1)
+            relay.fetchState { [weak self] st in
+                guard let self else { return }
+                guard let st else { self.bar.flashMessage("Intet svar fra relæet", seconds: 1.8); return }
+                guard let c = RelayCodec.syncedConfig(st) else {
+                    self.bar.flashMessage("Ingen indstillinger i \(self.cfg.roomClean) · åbn appen", seconds: 2); return
+                }
+                self.apply(imported: c, restart: false)
+                self.refresh()
+                self.openInfo()
+                self.bar.flashMessage("✓ Indstillinger hentet", seconds: 1.5)
+            }
+            return
         case .sendTest:
             guard canNetwork else { bar.flashMessage("Kræver fuld adgang"); return }
             let t = "Test fra SecretKeys"

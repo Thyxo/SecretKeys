@@ -6,7 +6,7 @@ import UIKit
 final class InfoPanel: UIView {
     enum Action {
         case toggleForce, toggleLetters, togglePeek, toggleCursor, toggleVibration
-        case selectWord(Int), newWord, editRoom, sendTest, reset, close, setPos(Int)
+        case selectWord(Int), newWord, editRoom, sendTest, loadConfig, reset, close, setPos(Int)
     }
     var onAction: ((Action) -> Void)?
 
@@ -130,9 +130,10 @@ final class InfoPanel: UIView {
         chips.addArrangedSubview(button("+ Nyt ord", action: .newWord))
         stack.addArrangedSubview(chipScroll)
 
-        // 4. Rum, test, vibration, nulstil
+        // 4. Rum, hent indstillinger, test, vibration, nulstil
         stack.addArrangedSubview(row([
             button("Rum …", action: .editRoom),
+            button("Hent", action: .loadConfig),
             button("Test", action: .sendTest),
             button("Vibration", on: c.peekHaptics, action: .toggleVibration),
             button("Nulstil", action: .reset),
