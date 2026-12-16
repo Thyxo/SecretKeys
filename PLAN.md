@@ -3,7 +3,7 @@
 Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
 Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-## Status nu: v1.6.0
+## Status nu: v1.7.0
 
 | Version | Indhold |
 |---|---|
@@ -25,6 +25,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 1.5.1 | Uret bygget ind i SecretKeys (`SecretKeys-Watch.ipa`, WatchBridge): iPhonen tillader kun 3 gratis apps i alt, uanset Apple ID, så en separat ur-app kunne ikke være der. Appen sender rummet til uret (Indstillinger → Ur) |
 | 1.5.2 | App Group findes også, når WatchBridge har omdøbt den (navnet læses fra signatur-profilen). Ellers: synk-kode eller tastaturets Rum… |
 | 1.6.0 | **Tastaturet forbinder altid**: standardrum `keys`, så det kun kræver Fuld adgang. Appen lægger indstillingerne i rummet, og tastaturet henter dem via relæet, når det åbnes, eller med Hent i ⓘ-menuen (App Group og synk-kode er ikke længere nødvendige). Gamle automatiske `keys-…`-rum flyttes til `keys` |
+| 1.7.0 | **Falsk låseskærm (Perform)**: iOS 26-låseskærm med din baggrund og ur-skrifterne, stryg op til kode-skærmen med Liquid Glass-taster. Hvert ciffer går til relæet (uret og Peek). Din kode, tilskuerens tal eller forsøg nr. N låser op til den falske hjemmeskærm. Omregning til dato (110410 = 11. april 2010) eller kort. **3 falske urskiver** på uret med peek: Aktivitet, Orange, Modulær |
 
 **Ikke testet på telefon endnu:** 1.4. Swipe-skrivning og emoji-søgning er de nye, store dele.
 

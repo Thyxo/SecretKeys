@@ -16,6 +16,18 @@ Et hemmeligt tastatur til iPhone, der ligner det danske iOS 26-tastatur. Tilskue
 
 Alt sendes til `https://relay-production-03f5.up.railway.app/r/<rum>` (rummet vises øverst i appen og i tastaturets info-menu).
 
+## Falsk låseskærm (Perform)
+
+Telefonen ligner en låst iPhone (iOS 26) med din egen baggrund. Tilskueren stryger op og taster en kode på Liquid Glass-tasterne. Hvert ciffer går til relæet, så du ser det på uret (eller Peek på en anden telefon).
+
+1. **Klar → Låseskærm**: vælg baggrund, og hent ur-skrifterne (zip-filen "iOS 26.3 Clock Fonts" fra Filer). SF Adaptive er standard.
+2. Vælg hvad der låser op: din kode, tilskuerens eget tal (skrevet med SecretKeys, i Fake Google eller Noter+), et bestemt forsøg eller aldrig. 4 cifre er standard, 6 kan vælges.
+3. Omregning: dato (110410 = 11. april 2010) eller kort.
+4. Hjemmeskærm (valgfri): 3 screenshots med ensfarvet baggrund, eller importér filen fra RePhoto/webapps. Efter oplåsning glider den ind og kan swipes.
+5. **Perform**. 5 tryk øverst til højre = ud. Hold øverst til venstre 1 sek. = panik. 3 tryk på et tomt sted på hjemmeskærmen = lås igen.
+
+**Uret:** tryk Perform i ur-appen. Aktivitet (koden i de tre tal, to cifre pr. ring, ordet nederst), Orange (koden som digitalt ur, ordet nederst til venstre) eller Modulær (ord, kode og live-tekst i midten). Hold fingeren 1,5 sek. = ud. Skiven vælges på uret eller i appen.
+
 ## Installation
 
 1. SideStore → Sources → + → `https://raw.githubusercontent.com/Thyxo/SecretKeys/main/sidestore/apps.json` → SecretKeys → Installér. **Behold app-udvidelsen**, hvis SideStore spørger.

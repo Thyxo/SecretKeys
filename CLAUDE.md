@@ -51,7 +51,20 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 2. Virker den ikke: synk-koden. Appen viser `SK1:…` i et felt; når tastaturet åbnes i feltet, læser det koden fra `documentContextBeforeInput`.
 3. Tastaturets egen hemmelige menu.
 
+## Låseskærm (Perform, 1.7)
+
+- `ios/Shared/Model/Lock.swift` (testes): `LockSettings` (gemmes i appens UserDefaults `secretkeys.lock.v1`, ikke i KeysConfig; alle felter har standard ved læsning), `LockConvert` (tal, dato DDMM/DDMMÅÅ/DDMMÅÅÅÅ, kort CHaSeD), `LockLogic` (oplåsning: din kode / tilskuerens tal fra relæet / forsøg nr. N / aldrig, relæ-patch, tid og dato som iOS).
+- `App/LockModel.swift` (baggrund i Application Support, sløret kopi regnes én gang, Perform og relæ), `App/LockFonts.swift` (ur-skrifterne: importeres fra zip/.otf i appen, indlæses fra data uden registrering, akser wght/HGHT/wdth/opsz), `Views/PerformView.swift` (låseskærm, stryg op, kode-tastatur med Liquid Glass, oplåsning, hemmelige zoner), `Views/LockSettingsView.swift`.
+- `Home/`: falsk hjemmeskærm fra RePhoto (`HomeGeo` + analyse af 3 screenshots med ensfarvet baggrund, `HomeStore`, `FakeHomeView`, `HomeSetupView`). Samme filformat som webapps (`fakehome-setup`).
+- Relæ: skriver `lock {digits, text, at, done, attempt, unlocked, prev?}` (hvert ciffer med done=false, når "Send hvert ciffer live" er til). Læser `keys`/`google`/`googleLive`/`force.digits`/`result.value` til "Tilskuerens tal".
+- Uret: `Ur/Watch/Faces.swift` (Aktivitet, Orange, Modulær). Perform-knap på uret, hold 1,5 sek. = ud. Skiven sendes fra appen i application context (`face`). `UrPeek` læser `lock`.
+
 ## Nemme at ødelægge
+
+- **Apples ur-skrifter må aldrig committes** (repoet er offentligt). Brugeren vælger zip-filen i appen (Låseskærm → Hent ur-skrifterne).
+- Kode-tasterne tæller ved berøring (DragGesture minimumDistance 0), som iPhone. Ingen haptik på tasterne, kun "forkert kode".
+- Uret på uret: `._statusBarHidden(true)` (privat, men vi er ikke i App Store) skjuler systemets klokkeslæt over den falske skive.
+- Låseskærmens mål er taget fra iOS 26 på 393 × 852 pt og skaleres (`PasscodePad`).
 
 - `topTrim` (standard 16 pt): iOS 26 lægger luft over tredjepartstastaturer. Viewet er `L.height − topTrim` højt, og bjælke + taster tegnes `topTrim` over toppen. Justeres i appen.
 - Tast-ikonerne (⇧, ⌫, emoji, ⏎) er skabeloner klippet fra `ref/`-screenshots (`ios/Keyboard/Resources/key-*@3x.png`, `-light` = lys tilstand). Brug ikke SF Symbols i stedet.
