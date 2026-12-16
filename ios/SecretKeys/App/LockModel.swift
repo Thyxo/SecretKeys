@@ -21,6 +21,8 @@ final class LockModel: ObservableObject {
     private var performStarted = 0.0
     /// Sidste færdige kode (følger med i relæet, mens næste kode tastes)
     private var prev: (digits: String, text: String, at: Double)?
+    /// Koder tastet i denne Perform (til "Samme tal anden gang")
+    private var tried: [String] = []
     var onFace: ((String) -> Void)?
 
     init() {
@@ -107,6 +109,7 @@ final class LockModel: ObservableObject {
         performStarted = RelayCodec.nowMs()
         typedState = [:]
         prev = nil
+        tried = []
         if s.unlock == "typed" {
             relay.onState = { [weak self] st in MainActor.assumeIsolated { self?.typedState = st } }
             relay.fetchState { [weak self] st in MainActor.assumeIsolated { if let st, self?.typedState.isEmpty == true { self?.typedState = st } } }
@@ -134,7 +137,8 @@ final class LockModel: ObservableObject {
     func finished(_ code: String, attempt: Int) -> Bool {
         // tal skrevet op til en halv time før showet tæller
         let typed = LockLogic.typedNumbers(typedState, since: performStarted - 30 * 60 * 1000)
-        let ok = LockLogic.unlocks(code, attempt: attempt, s: s, typed: typed)
+        let ok = LockLogic.unlocks(code, attempt: attempt, s: s, typed: typed, previous: tried)
+        tried.append(code)
         let text = LockConvert.text(code, mode: s.convert)
         let now = RelayCodec.nowMs()
         relay.send(LockLogic.patch(digits: code, text: text, done: true, attempt: attempt, unlocked: ok, now: now))

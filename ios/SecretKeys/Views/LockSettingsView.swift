@@ -19,7 +19,7 @@ struct LockSettingsView: View {
                     .frame(maxWidth: .infinity)
                     .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
                 Button { model.startPerform() } label: {
-                    RowLabel("Perform", icon: "lock.iphone", color: .orange, detail: "5 tryk øverst til højre = ud")
+                    RowLabel("Perform", icon: "lock.iphone", color: .orange, detail: "Hold øverst til højre = ud")
                 }
             }
 
@@ -81,6 +81,7 @@ struct LockSettingsView: View {
                 Picker("Låser op", selection: $lock.s.unlock) {
                     Text("Din kode").tag("fixed")
                     Text("Tilskuerens tal").tag("typed")
+                    Text("Samme tal anden gang").tag("repeat")
                     Text("Et bestemt forsøg").tag("attempt")
                     Text("Aldrig").tag("never")
                 }
@@ -129,7 +130,7 @@ struct LockSettingsView: View {
             }
 
             Section {
-                Text("Stryg op → kode-skærmen. Hver tast sendes til relæet (uret og Peek). Forkert kode ryster. 5 tryk øverst til højre = ud af Perform. Hold øverst til venstre 1 sek. = panik (tilbage til låseskærmen).")
+                Text("Stryg op → kode-skærmen. Hver tast sendes til relæet (uret og Peek). Forkert kode ryster. Hold fingeren øverst til højre 1 sek. = ud af Perform (også på hjemmeskærmen).")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } header: { Text("Hemmeligt") }
@@ -173,6 +174,7 @@ struct LockSettingsView: View {
         switch lock.s.unlock {
         case "fixed": s = "Din kode låser op, alt andet ryster som forkert kode."
         case "typed": s = "Låser op med det tal, tilskueren skrev med SecretKeys, i Fake Google eller Noter+ (op til en halv time før)."
+        case "repeat": s = "Tilskuerens første kode er forkert. Taster de samme tal igen, låser den op."
         case "attempt": s = "Forsøg nr. \(lock.s.unlockAttempt) låser op, uanset koden."
         default: s = "Koden låser aldrig op."
         }

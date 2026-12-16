@@ -191,6 +191,10 @@ do {
     check(!LockLogic.unlocks("1234", attempt: 1, s: s, typed: ["99"]), "andet tal")
     s.unlock = "attempt"; s.unlockAttempt = 2
     check(!LockLogic.unlocks("1", attempt: 1, s: s, typed: []) && LockLogic.unlocks("9", attempt: 2, s: s, typed: []), "forsøg 2")
+    s.unlock = "repeat"
+    check(!LockLogic.unlocks("4711", attempt: 1, s: s, typed: [], previous: []), "første gang forkert")
+    check(LockLogic.unlocks("4711", attempt: 2, s: s, typed: [], previous: ["4711"]), "anden gang samme tal")
+    check(!LockLogic.unlocks("1111", attempt: 2, s: s, typed: [], previous: ["4711"]), "andet tal anden gang")
     s.unlock = "never"
     check(!LockLogic.unlocks("1234", attempt: 9, s: s, typed: []), "aldrig")
 

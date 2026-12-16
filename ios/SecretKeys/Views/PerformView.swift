@@ -3,8 +3,7 @@
 // hjemmeskærm; alt andet ryster som en forkert kode.
 //
 // Hemmeligt:
-//   5 tryk øverst til højre        → ud af Perform
-//   Hold øverst til venstre 1 sek. → panik: tilbage til låseskærmen, koden ryddes
+//   Hold øverst til højre 1 sek.   → ud af Perform (også fra hjemmeskærmen)
 //   3 tryk på et tomt sted på hjemmeskærmen → lås igen
 import SwiftUI
 import UIKit
@@ -24,7 +23,6 @@ struct PerformView: View {
     @State private var shakes: CGFloat = 0
     @State private var busy = false
     @State private var homeIn: CGFloat = 0
-    @State private var exitTaps: [Date] = []
 
     private var s: LockSettings { lock.s }
 
@@ -251,30 +249,20 @@ struct PerformView: View {
         }
     }
 
-    // MARK: Hemmelige zoner
+    // MARK: Hemmelig zone
 
+    /// Hold fingeren øverst til højre i 1 sek. = ud af Perform (låseskærm, kode-skærm og hjemmeskærm).
+    /// Zonen dækker kun statuslinjen, så hjemmeskærmens øverste ikoner kan trykkes.
     private func zones(ins: EdgeInsets) -> some View {
-        let size: CGFloat = 80 + ins.top * 0.3
-        return VStack {
+        VStack {
             HStack {
-                Color.clear
-                    .frame(width: size, height: size)
-                    .contentShape(Rectangle())
-                    .onLongPressGesture(minimumDuration: 1) {
-                        relock()
-                        attempt = 1
-                    }
                 Spacer()
                 Color.clear
-                    .frame(width: size, height: size)
+                    .frame(width: 96, height: 58)
                     .contentShape(Rectangle())
-                    .onTapGesture {
-                        let now = Date()
-                        exitTaps = exitTaps.filter { now.timeIntervalSince($0) < 2.5 } + [now]
-                        if exitTaps.count >= 5 {
-                            exitTaps = []
-                            lock.stopPerform()
-                        }
+                    .onLongPressGesture(minimumDuration: 1) {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        lock.stopPerform()
                     }
             }
             Spacer()

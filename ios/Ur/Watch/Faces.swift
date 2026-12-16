@@ -3,6 +3,7 @@
 //   Orange: koden som det digitale ur øverst til højre, ordet nederst til venstre.
 //   Modulær: ord (hvid), kode/omregning (orange) og det, der skrives lige nu (hvid), i midten.
 import SwiftUI
+import WatchKit
 
 /// Det skiverne viser, ud fra relæet
 struct FacePeek {
@@ -44,15 +45,19 @@ struct FaceView: View {
     let peek: UrPeek
 
     var body: some View {
+        // Hele skærmen (40 mm: 162 × 197 pt, 44 mm: 184 × 224 pt), ikke kun app-området under systemets ur
+        let size = WKInterfaceDevice.current().screenBounds.size
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            GeometryReader { g in
+            Group {
                 switch face {
-                case "orange": OrangeFace(date: ctx.date, p: FacePeek(peek: peek), size: g.size)
-                case "modular": ModularFace(date: ctx.date, p: FacePeek(peek: peek), size: g.size)
-                default: ActivityFace(date: ctx.date, p: FacePeek(peek: peek), size: g.size)
+                case "orange": OrangeFace(date: ctx.date, p: FacePeek(peek: peek), size: size)
+                case "modular": ModularFace(date: ctx.date, p: FacePeek(peek: peek), size: size)
+                default: ActivityFace(date: ctx.date, p: FacePeek(peek: peek), size: size)
                 }
             }
+            .frame(width: size.width, height: size.height)
         }
+        .frame(width: size.width, height: size.height)
         .background(Color.black)
         .ignoresSafeArea()
     }

@@ -8,7 +8,8 @@ import Foundation
 struct LockSettings: Codable, Equatable {
     /// Antal cifre i koden (4 eller 6)
     var codeLength = 4
-    /// Hvad låser op: "fixed" = din kode, "typed" = tallet tilskueren skrev (relæet), "attempt" = forsøg nr. N, "never"
+    /// Hvad låser op: "fixed" = din kode, "typed" = tallet tilskueren skrev (relæet), "repeat" = koden fra et tidligere
+    /// forsøg (første gang er forkert, næste gang med samme tal virker), "attempt" = forsøg nr. N, "never"
     var unlock = "fixed"
     var fixedCode = "1234"
     /// Ved "attempt": det forsøg, der låser op (uanset kode)
@@ -235,8 +236,10 @@ enum LockConvert {
 
 enum LockLogic {
     /// Låser den tastede kode op? `attempt` tæller fra 1. `typed` = tal fra relæet (tilskuerens eget tal).
-    static func unlocks(_ code: String, attempt: Int, s: LockSettings, typed: [String]) -> Bool {
+    /// `previous` = koder tastet tidligere i denne Perform.
+    static func unlocks(_ code: String, attempt: Int, s: LockSettings, typed: [String], previous: [String] = []) -> Bool {
         switch s.unlock {
+        case "repeat": return previous.contains(code)
         case "fixed": return !s.cleanFixed.isEmpty && code == s.cleanFixed
         case "typed": return typed.contains { matches(code, $0) }
         case "attempt": return attempt >= max(1, s.unlockAttempt)
