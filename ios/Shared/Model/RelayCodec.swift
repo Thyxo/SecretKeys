@@ -11,6 +11,8 @@ import Foundation
 /// Tastaturet LÆSER:
 ///   inject   {id, q, at, mode?}   fra Peek-appens Send-fane → force / spøgelse / indsæt (efter indstilling)
 ///   keysCmd  {id, at, force?, ghost?, insert?, arm?}   fra SecretKeys-appen
+///   keysSync {code, rev, at}   appens indstillinger (synk-kode SK1:). Skrives i rummet og i standardrummet,
+///                              så tastaturet får dem uden App Group. Nyeste `rev` vinder.
 enum RelayCodec {
     struct Command: Equatable {
         enum Kind: String { case force, ghost, insert, arm, disarm }
@@ -60,6 +62,17 @@ enum RelayCodec {
             "googleLive": ["q": text, "at": now, "done": true] as [String: Any],
             "keys": ["text": text, "cursor": text, "real": "", "at": now, "done": true] as [String: Any],
         ]
+    }
+
+    /// Appens indstillinger til tastaturet via relæet
+    static func syncPatch(_ c: KeysConfig, now: Double) -> [String: Any] {
+        ["keysSync": ["code": c.syncCode, "rev": c.rev, "at": now] as [String: Any]]
+    }
+
+    /// Indstillingerne i en state (fra appen), eller nil
+    static func syncedConfig(_ st: [String: Any]) -> KeysConfig? {
+        guard let s = st["keysSync"] as? [String: Any], let code = s["code"] as? String else { return nil }
+        return KeysConfig.fromSyncText(code)
     }
 
     static func num(_ v: Any?) -> Double? {

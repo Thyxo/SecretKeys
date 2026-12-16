@@ -4,7 +4,7 @@ import Foundation
 /// Nye felter: tilføj med standardværdi i `init(from:)`, så gamle gemte data stadig kan læses.
 struct KeysConfig: Codable, Equatable {
     var relay = "https://relay-production-03f5.up.railway.app"
-    var room = ""
+    var room = KeysConfig.defaultRoom
     var peek = true                 // send det skrevne til relæet
     var peekOnClose = true          // send som "færdig" når tastaturet lukkes
     var forceWords: [String] = ["Elefant", "Hjerter dame", "Paris"]
@@ -97,8 +97,18 @@ struct KeysConfig: Codable, Equatable {
         return r + "/" + topicClean + q
     }
 
-    var roomClean: String { Self.clean(room) }
-    var hasRoom: Bool { roomClean.count >= 3 }
+    /// Fælles standardrum med Fake Google og Peek ("magi"). Bruges, når intet (gyldigt) rum er valgt,
+    /// så tastaturet altid har et rum, også uden App Group og synk-kode.
+    static let defaultRoom = "magi"
+
+    /// Det rum, der faktisk bruges: det rensede navn, eller standardrummet hvis det er tomt/for kort.
+    static func roomOrDefault(_ s: String) -> String {
+        let c = clean(s)
+        return c.count >= 3 ? c : defaultRoom
+    }
+
+    var roomClean: String { Self.roomOrDefault(room) }
+    var hasRoom: Bool { true }      // der er altid et rum (standardrummet)
 
     static func clean(_ s: String) -> String {
         String(s.lowercased().filter { ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "-" }.prefix(40))

@@ -973,6 +973,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     }
 
     private func handleState(_ st: [String: Any]) {
+        importRelayConfig(st)
         let now = RelayCodec.nowMs()
         var handled = Store.handled
         for c in RelayCodec.commands(st, injectAction: cfg.injectAction)
@@ -1018,16 +1019,30 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
     private func importSyncCode() {
         let t = before + after
         guard t.contains(KeysConfig.syncPrefix), let c = KeysConfig.fromSyncText(t), c.rev != lastImportRev else { return }
+        apply(imported: c, restart: true)
+        bar.flashMessage(hasFullAccess ? "✓ SecretKeys: indstillinger hentet" : "✓ Hentet · slå Fuld adgang til for peek")
+    }
+
+    /// Indstillinger fra appen via relæet (`keysSync`). Kun en nyere kopi end tastaturets egen tages,
+    /// så ændringer lavet i tastaturet (force, rum …) ikke overskrives af en gammel kopi.
+    private func importRelayConfig(_ st: [String: Any]) {
+        guard let c = RelayCodec.syncedConfig(st), c.rev > cfg.rev, c.rev != lastImportRev else { return }
+        apply(imported: c, restart: false)
+        refresh()
+        if practicing { bar.flashMessage("✓ Indstillinger hentet", seconds: 1.5) }
+    }
+
+    /// `restart`: forbind til relæet forfra. Ellers kun hvis relæ eller rum er ændret.
+    private func apply(imported c: KeysConfig, restart: Bool) {
         lastImportRev = c.rev
         cfg = Store.save(c, bump: false)
         heightC?.constant = CGFloat(L.height) - trim + extra
         view.setNeedsLayout()
         force = nil
         letters = nil
-        relayKey = ""
+        if restart { relayKey = "" }
         startRelay()
         applyAppearance()
-        bar.flashMessage(hasFullAccess ? "✓ SecretKeys: indstillinger hentet" : "✓ Hentet · slå Fuld adgang til for peek")
     }
 
     // MARK: Genvej
@@ -1069,7 +1084,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
         stopGhost()
         setEmoji(.off)
         info.render(cfg, theme: keys.theme,
-                    relay: hasFullAccess ? (cfg.hasRoom ? statusText(relayStatus) : "intet rum") : "kræver fuld adgang",
+                    relay: hasFullAccess ? statusText(relayStatus) : "kræver fuld adgang",
                     online: relayStatus == .online,
                     fullAccess: hasFullAccess, sharedGroup: Store.hasSharedGroup, lastSent: lastSent,
                     diag: diagnostics)
@@ -1111,7 +1126,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardViewDelegate 
             startEdit(.room, initial: cfg.room)
             return
         case .sendTest:
-            guard canNetwork else { bar.flashMessage(hasFullAccess ? "Intet rum valgt" : "Kræver fuld adgang"); return }
+            guard canNetwork else { bar.flashMessage("Kræver fuld adgang"); return }
             let t = "Test fra SecretKeys"
             lastSent = t
             relay.send(RelayCodec.cursorPatch(t, now: RelayCodec.nowMs()))

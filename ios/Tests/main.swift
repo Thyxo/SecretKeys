@@ -96,6 +96,14 @@ do {
     check(KeysConfig.fromSyncText("SK1:øø") == nil, "ugyldig kode")
     let old = try! JSONDecoder().decode(KeysConfig.self, from: #"{"room":"abc"}"#.data(using: .utf8)!)
     check(old.room == "abc" && old.peek && old.forceWords.count == 3, "manglende felter får standard")
+    // Der er altid et rum: tomt eller for kort → standardrummet (samme som Fake Google/Peek)
+    check(KeysConfig().roomClean == "magi", "standardrum")
+    var empty = KeysConfig(); empty.room = ""
+    check(empty.roomClean == "magi" && empty.hasRoom, "tomt rum → magi")
+    empty.room = "x!"
+    check(empty.roomClean == "magi", "for kort rum → magi")
+    let noRoom = try! JSONDecoder().decode(KeysConfig.self, from: #"{"room":""}"#.data(using: .utf8)!)
+    check(noRoom.roomClean == "magi", "gammel kopi uden rum → magi")
 }
 
 // --- Relæ ---
@@ -110,6 +118,13 @@ do {
     check(RelayCodec.shouldRun(cmds[0], handled: [], now: 2000), "frisk kommando")
     check(!RelayCodec.shouldRun(cmds[0], handled: ["inj:a1"], now: 2000), "kun én gang")
     check(!RelayCodec.shouldRun(cmds[0], handled: [], now: 1000 + 31 * 60 * 1000), "for gammel")
+    // Indstillinger via relæet (keysSync)
+    var sc = KeysConfig(); sc.room = "tryllerum"; sc.forceWords = ["Kat"]; sc.rev = 77
+    let sp = RelayCodec.syncPatch(sc, now: 9)
+    let back = RelayCodec.syncedConfig(sp)
+    check(back == sc && back?.rev == 77, "keysSync rundtur")
+    check(RelayCodec.syncedConfig(["keysSync": ["code": "rod"]]) == nil, "ugyldig keysSync")
+    check(RelayCodec.syncedConfig([:]) == nil, "ingen keysSync")
 }
 
 // --- Swipe-greb ---

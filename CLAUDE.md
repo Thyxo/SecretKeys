@@ -27,8 +27,8 @@ Plan, faser og hvad ejeren skal levere: PLAN.md (opdatér den efter hver runde).
 ## Relæ-felter (tilføj kun, ændr aldrig)
 
 Skriver: `googleLive {q,at,done}` mens der skrives, `keysSeen {at,full}` når tastaturet åbnes (Klar-tjek), `google {q,at,via:"keys"|"cursor"}` ved retur/luk eller markør-peek, `keys {text,real,at,done,cursor?}`, `injectAck {id,at}`, `inject {id,q,at}` ved retur/luk når `injectOut` er til (tilskuerens ord → Fake Google; vælger de et forslag i appen (`hostText`: appen ændrer teksten uden tastetryk), tæller luk også som færdig; eget id gemmes i `Store.handled`, så tastaturet ikke kører det selv).
-Appen skriver `keysTest {id,at}` (Test relæ: skriv og læs igen).
-Læser: `inject {id,q,at}` (Peek-appens Send → force/spøgelse/indsæt efter `injectAction`), `keysCmd {id,at,force|ghost|insert|arm}` (SecretKeys-appen).
+Appen skriver `keysTest {id,at}` (Test relæ: skriv og læs igen) og `keysSync {code,rev,at}` (indstillingerne som synk-kode) i rummet, i standardrummet og i rum brugt tidligere i kørslen.
+Læser: `keysSync` (tages kun, hvis `rev` er nyere end tastaturets egen kopi), `inject {id,q,at}` (Peek-appens Send → force/spøgelse/indsæt efter `injectAction`), `keysCmd {id,at,force|ghost|insert|arm}` (SecretKeys-appen).
 En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under 15 min gammel.
 
 ## Hemmelig styring (tastaturet)
@@ -46,6 +46,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 
 ## Synk mellem app og tastatur
 
+0. **Der er altid et rum**: tomt/for kort rum = `KeysConfig.defaultRoom` = `magi` (samme standard som Fake Google og Peek). Med Fuld adgang forbinder tastaturet derfor altid, og appen lægger indstillingerne i rummet (`keysSync`), så resten kommer via relæet. Appen flyttede ét gang et gammelt automatisk `keys-…`-rum til `magi` (1.6).
 1. App Group (`group.dk.thyxo.secretkeys`, navnet SideStore skriver i `ALTAppGroups`, eller navnet i `embedded.mobileprovision` (`Provision.bundleGroups`, til WatchBridge)).
 2. Virker den ikke: synk-koden. Appen viser `SK1:…` i et felt; når tastaturet åbnes i feltet, læser det koden fra `documentContextBeforeInput`.
 3. Tastaturets egen hemmelige menu.

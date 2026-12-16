@@ -18,8 +18,7 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
 
     /// Send rummet. Gemmes i iOS' "application context", så uret får det, også når ur-appen er lukket.
     func send(relay: String, room: String) {
-        let clean = KeysConfig.clean(room)
-        guard clean.count >= 3 else { return }
+        let clean = KeysConfig.roomOrDefault(room)
         let ctx: [String: Any] = ["room": clean, "relay": relay, "at": Date().timeIntervalSince1970]
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else { pending = ctx; return }
         push(ctx)

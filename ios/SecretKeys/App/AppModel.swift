@@ -41,10 +41,16 @@ final class AppModel: ObservableObject {
         let c = Store.load()
         cfg = c
         syncCode = c.syncCode
-        if !c.hasRoom {
-            // Første start: et tilfældigt, svært gætteligt rum
-            cfg.room = "keys-" + RelayCodec.newID()
-            persist()
+        oldRooms = [c.roomClean]
+        // 1.6: standardrummet er "magi" (samme som Fake Google og Peek). Et automatisk "keys-…"-rum
+        // fra tidligere versioner flyttes én gang, ellers ville tastaturet og Fake Google være i hvert sit rum.
+        let movedKey = "secretkeys.room.default.v16"
+        if !UserDefaults.standard.bool(forKey: movedKey) {
+            UserDefaults.standard.set(true, forKey: movedKey)
+            if cfg.roomClean.hasPrefix("keys-") || KeysConfig.clean(cfg.room).count < 3 {
+                cfg.room = KeysConfig.defaultRoom
+                persist()
+            }
         }
         if !cfg.hasTopic {
             cfg.ntfyTopic = "sk-" + RelayCodec.newID() + RelayCodec.newID()
@@ -59,6 +65,40 @@ final class AppModel: ObservableObject {
         }
         watch.start()
         watch.send(relay: cfg.relay, room: cfg.room)
+        publishConfig(after: 0)
+    }
+
+    // MARK: Indstillinger til tastaturet via relæet
+
+    private let syncRelay = KeysRelay()
+    private var publishWork: DispatchWorkItem?
+    /// Den sidst gemte kopi. `cfg.rev` holdes uændret (ellers udløser `onChange(of: cfg)` en ny gemning),
+    /// så det er den gemte kopis rev, tastaturet skal se.
+    private var lastSaved: KeysConfig?
+    /// Rum brugt i denne kørsel: et tastatur kan stadig lytte på det gamle rum, når rummet skiftes.
+    private var oldRooms: [String] = []
+
+    /// Lægger indstillingerne i rummet (`keysSync`), så tastaturet henter dem, når det åbnes, uanset om
+    /// App Group virker. Lægges også i standardrummet, som et tastatur uden indstillinger altid lytter på.
+    /// Ventes lidt, så hvert tastetryk i et felt ikke giver et kald.
+    func publishConfig(after delay: Double = 1.0) {
+        publishWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let c = self.lastSaved ?? Store.load()
+                let patch = RelayCodec.syncPatch(c, now: RelayCodec.nowMs())
+                var rooms = [c.roomClean]
+                for r in self.oldRooms + [KeysConfig.defaultRoom] where !rooms.contains(r) { rooms.append(r) }
+                if !self.oldRooms.contains(c.roomClean) { self.oldRooms.append(c.roomClean) }
+                for r in rooms {
+                    self.syncRelay.configure(relay: c.relay, room: r)
+                    self.syncRelay.send(patch)
+                }
+            }
+        }
+        publishWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: w)
     }
 
     /// Send rummet til SecretKeys på uret igen (knap i Ur-sektionen)
@@ -70,6 +110,8 @@ final class AppModel: ObservableObject {
     func persist() {
         let saved = Store.save(cfg)
         syncCode = saved.syncCode
+        lastSaved = saved
+        publishConfig()
         if listening && roomKey != listenKey { listen() }
         if roomKey != watchKey { watchKey = roomKey; watch.send(relay: cfg.relay, room: cfg.room) }
     }

@@ -21,8 +21,7 @@ final class UrPoller {
     static let defaultRelay = KeysConfig().relay
 
     static func roomURL(relay: String, room: String) -> URL? {
-        let rm = KeysConfig.clean(room)
-        guard rm.count >= 3 else { return nil }
+        let rm = KeysConfig.roomOrDefault(room)
         var r = relay.trimmingCharacters(in: .whitespaces)
         if r.isEmpty { r = defaultRelay }
         while r.hasSuffix("/") { r.removeLast() }

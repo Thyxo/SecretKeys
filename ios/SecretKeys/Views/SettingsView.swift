@@ -176,7 +176,7 @@ struct SettingsView: View {
         FoldSection("Peek", icon: "eye.fill", color: .blue, id: "peek",
                     detail: model.cfg.peek ? "Til" : "Fra", open: openSet) {
             Toggle("Peek", isOn: $model.cfg.peek)
-            FieldRow(title: "Rum", text: $model.cfg.room, prompt: "rum")
+            FieldRow(title: "Rum", text: $model.cfg.room, prompt: KeysConfig.defaultRoom)
             Toggle("Send ved luk", isOn: $model.cfg.peekOnClose)
             Toggle("Vibration ved peek", isOn: $model.cfg.peekHaptics)
             Picker("Send til Fake Google", selection: $model.cfg.injectOut) {
