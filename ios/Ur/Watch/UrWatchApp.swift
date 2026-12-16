@@ -23,6 +23,9 @@ final class WatchModel: NSObject, ObservableObject {
     @Published var online = false
     @Published var room: String
     @Published var showing = false      // skærmen holdes i gang (op til 1 time ad gangen)
+    /// Falsk urskive (Perform): "activity", "orange", "modular"
+    @Published var face: String
+    @Published var performing = false
 
     private(set) var relay: String
     private let poller = UrPoller()
@@ -33,6 +36,7 @@ final class WatchModel: NSObject, ObservableObject {
 
     override init() {
         room = defaults.string(forKey: "ur.room") ?? ""
+        face = defaults.string(forKey: "ur.face") ?? "activity"
         relay = defaults.string(forKey: "ur.relay") ?? UrPoller.defaultRelay
         super.init()
         poller.onOnline = { [weak self] in self?.online = $0 }
@@ -57,14 +61,29 @@ final class WatchModel: NSObject, ObservableObject {
 
     func restart() { poller.start(relay: relay, room: room) }
 
+    func setFace(_ f: String) {
+        guard ["activity", "orange", "modular"].contains(f) else { return }
+        face = f
+        defaults.set(f, forKey: "ur.face")
+    }
+
+    func perform() {
+        performing = true
+        if !showing { startShowing() }
+    }
+
     func becameActive() {
         restart()
         if !showing { startShowing() }
     }
 
+    private var lastCodeAt = 0.0
+
     private func got(_ p: UrPeek) {
         if UrPeek.isNew(p, lastFinalAt: lastFinalAt, startedAt: startedAt) { buzz() }
+        else if UrPeek.isNewCode(p, lastCodeAt: lastCodeAt, startedAt: startedAt) { buzz() }
         if p.finalAt > lastFinalAt { lastFinalAt = p.finalAt }
+        if p.codeAt > lastCodeAt { lastCodeAt = p.codeAt }
         if p != peek { peek = p }
     }
 
@@ -126,6 +145,7 @@ extension WatchModel: WCSessionDelegate {
     }
 
     private func apply(_ ctx: [String: Any]) {
+        if let f = ctx["face"] as? String { setFace(f) }
         guard let r = ctx["room"] as? String, !r.isEmpty else { return }
         setRoom(r, relay: ctx["relay"] as? String)
     }
@@ -136,6 +156,19 @@ struct WatchView: View {
     @State private var settings = false
 
     var body: some View {
+        if m.performing {
+            // Falsk urskive i hele skærmen. Hold fingeren 1,5 sek. = ud.
+            FaceView(face: m.face, peek: m.peek)
+                .contentShape(Rectangle())
+                .onLongPressGesture(minimumDuration: 1.5) { m.performing = false }
+                ._statusBarHidden(true)
+                .persistentSystemOverlays(.hidden)
+        } else {
+            main
+        }
+    }
+
+    private var main: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Circle().fill(m.online ? Color.green : Color.red).frame(width: 6, height: 6)
@@ -149,12 +182,23 @@ struct WatchView: View {
                     .foregroundStyle(.orange)
                     .lineLimit(2)
             }
+            if !m.peek.codeShown.isEmpty {
+                Text("🔒 " + m.peek.codeShown + (m.peek.codeLive.isEmpty && !m.peek.codeText.isEmpty && m.peek.codeText != m.peek.code ? " · " + m.peek.codeText : ""))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .lineLimit(2)
+            }
             Text(m.peek.final.isEmpty ? "—" : m.peek.final)
                 .font(.system(size: 34, weight: .bold))
                 .minimumScaleFactor(0.3)
                 .lineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
+            Button { m.perform() } label: {
+                Label("Perform", systemImage: "applewatch.watchface")
+                    .frame(maxWidth: .infinity)
+            }
+            .tint(.orange)
         }
         .padding(.horizontal, 4)
         .contentShape(Rectangle())
@@ -174,6 +218,11 @@ struct WatchSettings: View {
                 .textInputAutocapitalization(.never)
                 .onSubmit { m.setRoom(room) }
             Toggle("Hold i gang", isOn: Binding(get: { m.showing }, set: { _ in m.toggleShowing() }))
+            Picker("Urskive", selection: Binding(get: { m.face }, set: { m.setFace($0) })) {
+                Text("Aktivitet").tag("activity")
+                Text("Orange").tag("orange")
+                Text("Modulær").tag("modular")
+            }
             Text("Rummet sendes selv fra SecretKeys på iPhonen.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)

@@ -30,6 +30,7 @@ struct SecretKeysApp: App {
                 model.reload()
             }
             .environmentObject(model)
+            .modifier(PerformHost(lock: model.lock))
             .preferredColorScheme(.dark)
             .onChange(of: model.cfg) { _, _ in model.persist() }
         }
@@ -39,5 +40,16 @@ struct SecretKeysApp: App {
     private func peekTab(_ on: Bool) {
         if on { model.listen() } else { model.stopListening() }
         UIApplication.shared.isIdleTimerDisabled = on
+    }
+}
+
+/// Perform: den falske låseskærm over hele appen
+struct PerformHost: ViewModifier {
+    @ObservedObject var lock: LockModel
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(isPresented: Binding(get: { lock.performing }, set: { if !$0 { lock.stopPerform() } })) {
+            PerformView(lock: lock, home: lock.home)
+        }
     }
 }

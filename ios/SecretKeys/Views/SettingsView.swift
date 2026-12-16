@@ -19,6 +19,11 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink { LockSettingsView(lock: model.lock) } label: {
+                        RowLabel("Låseskærm", icon: "lock.iphone", color: .orange, detail: "Perform, baggrund, ur, kode og urskive")
+                    }
+                }
                 forceSection
                 lettersSection
                 gestureSection

@@ -69,6 +69,17 @@ struct ReadyView: View {
                 }
 
                 Section {
+                    Button { model.startPerform() } label: {
+                        RowLabel("Perform", icon: "lock.iphone", color: .orange, detail: "Falsk låseskærm")
+                    }
+                    NavigationLink { LockSettingsView(lock: model.lock) } label: {
+                        RowLabel("Låseskærm", icon: "lock.fill", color: .gray, detail: lockStatus)
+                    }
+                } header: {
+                    Text("Låseskærm")
+                }
+
+                Section {
                     NavigationLink { PracticeView() } label: {
                         RowLabel("Øv", icon: "figure.run", color: .orange)
                     }
@@ -101,6 +112,15 @@ struct ReadyView: View {
         if !shared { return "Tryk Synk og skift til SecretKeys med globus-tasten. Gør det efter hver ændring." }
         if model.keyboardInRoom.ok != true { return "Åbn et tekstfelt med SecretKeys, og træk så listen ned." }
         return ""
+    }
+
+    /// Det første, der mangler til låseskærmen
+    private var lockStatus: String {
+        let l = model.lock
+        if l.wallpaper == nil { return "Vælg baggrund" }
+        if !l.fontReady { return "Hent ur-skrifterne" }
+        if l.s.showHome && !l.home.ready { return "Hjemmeskærm ikke sat op" }
+        return "Klar"
     }
 
     private var relayDetail: String {

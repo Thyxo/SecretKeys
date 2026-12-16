@@ -30,6 +30,8 @@ final class AppModel: ObservableObject {
 
     private let relay = KeysRelay()
     let watch = WatchLink()
+    /// Den falske låseskærm (Perform)
+    let lock = LockModel()
     private var watchSub: AnyCancellable?
     private let started = RelayCodec.nowMs()
     private var lastFinalAt: Double = 0
@@ -64,7 +66,11 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.async { self?.objectWillChange.send() }
         }
         watch.start()
-        watch.send(relay: cfg.relay, room: cfg.room)
+        watch.send(relay: cfg.relay, room: cfg.room, face: lock.s.watchFace)
+        lock.onFace = { [weak self] f in
+            guard let self else { return }
+            self.watch.send(relay: self.cfg.relay, room: self.cfg.room, face: f)
+        }
         publishConfig(after: 0)
     }
 
@@ -102,7 +108,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Send rummet til SecretKeys på uret igen (knap i Ur-sektionen)
-    func sendRoomToWatch() { watch.send(relay: cfg.relay, room: cfg.room) }
+    func sendRoomToWatch() { watch.send(relay: cfg.relay, room: cfg.room, face: lock.s.watchFace) }
 
     private var roomKey: String { cfg.relay + "|" + cfg.roomClean }
 
@@ -113,7 +119,7 @@ final class AppModel: ObservableObject {
         lastSaved = saved
         publishConfig()
         if listening && roomKey != listenKey { listen() }
-        if roomKey != watchKey { watchKey = roomKey; watch.send(relay: cfg.relay, room: cfg.room) }
+        if roomKey != watchKey { watchKey = roomKey; watch.send(relay: cfg.relay, room: cfg.room, face: lock.s.watchFace) }
     }
     private var watchKey = ""
 
@@ -212,8 +218,24 @@ final class AppModel: ObservableObject {
         relayStatus = .off
     }
 
+    /// Start den falske låseskærm (samme relæ og rum som tastaturet)
+    func startPerform() {
+        lock.startPerform(relay: cfg.relay, room: cfg.room)
+    }
+
+    private var lastLockAt: Double = 0
+
     private func onState(_ st: [String: Any]) {
         if let s = RelayCodec.seenAt(st) { seenAt = s }
+        // Koden fra låseskærmen (Perform på en anden telefon)
+        let lp = UrPeek.read(st)
+        if UrPeek.isNewCode(lp, lastCodeAt: lastLockAt, startedAt: started) {
+            lastLockAt = lp.codeAt
+            let t = lp.codeText.isEmpty || lp.codeText == lp.code ? "🔒 " + lp.code : "🔒 \(lp.code) · \(lp.codeText)"
+            history.insert(Peeked(at: Date(), text: t, real: "", cursor: false), at: 0)
+            if history.count > 30 { history.removeLast() }
+            if cfg.peekHaptics { haptic.notificationOccurred(.success) }
+        }
         if let k = st["keys"] as? [String: Any] {
             let text = k["text"] as? String ?? ""
             let at = RelayCodec.num(k["at"]) ?? 0

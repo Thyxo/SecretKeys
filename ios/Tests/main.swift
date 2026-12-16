@@ -164,6 +164,62 @@ do {
     check(ev.count == 1 && ev[0].data == "{\"rev\":1}", "SSE")
 }
 
+// --- Låseskærm: omregning, oplåsning, relæ ---
+do {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Europe/Copenhagen")!
+    let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 16))!
+    check(LockConvert.text("110410", mode: "dato", now: now) == "11. april 2010", "110410 = 11. april 2010")
+    check(LockConvert.text("1104", mode: "dato", now: now) == "11. april", "1104")
+    check(LockConvert.text("241299", mode: "dato", now: now) == "24. december 1999", "99 = 1999")
+    check(LockConvert.text("010126", mode: "dato", now: now) == "1. januar 2026", "26 = 2026")
+    check(LockConvert.text("11041985", mode: "dato", now: now) == "11. april 1985", "8 cifre")
+    check(LockConvert.text("704", mode: "dato", now: now) == "7. april", "3 cifre")
+    check(LockConvert.text("3102", mode: "dato", now: now) == "3102", "ugyldig dato = cifrene")
+    check(LockConvert.date("290223", now: now) == nil && LockConvert.date("290224", now: now) != nil, "skudår")
+    check(LockConvert.text("0132", mode: "kort") == "hjerter konge", "kort 0132")
+    check(LockConvert.text("0011", mode: "kort") == "klør es", "kort 0011")
+    check(LockConvert.text("1234", mode: "tal") == "1234", "tal")
+
+    var s = LockSettings()
+    check(s.length == 4 && s.unlock == "fixed", "standard 4 cifre, fast kode")
+    check(LockLogic.unlocks("1234", attempt: 1, s: s, typed: []), "fast kode låser op")
+    check(!LockLogic.unlocks("1111", attempt: 1, s: s, typed: []), "forkert kode")
+    s.unlock = "typed"
+    check(LockLogic.unlocks("0042", attempt: 1, s: s, typed: ["42"]), "42 → 0042")
+    check(LockLogic.unlocks("1104", attempt: 1, s: s, typed: ["110410"]), "starten af et langt tal")
+    check(!LockLogic.unlocks("1234", attempt: 1, s: s, typed: ["99"]), "andet tal")
+    s.unlock = "attempt"; s.unlockAttempt = 2
+    check(!LockLogic.unlocks("1", attempt: 1, s: s, typed: []) && LockLogic.unlocks("9", attempt: 2, s: s, typed: []), "forsøg 2")
+    s.unlock = "never"
+    check(!LockLogic.unlocks("1234", attempt: 9, s: s, typed: []), "aldrig")
+
+    let st: [String: Any] = ["keys": ["text": "Mit tal er 7391", "at": 300.0, "done": true],
+                             "google": ["q": "hvad er 42", "at": 200.0], "force": ["digits": "5", "at": 50.0]]
+    check(LockLogic.typedNumbers(st) == ["7391", "42", "5"], "tal fra relæet, nyeste først \(LockLogic.typedNumbers(st))")
+    check(LockLogic.typedNumbers(st, since: 100) == ["7391", "42"], "kun nyere")
+
+    // gammel gemt kopi uden nye felter kan læses
+    let old = try! JSONDecoder().decode(LockSettings.self, from: Data("{\"codeLength\":6}".utf8))
+    check(old.length == 6 && old.font == LockFontInfo.defaultID, "gammel kopi")
+    let round = try! JSONDecoder().decode(LockSettings.self, from: JSONEncoder().encode(old))
+    check(round == old, "gem/læs")
+
+    check(LockFontInfo.id(forFile: "iOS 26.3 Clock Fonts/SFAdaptiveNumeric-VF.otf") == "SFAdaptiveNumeric-VF", "skrift fra zip")
+    check(LockFontInfo.id(forFile: "__MACOSX/x/._SFNumeric-VF.otf") == nil, "mac-støj")
+    check(LockFontInfo.all.count == 13, "13 skrifter")
+    check(LockLogic.time(hour: 9, minute: 5, sep: ".") == "9.05", "tid")
+    check(LockLogic.dateLine(weekday: 4, day: 16, month: 12) == "Onsdag 16. december", "dato-linje")
+
+    // uret læser koden
+    let live = UrPeek.read(LockLogic.patch(digits: "12", text: "", done: false, attempt: 2, unlocked: false, now: 500,
+                                           prev: ("1104", "11. april", 400)))
+    check(live.codeLive == "12" && live.code == "1104" && live.codeText == "11. april" && live.codeShown == "12", "live kode")
+    let done = UrPeek.read(LockLogic.patch(digits: "110410", text: "11. april 2010", done: true, attempt: 1, unlocked: false, now: 600))
+    check(done.code == "110410" && done.codeText == "11. april 2010" && done.codeLive == "", "færdig kode")
+    check(UrPeek.isNewCode(done, lastCodeAt: 0, startedAt: 100) && !UrPeek.isNewCode(done, lastCodeAt: 600, startedAt: 100), "ny kode")
+}
+
 if failures == 0 { 
 // Notifikation (ntfy)
 do {

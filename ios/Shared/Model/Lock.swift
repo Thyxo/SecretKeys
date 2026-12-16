@@ -1,0 +1,284 @@
+import Foundation
+
+// Den falske låseskærm (Perform i appen): indstillinger, omregning af koden og relæ-feltet `lock`.
+// Kun Foundation, så det testes i Tests/main.swift og kan bruges af uret.
+
+/// Indstillinger for låseskærmen. Gemmes i appen (ikke i tastaturets KeysConfig).
+/// Alle felter har en standard, så en ældre gemt kopi altid kan læses.
+struct LockSettings: Codable, Equatable {
+    /// Antal cifre i koden (4 eller 6)
+    var codeLength = 4
+    /// Hvad låser op: "fixed" = din kode, "typed" = tallet tilskueren skrev (relæet), "attempt" = forsøg nr. N, "never"
+    var unlock = "fixed"
+    var fixedCode = "1234"
+    /// Ved "attempt": det forsøg, der låser op (uanset kode)
+    var unlockAttempt = 2
+    /// Omregning: "tal", "dato", "kort"
+    var convert = "tal"
+    /// Send hvert ciffer live til relæet (ellers kun når koden er tastet)
+    var sendLive = true
+    /// Den falske hjemmeskærm vises efter oplåsning (hvis den er sat op)
+    var showHome = true
+
+    // Tekster
+    var title = "Indtast kode"
+    var faceIDText = false
+    var carrier = ""
+
+    // Uret
+    var font = LockFontInfo.defaultID
+    var clockSize = 108.0
+    var clockWeight = 560.0
+    var clockHeight = 100.0      // HGHT-aksen (iOS 26 høje ur), 100–500
+    var clockWidth = 100.0       // wdth-aksen
+    var clockY = 0.0             // flyt uret op/ned (pt)
+    var clockSep = "."           // 10.47 (dansk) eller 10:47
+    var clockGlass = true        // glas (iOS 26) eller ensfarvet hvid
+    var clockOpacity = 0.92
+
+    // Baggrund
+    var dim = 0.0                // mørkere baggrund (0–0,5)
+    var passcodeBlur = 1.0       // sløring bag kode-skærmen (0–1)
+
+    /// Urskiven på Apple Watch under Perform: "activity", "orange", "modular"
+    var watchFace = "activity"
+
+    init() {}
+
+    enum K: String, CodingKey {
+        case codeLength, unlock, fixedCode, unlockAttempt, convert, sendLive, showHome, title, faceIDText, carrier
+        case font, clockSize, clockWeight, clockHeight, clockWidth, clockY, clockSep, clockGlass, clockOpacity
+        case dim, passcodeBlur, watchFace
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        let d = LockSettings()
+        func v<T: Decodable>(_ k: K, _ def: T) -> T { ((try? c.decodeIfPresent(T.self, forKey: k)) ?? nil) ?? def }
+        codeLength = v(.codeLength, d.codeLength)
+        unlock = v(.unlock, d.unlock)
+        fixedCode = v(.fixedCode, d.fixedCode)
+        unlockAttempt = v(.unlockAttempt, d.unlockAttempt)
+        convert = v(.convert, d.convert)
+        sendLive = v(.sendLive, d.sendLive)
+        showHome = v(.showHome, d.showHome)
+        title = v(.title, d.title)
+        faceIDText = v(.faceIDText, d.faceIDText)
+        carrier = v(.carrier, d.carrier)
+        font = v(.font, d.font)
+        clockSize = v(.clockSize, d.clockSize)
+        clockWeight = v(.clockWeight, d.clockWeight)
+        clockHeight = v(.clockHeight, d.clockHeight)
+        clockWidth = v(.clockWidth, d.clockWidth)
+        clockY = v(.clockY, d.clockY)
+        clockSep = v(.clockSep, d.clockSep)
+        clockGlass = v(.clockGlass, d.clockGlass)
+        clockOpacity = v(.clockOpacity, d.clockOpacity)
+        dim = v(.dim, d.dim)
+        passcodeBlur = v(.passcodeBlur, d.passcodeBlur)
+        watchFace = v(.watchFace, d.watchFace)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: K.self)
+        try c.encode(codeLength, forKey: .codeLength)
+        try c.encode(unlock, forKey: .unlock)
+        try c.encode(fixedCode, forKey: .fixedCode)
+        try c.encode(unlockAttempt, forKey: .unlockAttempt)
+        try c.encode(convert, forKey: .convert)
+        try c.encode(sendLive, forKey: .sendLive)
+        try c.encode(showHome, forKey: .showHome)
+        try c.encode(title, forKey: .title)
+        try c.encode(faceIDText, forKey: .faceIDText)
+        try c.encode(carrier, forKey: .carrier)
+        try c.encode(font, forKey: .font)
+        try c.encode(clockSize, forKey: .clockSize)
+        try c.encode(clockWeight, forKey: .clockWeight)
+        try c.encode(clockHeight, forKey: .clockHeight)
+        try c.encode(clockWidth, forKey: .clockWidth)
+        try c.encode(clockY, forKey: .clockY)
+        try c.encode(clockSep, forKey: .clockSep)
+        try c.encode(clockGlass, forKey: .clockGlass)
+        try c.encode(clockOpacity, forKey: .clockOpacity)
+        try c.encode(dim, forKey: .dim)
+        try c.encode(passcodeBlur, forKey: .passcodeBlur)
+        try c.encode(watchFace, forKey: .watchFace)
+    }
+
+    var length: Int { codeLength == 6 ? 6 : 4 }
+
+    /// Din faste kode, kun cifre og i den valgte længde
+    var cleanFixed: String { String(fixedCode.filter(\.isNumber).prefix(length)) }
+}
+
+/// Skrifterne fra iOS 26.3 (Ur-skrifter). Filerne vælges i appen (de må ikke ligge i repoet).
+struct LockFontInfo: Equatable {
+    let id: String        // filnavn uden .otf
+    let name: String      // vist navn
+
+    static let defaultID = "SFAdaptiveNumeric-VF"
+
+    static let all: [LockFontInfo] = [
+        .init(id: "SFAdaptiveNumeric-VF", name: "SF Adaptive"),
+        .init(id: "SFAdaptiveSoftNumeric-VF", name: "SF Adaptive Soft"),
+        .init(id: "SFNumeric-VF", name: "SF"),
+        .init(id: "SFSoftNumeric-VF", name: "SF Soft"),
+        .init(id: "SFRoundedNumeric-VF", name: "SF Rounded"),
+        .init(id: "SFCompactSoft-VF", name: "SF Compact Soft"),
+        .init(id: "SFStencilNumeric-VF", name: "SF Stencil"),
+        .init(id: "SFRailNumeric-VF", name: "SF Rail"),
+        .init(id: "SFRailRoundedNumeric-VF", name: "SF Rail Rounded"),
+        .init(id: "NewYorkNumeric-VF", name: "New York"),
+        .init(id: "NewYorkSoftNumeric-VF", name: "New York Soft"),
+        .init(id: "ADTSlabNumeric-VF", name: "Slab"),
+        .init(id: "ADTSlabSoftNumeric-VF", name: "Slab Soft"),
+    ]
+
+    static func name(_ id: String) -> String { all.first { $0.id == id }?.name ?? id }
+
+    /// Et filnavn fra zip-filen eller Filer → skriftens id (nil = ikke en af ur-skrifterne)
+    static func id(forFile path: String) -> String? {
+        let file = path.split(separator: "/").last.map(String.init) ?? path
+        guard !file.hasPrefix("._"), file.lowercased().hasSuffix(".otf") || file.lowercased().hasSuffix(".ttf") else { return nil }
+        let base = String(file.dropLast(4))
+        return all.first { $0.id.lowercased() == base.lowercased() }?.id
+    }
+}
+
+// MARK: - Omregning
+
+enum LockConvert {
+    static let modes: [(id: String, label: String, help: String)] = [
+        ("tal", "Tal", "Cifrene som de er: 1234"),
+        ("dato", "Dato", "DDMM, DDMMÅÅ eller DDMMÅÅÅÅ: 110410 = 11. april 2010"),
+        ("kort", "Kort", "Værdi + kulør (1 klør, 2 hjerter, 3 spar, 4 ruder): 132 = hjerter konge. Nuller er fyld."),
+    ]
+
+    static let months = ["januar", "februar", "marts", "april", "maj", "juni", "juli",
+                         "august", "september", "oktober", "november", "december"]
+
+    /// Cifrene som tekst efter omregningen. Kan de ikke omregnes, er det cifrene selv.
+    static func text(_ raw: String, mode: String, now: Date = Date()) -> String {
+        let d = raw.filter(\.isNumber)
+        switch mode {
+        case "dato": return date(d, now: now).map(dateText) ?? d
+        case "kort": return card(d) ?? d
+        default: return d
+        }
+    }
+
+    struct Day: Equatable { var day: Int, month: Int, year: Int? }
+
+    /// 4 cifre = DDMM, 6 = DDMMÅÅ, 8 = DDMMÅÅÅÅ (3, 5, 7 cifre: et nul foran). To-cifret år: op til i år = 20ÅÅ, ellers 19ÅÅ.
+    static func date(_ raw: String, now: Date = Date()) -> Day? {
+        var d = raw.filter(\.isNumber)
+        if d.count == 3 || d.count == 5 || d.count == 7 { d = "0" + d }
+        guard [4, 6, 8].contains(d.count) else { return nil }
+        let a = Array(d)
+        func n(_ r: Range<Int>) -> Int { Int(String(a[r])) ?? -1 }
+        let day = n(0..<2), month = n(2..<4)
+        var year: Int?
+        if d.count == 6 {
+            let yy = n(4..<6)
+            let cal = Calendar(identifier: .gregorian)
+            let thisYY = cal.component(.year, from: now) % 100
+            year = (yy <= thisYY ? 2000 : 1900) + yy
+        } else if d.count == 8 {
+            year = n(4..<8)
+        }
+        guard (1...12).contains(month), day >= 1, day <= daysIn(month: month, year: year) else { return nil }
+        return Day(day: day, month: month, year: year)
+    }
+
+    static func daysIn(month: Int, year: Int?) -> Int {
+        switch month {
+        case 2:
+            guard let y = year else { return 29 }
+            return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 ? 29 : 28
+        case 4, 6, 9, 11: return 30
+        default: return 31
+        }
+    }
+
+    static func dateText(_ d: Day) -> String {
+        let s = "\(d.day). \(months[d.month - 1])"
+        return d.year.map { s + " \($0)" } ?? s
+    }
+
+    /// Værdi + kulør (CHaSeD). Nuller foran og bagved er fyld (0132, 1320, 000132).
+    static func card(_ raw: String) -> String? {
+        let t = String(raw.drop { $0 == "0" }.reversed().drop { $0 == "0" }.reversed())
+        guard t.count >= 2, t.count <= 3, let s = Int(String(t.last!)), (1...4).contains(s),
+              let r = Int(String(t.dropLast())), (1...13).contains(r) else { return nil }
+        let suits = ["klør", "hjerter", "spar", "ruder"]
+        let ranks = ["es", "2", "3", "4", "5", "6", "7", "8", "9", "10", "knægt", "dame", "konge"]
+        return suits[s - 1] + " " + ranks[r - 1]
+    }
+}
+
+// MARK: - Låse op og relæ
+
+enum LockLogic {
+    /// Låser den tastede kode op? `attempt` tæller fra 1. `typed` = tal fra relæet (tilskuerens eget tal).
+    static func unlocks(_ code: String, attempt: Int, s: LockSettings, typed: [String]) -> Bool {
+        switch s.unlock {
+        case "fixed": return !s.cleanFixed.isEmpty && code == s.cleanFixed
+        case "typed": return typed.contains { matches(code, $0) }
+        case "attempt": return attempt >= max(1, s.unlockAttempt)
+        default: return false
+        }
+    }
+
+    /// Koden passer til et tal: de samme cifre, tallet fyldt ud med nuller foran (42 → 0042),
+    /// eller de første cifre af et længere tal (110410 → 1104).
+    static func matches(_ code: String, _ number: String) -> Bool {
+        let n = number.filter(\.isNumber)
+        guard !n.isEmpty, !code.isEmpty else { return false }
+        if n == code { return true }
+        if n.count < code.count { return String(repeating: "0", count: code.count - n.count) + n == code }
+        return n.hasPrefix(code)
+    }
+
+    /// Tal tilskueren har skrevet et andet sted (nyeste først): SecretKeys-tastaturet, Fake Google, Noter+, Calc+.
+    /// Kun tekst med mindst ét ciffer, og kun nyere end `since` (ms).
+    static func typedNumbers(_ st: [String: Any], since: Double = 0) -> [String] {
+        var found: [(at: Double, n: String)] = []
+        func add(_ obj: Any?, _ keys: [String]) {
+            guard let o = obj as? [String: Any] else { return }
+            let at = RelayCodec.num(o["at"]) ?? 0
+            guard at >= since else { return }
+            for k in keys {
+                let v: String
+                if let s = o[k] as? String { v = s } else if let d = RelayCodec.num(o[k]) { v = String(Int(d)) } else { continue }
+                let digits = v.filter(\.isNumber)
+                if !digits.isEmpty { found.append((at, digits)) }
+            }
+        }
+        add(st["keys"], ["text"])
+        add(st["google"], ["q"])
+        add(st["googleLive"], ["q"])
+        add(st["force"], ["digits"])
+        add(st["result"], ["value"])
+        return found.sorted { $0.at > $1.at }.map(\.n)
+    }
+
+    /// Relæ-feltet `lock`: {digits, text, at, done, attempt, unlocked, prev?}
+    /// `prev` = den sidste færdige kode {digits, text, at}, så den ikke forsvinder, mens næste kode tastes.
+    static func patch(digits: String, text: String, done: Bool, attempt: Int, unlocked: Bool, now: Double,
+                      prev: (digits: String, text: String, at: Double)? = nil) -> [String: Any] {
+        var l: [String: Any] = ["digits": digits, "text": text, "at": now, "done": done, "attempt": attempt, "unlocked": unlocked]
+        if let prev { l["prev"] = ["digits": prev.digits, "text": prev.text, "at": prev.at] as [String: Any] }
+        return ["lock": l]
+    }
+
+    /// Tiden som på låseskærmen: 9.41 (ingen nul foran timen), minutter med to cifre
+    static func time(hour: Int, minute: Int, sep: String) -> String {
+        "\(hour)\(sep)" + (minute < 10 ? "0" : "") + "\(minute)"
+    }
+
+    /// "Onsdag 16. december" (iOS' dato over uret)
+    static func dateLine(weekday: Int, day: Int, month: Int) -> String {
+        let days = ["Søndag", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag"]
+        return "\(days[(weekday - 1 + 7) % 7]) \(day). \(LockConvert.months[month - 1])"
+    }
+}
