@@ -46,7 +46,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 
 ## Synk mellem app og tastatur
 
-0. **Der er altid et rum**: tomt/for kort rum = `KeysConfig.defaultRoom` = `magi` (samme standard som Fake Google og Peek). Med Fuld adgang forbinder tastaturet derfor altid, og appen lægger indstillingerne i rummet (`keysSync`), så resten kommer via relæet. Appen flyttede ét gang et gammelt automatisk `keys-…`-rum til `magi` (1.6).
+0. **Der er altid et rum**: tomt/for kort rum = `KeysConfig.defaultRoom` = `keys` (ejerens rum; Fake Google og Peek skal stå på samme rum, Fake Google med `?r=keys`). Med Fuld adgang forbinder tastaturet derfor altid, og appen lægger indstillingerne i rummet (`keysSync`), så resten kommer via relæet. Appen flyttede ét gang et gammelt automatisk `keys-…`-rum til `keys` (1.6).
 1. App Group (`group.dk.thyxo.secretkeys`, navnet SideStore skriver i `ALTAppGroups`, eller navnet i `embedded.mobileprovision` (`Provision.bundleGroups`, til WatchBridge)).
 2. Virker den ikke: synk-koden. Appen viser `SK1:…` i et felt; når tastaturet åbnes i feltet, læser det koden fra `documentContextBeforeInput`.
 3. Tastaturets egen hemmelige menu.

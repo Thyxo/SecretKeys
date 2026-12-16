@@ -97,9 +97,9 @@ struct KeysConfig: Codable, Equatable {
         return r + "/" + topicClean + q
     }
 
-    /// Fælles standardrum med Fake Google og Peek ("magi"). Bruges, når intet (gyldigt) rum er valgt,
+    /// Standardrummet ("keys", ejerens rum til alle SecretKeys-tricks). Bruges, når intet (gyldigt) rum er valgt,
     /// så tastaturet altid har et rum, også uden App Group og synk-kode.
-    static let defaultRoom = "magi"
+    static let defaultRoom = "keys"
 
     /// Det rum, der faktisk bruges: det rensede navn, eller standardrummet hvis det er tomt/for kort.
     static func roomOrDefault(_ s: String) -> String {

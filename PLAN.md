@@ -24,7 +24,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 1.5.0 | **SecretKeys Ur**: iPhone-app med ur-app (egen IPA, installeres med WatchBridge på Windows, se UR.md). Uret henter fra relæet hvert sekund, viser teksten stort, vibrerer 2× når tilskueren er færdig, holder sig i gang op til 1 time |
 | 1.5.1 | Uret bygget ind i SecretKeys (`SecretKeys-Watch.ipa`, WatchBridge): iPhonen tillader kun 3 gratis apps i alt, uanset Apple ID, så en separat ur-app kunne ikke være der. Appen sender rummet til uret (Indstillinger → Ur) |
 | 1.5.2 | App Group findes også, når WatchBridge har omdøbt den (navnet læses fra signatur-profilen). Ellers: synk-kode eller tastaturets Rum… |
-| 1.6.0 | **Tastaturet forbinder altid**: standardrum `magi` (som Fake Google og Peek), så det kun kræver Fuld adgang. Appen lægger indstillingerne i rummet, og tastaturet henter dem via relæet, når det åbnes, eller med Hent i ⓘ-menuen (App Group og synk-kode er ikke længere nødvendige). Gamle automatiske `keys-…`-rum flyttes til `magi` |
+| 1.6.0 | **Tastaturet forbinder altid**: standardrum `keys`, så det kun kræver Fuld adgang. Appen lægger indstillingerne i rummet, og tastaturet henter dem via relæet, når det åbnes, eller med Hent i ⓘ-menuen (App Group og synk-kode er ikke længere nødvendige). Gamle automatiske `keys-…`-rum flyttes til `keys` |
 
 **Ikke testet på telefon endnu:** 1.4. Swipe-skrivning og emoji-søgning er de nye, store dele.
 

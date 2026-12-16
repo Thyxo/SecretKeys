@@ -96,14 +96,14 @@ do {
     check(KeysConfig.fromSyncText("SK1:øø") == nil, "ugyldig kode")
     let old = try! JSONDecoder().decode(KeysConfig.self, from: #"{"room":"abc"}"#.data(using: .utf8)!)
     check(old.room == "abc" && old.peek && old.forceWords.count == 3, "manglende felter får standard")
-    // Der er altid et rum: tomt eller for kort → standardrummet (samme som Fake Google/Peek)
-    check(KeysConfig().roomClean == "magi", "standardrum")
+    // Der er altid et rum: tomt eller for kort → standardrummet (ejerens rum)
+    check(KeysConfig().roomClean == "keys", "standardrum")
     var empty = KeysConfig(); empty.room = ""
-    check(empty.roomClean == "magi" && empty.hasRoom, "tomt rum → magi")
+    check(empty.roomClean == "keys" && empty.hasRoom, "tomt rum → keys")
     empty.room = "x!"
-    check(empty.roomClean == "magi", "for kort rum → magi")
+    check(empty.roomClean == "keys", "for kort rum → keys")
     let noRoom = try! JSONDecoder().decode(KeysConfig.self, from: #"{"room":""}"#.data(using: .utf8)!)
-    check(noRoom.roomClean == "magi", "gammel kopi uden rum → magi")
+    check(noRoom.roomClean == "keys", "gammel kopi uden rum → keys")
 }
 
 // --- Relæ ---

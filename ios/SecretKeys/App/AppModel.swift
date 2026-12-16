@@ -42,7 +42,7 @@ final class AppModel: ObservableObject {
         cfg = c
         syncCode = c.syncCode
         oldRooms = [c.roomClean]
-        // 1.6: standardrummet er "magi" (samme som Fake Google og Peek). Et automatisk "keys-…"-rum
+        // 1.6: standardrummet er "keys" (ejerens rum til alle tricks). Et automatisk "keys-…"-rum
         // fra tidligere versioner flyttes én gang, ellers ville tastaturet og Fake Google være i hvert sit rum.
         let movedKey = "secretkeys.room.default.v16"
         if !UserDefaults.standard.bool(forKey: movedKey) {

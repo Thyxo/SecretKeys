@@ -20,7 +20,7 @@ Alt sendes til `https://relay-production-03f5.up.railway.app/r/<rum>` (rummet vi
 
 1. SideStore → Sources → + → `https://raw.githubusercontent.com/Thyxo/SecretKeys/main/sidestore/apps.json` → SecretKeys → Installér. **Behold app-udvidelsen**, hvis SideStore spørger.
 2. Indstillinger → SecretKeys → Tastaturer → slå **Dansk** og **Tillad fuld adgang** til.
-3. Åbn SecretKeys → **Klar**. Alle fire rækker skal være grønne. Tastaturet bruger rummet `magi` (samme som Fake Google og Peek), indtil andet er valgt, og henter appens indstillinger via relæet, når det åbnes. Det kræver kun **Fuld adgang**. Synk-koden virker stadig som reserve.
+3. Åbn SecretKeys → **Klar**. Alle fire rækker skal være grønne. Tastaturet bruger rummet `keys`, indtil andet er valgt (sæt Peek og Fake Google (`?r=keys`) på samme rum), og henter appens indstillinger via relæet, når det åbnes. Det kræver kun **Fuld adgang**. Synk-koden virker stadig som reserve.
 4. Vælger du et andet rum, så sæt det samme i Peek-appen og Fake Google (`?r=rum`).
 
 > SideStore med gratis Apple-ID: appen og tastaturet bruger **2 App ID'er** (af 10 pr. 7 dage). Om udvidelsen også optager en af de 3 aktive app-pladser, er ikke dokumenteret. Regn med at den kan.
