@@ -26,7 +26,7 @@ Telefonen ligner en låst iPhone (iOS 26) med din egen baggrund. Tilskueren stry
 4. Hjemmeskærm (valgfri): 3 screenshots med ensfarvet baggrund, eller importér filen fra RePhoto/webapps. Efter oplåsning glider den ind og kan swipes.
 5. **Perform**. Hold fingeren øverst til højre i 1 sek. = ud (også fra hjemmeskærmen). 3 tryk på et tomt sted på hjemmeskærmen = lås igen.
 
-**Uret:** tryk Perform i ur-appen. Aktivitet (koden i de tre tal, to cifre pr. ring, ordet nederst), Orange (koden som digitalt ur, ordet nederst til venstre) eller Modulær (ord, kode og live-tekst i midten). Hold fingeren 1,5 sek. = ud. Skiven vælges på uret eller i appen.
+**Uret:** tryk Perform i ur-appen. Aktivitet (koden i de tre tal, to cifre pr. ring, ordet nederst), Orange (koden som digitalt ur, ordet nederst til venstre) eller Modulær (ord, kode og live-tekst i midten). Hold fingeren 1 sek. hvor som helst = tilbage til appen. Skiven vælges på uret eller i appen.
 
 ## Installation
 

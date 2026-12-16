@@ -85,7 +85,7 @@ struct ActivityFace: View {
             Image(systemName: "book.fill")
                 .font(.system(size: 13 * k))
                 .foregroundStyle(.white)
-                .position(x: 15 * k, y: 21 * k)
+                .position(x: 20.75 * k, y: 21.5 * k)
             Image(systemName: "moon.fill")
                 .font(.system(size: 11 * k))
                 .foregroundStyle(Color(red: 0.52, green: 0.45, blue: 1.0))
@@ -102,28 +102,31 @@ struct ActivityFace: View {
                 }
             }
             .frame(width: 30 * k, height: 30 * k)
-            .position(x: 144 * k, y: 20 * k)
+            .position(x: 142 * k, y: 20 * k)
 
             Text("\(FaceText.two(t.h)).\(FaceText.two(t.m)).\(FaceText.two(t.s))")
-                .font(.system(size: 31 * k, weight: .regular, design: .rounded))
+                .font(.system(size: 34 * k, weight: .regular, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Color(white: 0.92))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .frame(width: w - 10 * k, alignment: .trailing)
-                .position(x: w / 2 - 2 * k, y: 58 * k)
+                .frame(width: 150 * k, alignment: .trailing)
+                .position(x: 161 * k - 75 * k, y: 59 * k)
 
+            // målt på uret (40 mm): ydre ring 85,5 pt med midte i (44,3; 124,8)
             Rings(k: k)
-                .frame(width: 92 * k, height: 92 * k)
-                .position(x: 47 * k, y: 132 * k)
+                .frame(width: 85.5 * k, height: 85.5 * k)
+                .position(x: 44.3 * k, y: 124.8 * k)
 
             ForEach(0..<3, id: \.self) { i in
                 Text(nums[i])
-                    .font(.system(size: 30 * k, weight: .medium, design: .rounded))
+                    .font(.system(size: 36 * k, weight: .medium, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle([Self.red, Self.green, Self.cyan][i])
-                    .frame(width: 70 * k, alignment: .trailing)
-                    .position(x: 156 * k - 35 * k, y: (90 + CGFloat(i) * 30) * k)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: 80 * k, alignment: .trailing)
+                    .position(x: 161 * k - 40 * k, y: (89 + CGFloat(i) * 31) * k)
             }
 
             Text((word.isEmpty ? "3 begivenheder kl. 10.00" : word).uppercased())
@@ -132,7 +135,7 @@ struct ActivityFace: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(width: w - 10 * k, alignment: .leading)
-                .position(x: w / 2, y: min(h - 8 * k, 185 * k))
+                .position(x: w / 2, y: min(h - 8 * k, 182 * k))
         }
         .frame(width: w, height: h)
     }
@@ -140,7 +143,7 @@ struct ActivityFace: View {
     struct Rings: View {
         let k: CGFloat
         var body: some View {
-            let lw = 11 * k
+            let lw = 10.5 * k
             ZStack {
                 ring(ActivityFace.red, 0.86, inset: 0, lw: lw)
                 ring(ActivityFace.green, 0.74, inset: lw + 1.5 * k, lw: lw)
@@ -260,10 +263,11 @@ struct OrangeFace: View {
                 .font(.system(size: w * 0.075, weight: .medium))
                 .monospacedDigit()
                 .position(x: w * 0.80, y: h * 0.13)
-            Text(word.isEmpty ? FaceText.days[(t.wd - 1) % 7] : String(word.uppercased().prefix(10)))
+            Text(word.isEmpty ? FaceText.days[(t.wd - 1) % 7] : word.uppercased())
                 .font(.system(size: w * 0.068, weight: .medium))
                 .lineLimit(1)
-                .fixedSize()
+                .minimumScaleFactor(0.45)
+                .frame(width: w * 0.30)
                 .rotationEffect(.degrees(35))
                 .position(x: w * 0.17, y: h * 0.90)
             Text("100%")

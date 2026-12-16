@@ -157,10 +157,17 @@ struct WatchView: View {
 
     var body: some View {
         if m.performing {
-            // Falsk urskive i hele skærmen. Hold fingeren 1,5 sek. = ud.
+            // Falsk urskive i hele skærmen. Hold fingeren 1 sek. hvor som helst = tilbage til appen.
             FaceView(face: m.face, peek: m.peek)
-                .contentShape(Rectangle())
-                .onLongPressGesture(minimumDuration: 1.5) { m.performing = false }
+                .overlay {
+                    Color.black.opacity(0.001)
+                        .contentShape(Rectangle())
+                        .onLongPressGesture(minimumDuration: 1) {
+                            WKInterfaceDevice.current().play(.click)
+                            m.performing = false
+                        }
+                }
+                .ignoresSafeArea()
                 ._statusBarHidden(true)
                 .persistentSystemOverlays(.hidden)
         } else {
@@ -203,7 +210,7 @@ struct WatchView: View {
         .padding(.horizontal, 4)
         .contentShape(Rectangle())
         .onLongPressGesture { settings = true }
-        .sheet(isPresented: $settings) { WatchSettings().environmentObject(m) }
+        .sheet(isPresented: $settings) { NavigationStack { WatchSettings().environmentObject(m) } }
     }
 }
 

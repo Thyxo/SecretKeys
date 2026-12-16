@@ -57,7 +57,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - `App/LockModel.swift` (baggrund i Application Support, sløret kopi regnes én gang, Perform og relæ), `App/LockFonts.swift` (ur-skrifterne: importeres fra zip/.otf i appen, indlæses fra data uden registrering, akser wght/HGHT/wdth/opsz), `Views/PerformView.swift` (låseskærm, stryg op, kode-tastatur med Liquid Glass, oplåsning, hold øverst til højre = ud; iOS' egen statuslinje, island tegnes), `Views/LockSettingsView.swift`.
 - `Home/`: falsk hjemmeskærm fra RePhoto (`HomeGeo` + analyse af 3 screenshots med ensfarvet baggrund, `HomeStore`, `FakeHomeView`, `HomeSetupView`). Samme filformat som webapps (`fakehome-setup`).
 - Relæ: skriver `lock {digits, text, at, done, attempt, unlocked, prev?}` (hvert ciffer med done=false, når "Send hvert ciffer live" er til). Læser `keys`/`google`/`googleLive`/`force.digits`/`result.value` til "Tilskuerens tal".
-- Uret: `Ur/Watch/Faces.swift` (Aktivitet, Orange, Modulær). Perform-knap på uret, hold 1,5 sek. = ud. Skiven sendes fra appen i application context (`face`). `UrPeek` læser `lock`.
+- Uret: `Ur/Watch/Faces.swift` (Aktivitet, Orange, Modulær). Perform-knap på uret, hold 1 sek. hvor som helst = tilbage (overlay over skiven). Målene på Aktivitet er målt på 40 mm-screenshots (324 × 394 px). Skiven sendes fra appen i application context (`face`). `UrPeek` læser `lock`.
 
 ## Nemme at ødelægge
 
