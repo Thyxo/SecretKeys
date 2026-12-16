@@ -283,9 +283,10 @@ struct IslandOverlay: View {
         return (w?.safeAreaInsets.top ?? 0) >= 51
     }
 
+    private func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
+
     var body: some View {
         let sx = size.width / 393, sy = size.height / 852
-        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
         if Self.hasIsland {
             let x0 = mix(110, 93), x1 = mix(278, 280), y0 = mix(11, 10), y1 = mix(48, 62)
             ZStack(alignment: .topLeading) {
