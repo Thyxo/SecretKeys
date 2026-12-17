@@ -135,16 +135,21 @@ jobs:
           gh release create "${{ steps.v.outputs.tag }}" $FILES \
             --target "${{ github.sha }}" \
             --title "SecretKeys ${{ steps.v.outputs.version }} (${{ steps.v.outputs.build }})" \
-            --notes "Bygget fra ${{ github.ref_name }} @ ${GITHUB_SHA::7}. Installeres med SideStore (source: https://raw.githubusercontent.com/${{ github.repository }}/main/sidestore/apps.json). SecretKeys-Watch.ipa (med ur-app) installeres med WatchBridge i stedet, se UR.md."
+            --notes "Bygget fra ${{ github.ref_name }} @ ${GITHUB_SHA::7}. Installeres med SideStore (source: https://raw.githubusercontent.com/${{ github.repository }}/main/sidestore/apps.json). Sourcen bruger SecretKeys-Watch.ipa (med ur-app), som kræver SideStore med Watch-understøttelse eller WatchBridge, se UR.md."
 
       - name: Opdatér SideStore-source
         if: github.ref == 'refs/heads/main'
         env:
           VERSION: ${{ steps.v.outputs.version }}
           BUILD: ${{ steps.v.outputs.build }}
-          URL: https://github.com/${{ github.repository }}/releases/download/${{ steps.v.outputs.tag }}/SecretKeys.ipa
+          BASE: https://github.com/${{ github.repository }}/releases/download/${{ steps.v.outputs.tag }}
         run: |
-          SIZE=$(stat -f%z ios/build/SecretKeys.ipa)
+          # Sourcen peger på udgaven med ur-app (kræver SideStore med Watch-understøttelse, se UR.md).
+          # Fejlede ur-trinnet, bruges den almindelige.
+          IPA=SecretKeys.ipa
+          if [ -f ios/build/SecretKeys-Watch.ipa ]; then IPA=SecretKeys-Watch.ipa; fi
+          export URL="$BASE/$IPA"
+          SIZE=$(stat -f%z ios/build/$IPA)
           python3 - "$SIZE" <<'PY'
           import json, os, sys, datetime
           p = 'sidestore/apps.json'

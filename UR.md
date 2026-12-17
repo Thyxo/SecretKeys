@@ -45,6 +45,15 @@ En gratis Apple ID udløber efter 7 dage. WatchBridge fornyer selv over Wi-Fi, n
 
 Ny version af SecretKeys: hent den nye `SecretKeys-Watch.ipa` og installér den med WatchBridge (indstillingerne bliver).
 
+## Alternativ: SideStore med Watch-understøttelse (uden WatchBridge)
+
+SideStore-sourcen peger på `SecretKeys-Watch.ipa`. Almindelig SideStore signerer ikke ur-appen, så brug en Watch-udgave af SideStore (fx `SideStore-Watch` fra https://github.com/9andmoai/Fairway). Uofficiel; brug gerne et separat Apple ID.
+
+1. Læg `SideStore-Watch-….ipa` ind via SideStore → My Apps → + (oven på den gamle).
+2. Én gang på Windows: `Fairway-WatchInfo.exe` viser urets UDID.
+3. SideStore → Indstillinger → Developer Portal Services → Watch Support: UDID → Verify Watch registration → Prepare Watch pairing (uret på håndleddet, godkend på uret).
+4. Slet SecretKeys, og installér den fra sourcen (eller My Apps → + med `SecretKeys-Watch.ipa`). Ur-appen sendes bagefter til uret. Fejl står i View Error Log under `[watch]`.
+
 ## Hvis noget fejler
 
 - **Indstillinger når ikke tastaturet** (fx force-ord): WatchBridge kan have sprunget App Group over. Klar-fanen viser "Tryk Synk": tryk Synk, og skift til SecretKeys med globus-tasten efter hver ændring.
