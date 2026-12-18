@@ -108,15 +108,21 @@ struct LockSettingsView: View {
                 FieldRow(title: "Overskrift", text: $lock.s.title, prompt: "Indtast kode")
                 Toggle("Face ID-tekst", isOn: $lock.s.faceIDText)
                 FieldRow(title: "Tekst nederst", text: $lock.s.footer, prompt: "ingen")
-            } header: { Text("Tekster") }
+                Toggle("Dynamic Island", isOn: $lock.s.island)
+            } header: { Text("Tekster") } footer: {
+                Text("Dynamic Island fra: kun iPhonens egen island ses, og låsen står under den.")
+            }
 
             Section {
                 Toggle("Vis hjemmeskærm efter oplåsning", isOn: $lock.s.showHome)
                 NavigationLink { HomeSetupView(home: lock.home) } label: {
                     RowLabel("Hjemmeskærm", icon: "apps.iphone", color: .blue, detail: lock.home.ready ? "Sat op" : "Ikke sat op")
                 }
+                NavigationLink { BadgeSetupView(lock: lock, home: lock.home) } label: {
+                    RowLabel("Røde tal", icon: "app.badge.fill", color: .red, detail: lock.s.badges ? "Til" : "Fra")
+                }
             } header: { Text("Oplåsning") } footer: {
-                Text("Uden hjemmeskærm går telefonen tilbage til låseskærmen, når den låses op. På hjemmeskærmen: 3 tryk på et tomt sted = lås igen.")
+                Text("Uden hjemmeskærm går telefonen tilbage til låseskærmen, når den låses op. På hjemmeskærmen: 3 tryk på et tomt sted = lås igen. Røde tal: ikonernes tal, læst fra venstre, er tilskuerens tal.")
             }
 
             Section {
@@ -130,7 +136,7 @@ struct LockSettingsView: View {
             }
 
             Section {
-                Text("Stryg op → kode-skærmen. Hver tast sendes til relæet (uret og Peek). Forkert kode ryster. Hold fingeren øverst til højre 1 sek. = ud af Perform (også på hjemmeskærmen).")
+                Text("Stryg op → kode-skærmen. Hver tast sendes til relæet (uret og Peek). Forkert kode ryster. Hold fingeren 1 sek. øverst til højre, på et område så stort som et app-ikon = ud af Perform (også på hjemmeskærmen).")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } header: { Text("Hemmeligt") }

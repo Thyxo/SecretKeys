@@ -26,12 +26,55 @@ struct GuideView: View {
                          detail: "Akrostikon: tilskuerne maser bogstaver linje for linje. Force-ordet står lodret på deres tal.")
                 RowLabel("Note-liste", icon: "list.bullet", color: .green,
                          detail: "Tilskueren trykker på en linje i Noter. Linjen sendes.")
-                RowLabel("Ur", icon: "applewatch", color: .red,
+                RowLabel("Notifikation", icon: "bell.fill", color: .red,
                          detail: "Færdig tekst som notifikation via ntfy.")
                 RowLabel("Spøgelse", icon: "wand.and.stars", color: .teal,
                          detail: "Tastaturet skriver selv. Tryk en tast for at stoppe.")
             } header: {
                 Text("Effekter")
+            }
+
+            Section {
+                RowLabel("Fake Google", icon: "magnifyingglass", color: .blue,
+                         detail: "Tilskuerens færdige ord søges på Fake Google på en anden telefon. Fake Google skal stå på rummet keys.")
+                RowLabel("Peek-appen", icon: "paperplane.fill", color: .orange,
+                         detail: "Send et ord fra Peek. Tastaturet skriver det som force, spøgelse eller indsat tekst.")
+            } header: {
+                Text("Andre apps")
+            } footer: {
+                Text("Alle apps bruger samme rum: keys.")
+            }
+
+            Section {
+                RowLabel("Start", icon: "lock.iphone", color: .orange,
+                         detail: "Indstillinger → Låseskærm → Perform. Giv telefonen til tilskueren.")
+                RowLabel("Koden", icon: "circle.grid.3x3.fill", color: .gray,
+                         detail: "Stryg op og tast. Hvert ciffer går live til uret og Peek.")
+                RowLabel("Oplåsning", icon: "lock.open.fill", color: .green,
+                         detail: "Din kode, tilskuerens tal, samme tal anden gang eller forsøg nr. N. Forkert kode ryster.")
+                RowLabel("Omregning", icon: "calendar", color: .red,
+                         detail: "Koden som dato (110410 = 11. april 2010) eller som spillekort.")
+                RowLabel("Hjemmeskærm", icon: "apps.iphone", color: .blue,
+                         detail: "Efter oplåsning: din egen hjemmeskærm fra 3 screenshots. 3 tryk på et tomt sted = lås igen.")
+                RowLabel("Røde tal", icon: "app.badge.fill", color: .red,
+                         detail: "Tallene på de valgte ikoner, læst fra venstre, er tilskuerens tal.")
+                RowLabel("Ud", icon: "hand.tap.fill", color: .purple,
+                         detail: "Hold 1 sek. øverst til højre, på et område så stort som et app-ikon.")
+            } header: {
+                Text("Låseskærm")
+            }
+
+            Section {
+                RowLabel("Peek på uret", icon: "applewatch", color: .red,
+                         detail: "Teksten vises stort, og uret vibrerer 2 gange, når tilskueren er færdig.")
+                RowLabel("Falske urskiver", icon: "applewatch.watchface", color: .orange,
+                         detail: "Tryk Perform på uret: Aktivitet, Orange eller Modulær. Peeket står i skivens egne tal.")
+                RowLabel("Tilbage", icon: "hand.tap.fill", color: .purple,
+                         detail: "Hold 1 sek. hvor som helst på skiven.")
+            } header: {
+                Text("Apple Watch")
+            } footer: {
+                Text("Uret får rummet fra appen: Indstillinger → Ur.")
             }
 
             Section {
@@ -66,7 +109,9 @@ struct GuideView: View {
 
             Section {
                 Text("Ingen peek: tjek Klar-fanen og samme rum på begge telefoner.")
-                Text("Ændringer når ikke tastaturet: luk og åbn tastaturet. Er Synk ikke grøn under Klar, så tryk Synk.")
+                Text("Ændringer når ikke tastaturet: luk og åbn tastaturet, eller tryk ⓘ → Hent i tastaturet.")
+                Text("Låseskærmen låser ikke op med tilskuerens tal: tjek at tallet blev skrevet i rummet keys.")
+                Text("De røde tal står forkert: Låseskærm → Røde tal, træk i et tal eller tryk Nulstil placering.")
                 Text("Bjælken flugter ikke: justér Topafstand under Indstillinger → Tastatur.")
                 Text("Vibrerer når den ikke skal: slå Hemmelig vibration fra under Indstillinger → Tastatur.")
             } header: {

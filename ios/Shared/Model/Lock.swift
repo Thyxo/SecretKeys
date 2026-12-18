@@ -48,12 +48,28 @@ struct LockSettings: Codable, Equatable {
     /// Udgave af målene. 1 = 1.7.0 (uret var for lille): urets mål nulstilles ved læsning.
     var layout = 2
 
+    /// Den sorte Dynamic Island-pille med låsen (fra = kun iPhonens egen island, låsen står under den)
+    var island = true
+
+    // Røde tal på hjemmeskærmens ikoner (1.8)
+    var badges = false
+    /// Hvor tallet kommer fra: "typed" = tilskuerens tal fra relæet, "code" = koden tastet på låseskærmen, "fixed"
+    var badgeSource = "typed"
+    var badgeFixed = ""
+    /// Valgte ikoner "side,række,kolonne" (læses i skærmens rækkefølge, ikke i valgets)
+    var badgeCells: [String] = []
+    /// Flyt alle badges (brøkdel af ikonets størrelse) og størrelse (1 = som iOS)
+    var badgeDX = 0.0
+    var badgeDY = 0.0
+    var badgeScale = 1.0
+
     init() {}
 
     enum K: String, CodingKey {
         case codeLength, unlock, fixedCode, unlockAttempt, convert, sendLive, showHome, title, faceIDText, carrier
         case font, clockSize, clockWeight, clockHeight, clockWidth, clockY, clockSep, clockGlass, clockOpacity
         case dim, passcodeBlur, watchFace, footer, layout
+        case island, badges, badgeSource, badgeFixed, badgeCells, badgeDX, badgeDY, badgeScale
     }
 
     init(from decoder: Decoder) throws {
@@ -84,6 +100,14 @@ struct LockSettings: Codable, Equatable {
         watchFace = v(.watchFace, d.watchFace)
         footer = v(.footer, d.footer)
         layout = v(.layout, 1)
+        island = v(.island, d.island)
+        badges = v(.badges, d.badges)
+        badgeSource = v(.badgeSource, d.badgeSource)
+        badgeFixed = v(.badgeFixed, d.badgeFixed)
+        badgeCells = v(.badgeCells, d.badgeCells)
+        badgeDX = v(.badgeDX, d.badgeDX)
+        badgeDY = v(.badgeDY, d.badgeDY)
+        badgeScale = v(.badgeScale, d.badgeScale)
         if layout < 2 {
             // 1.7.0 havde forkerte mål: ur og overskrift følger nu den ægte låseskærm
             clockSize = d.clockSize; clockWeight = d.clockWeight; clockHeight = d.clockHeight
@@ -119,6 +143,14 @@ struct LockSettings: Codable, Equatable {
         try c.encode(watchFace, forKey: .watchFace)
         try c.encode(footer, forKey: .footer)
         try c.encode(layout, forKey: .layout)
+        try c.encode(island, forKey: .island)
+        try c.encode(badges, forKey: .badges)
+        try c.encode(badgeSource, forKey: .badgeSource)
+        try c.encode(badgeFixed, forKey: .badgeFixed)
+        try c.encode(badgeCells, forKey: .badgeCells)
+        try c.encode(badgeDX, forKey: .badgeDX)
+        try c.encode(badgeDY, forKey: .badgeDY)
+        try c.encode(badgeScale, forKey: .badgeScale)
     }
 
     var length: Int { codeLength == 6 ? 6 : 4 }
@@ -299,5 +331,57 @@ enum LockLogic {
         let days = ["søn.", "man.", "tirs.", "ons.", "tors.", "fre.", "lør."]
         let months = ["jan.", "feb.", "mar.", "apr.", "maj", "jun.", "jul.", "aug.", "sep.", "okt.", "nov.", "dec."]
         return "\(days[(weekday - 1 + 7) % 7]) \(day). \(months[month - 1])"
+    }
+}
+
+// MARK: - Røde tal på ikonerne
+
+/// Notifikationstal på den falske hjemmeskærm: læst fra venstre (side for side, række for række) danner de et tal.
+enum LockBadges {
+    struct Cell: Equatable, Hashable { var page: Int, row: Int, col: Int }
+
+    static func key(_ c: Cell) -> String { "\(c.page),\(c.row),\(c.col)" }
+
+    static func cell(_ key: String) -> Cell? {
+        let p = key.split(separator: ",").compactMap { Int($0) }
+        guard p.count == 3, p.allSatisfy({ $0 >= 0 }) else { return nil }
+        return Cell(page: p[0], row: p[1], col: p[2])
+    }
+
+    /// De valgte ikoner i læserækkefølge: side 1 først, så oppefra og ned, venstre mod højre
+    static func ordered(_ keys: [String]) -> [Cell] {
+        Array(Set(keys.compactMap(cell))).sorted { ($0.page, $0.row, $0.col) < ($1.page, $1.row, $1.col) }
+    }
+
+    /// Slå et ikon til/fra
+    static func toggle(_ keys: [String], _ c: Cell) -> [String] {
+        let k = key(c)
+        return keys.contains(k) ? keys.filter { $0 != k } : keys + [k]
+    }
+
+    /// Ét ciffer pr. ikon. iOS viser aldrig 0, så 0 står som 10. Ikoner ud over tallets længde får intet tal.
+    static func labels(_ number: String, count: Int) -> [String?] {
+        let d = Array(number.filter(\.isNumber))
+        return (0..<max(0, count)).map { i in i < d.count ? (d[i] == "0" ? "10" : String(d[i])) : nil }
+    }
+
+    /// Tallet der skal stå: tilskuerens tal (nyeste i relæet), koden fra låseskærmen eller dit faste tal
+    static func number(_ s: LockSettings, typed: [String], code: String?) -> String {
+        switch s.badgeSource {
+        case "code": return (code ?? "").filter(\.isNumber)
+        case "fixed": return s.badgeFixed.filter(\.isNumber)
+        default: return typed.first ?? ""
+        }
+    }
+
+    /// Badgets ramme (samme enhed som ikonet). Som iOS 26: rund, ca. 37 % af ikonet, midten lidt inde fra ikonets
+    /// øverste højre hjørne. Med to cifre bliver den en pille.
+    static func frame(iconX: Double, iconY: Double, icon: Double, label: String, s: LockSettings)
+        -> (x: Double, y: Double, w: Double, h: Double) {
+        let d = icon * 0.37 * max(0.3, s.badgeScale)
+        let w = label.count > 1 ? d * (1 + 0.42 * Double(label.count - 1)) : d
+        let cx = iconX + icon * (0.93 + s.badgeDX) - (w - d) / 2
+        let cy = iconY + icon * (0.07 + s.badgeDY)
+        return (cx - w / 2, cy - d / 2, w, d)
     }
 }

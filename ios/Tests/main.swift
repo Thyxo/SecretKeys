@@ -226,6 +226,31 @@ do {
     check(UrPeek.isNewCode(done, lastCodeAt: 0, startedAt: 100) && !UrPeek.isNewCode(done, lastCodeAt: 600, startedAt: 100), "ny kode")
 }
 
+// --- Røde tal på ikonerne (1.8) ---
+do {
+    var s = LockSettings()
+    check(s.island && !s.badges && s.badgeSource == "typed", "standard: island til, røde tal fra")
+    s.badgeCells = ["1,0,3", "0,2,1", "0,0,2", "x", "0,2,1"]
+    let o = LockBadges.ordered(s.badgeCells)
+    check(o.map(LockBadges.key) == ["0,0,2", "0,2,1", "1,0,3"], "læserækkefølge \(o.map(LockBadges.key))")
+    check(LockBadges.toggle(["0,0,1"], .init(page: 0, row: 0, col: 1)).isEmpty, "slå fra")
+    check(LockBadges.toggle([], .init(page: 2, row: 1, col: 0)) == ["2,1,0"], "slå til")
+    check(LockBadges.labels("7302", count: 4) == ["7", "3", "10", "2"], "0 = 10")
+    check(LockBadges.labels("42", count: 3) == ["4", "2", nil], "færre cifre end ikoner")
+    check(LockBadges.labels("12345", count: 2) == ["1", "2"], "flere cifre end ikoner")
+    check(LockBadges.number(s, typed: ["918", "5"], code: "1234") == "918", "tilskuerens tal")
+    s.badgeSource = "code"
+    check(LockBadges.number(s, typed: ["918"], code: "1234") == "1234", "koden")
+    s.badgeSource = "fixed"; s.badgeFixed = "4 7"
+    check(LockBadges.number(s, typed: [], code: nil) == "47", "fast tal")
+    let f = LockBadges.frame(iconX: 0, iconY: 0, icon: 100, label: "3", s: LockSettings())
+    check(near(f.w, 37) && near(f.x + f.w / 2, 93) && near(f.y + f.h / 2, 7), "badge som iOS \(f)")
+    let f10 = LockBadges.frame(iconX: 0, iconY: 0, icon: 100, label: "10", s: LockSettings())
+    check(f10.w > f10.h && near(f10.x + f10.w, f.x + f.w), "10 = pille, samme højre kant")
+    let round = try! JSONDecoder().decode(LockSettings.self, from: JSONEncoder().encode(s))
+    check(round == s, "røde tal gemmes")
+}
+
 if failures == 0 { 
 // Notifikation (ntfy)
 do {

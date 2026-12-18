@@ -1,23 +1,56 @@
 // Den falske hjemmeskærm efter oplåsning (UIKit, som fakehome.js/RePhoto): siderne glider som på iPhone
 // (fjeder uden bounce, gummibånd ved kanterne, grib en side midt i en animation), ikonet bliver mørkt,
 // når det trykkes, og prikkerne følger med. 3 tryk på et tomt sted inden for 4 sek. = lås igen.
+// Røde badges (notifikationstal) tegnes over de valgte ikoner og glider med siden.
 import SwiftUI
 import UIKit
+
+/// Et rødt notifikationstal på et ikon
+struct HomeBadge: Equatable {
+    var page: Int, row: Int, col: Int
+    var label: String
+}
+
+extension HomeGeo {
+    /// Kan feltet få et badge (der står et ikon)? Uden målte felter tæller alle felter.
+    func canBadge(_ c: LockBadges.Cell) -> Bool {
+        guard c.page >= 0, c.page < 3, c.row < rows.count, c.col < cols.count else { return false }
+        return occupied.count == 3 ? hasIcon(page: c.page, Cell(row: c.row, col: c.col)) : true
+    }
+
+    /// De valgte ikoner med hvert sit ciffer (læst fra venstre, side for side)
+    func badges(_ s: LockSettings, number: String) -> [HomeBadge] {
+        guard s.badges else { return [] }
+        let cells = LockBadges.ordered(s.badgeCells).filter(canBadge)
+        let labels = LockBadges.labels(number, count: cells.count)
+        return zip(cells, labels).compactMap { c, l in l.map { HomeBadge(page: c.page, row: c.row, col: c.col, label: $0) } }
+    }
+
+    /// Ikonets øverste venstre hjørne på siden (screenshot-pixels, siden starter i pagesTop)
+    func iconOrigin(row: Int, col: Int) -> (x: Double, y: Double) { (cols[col], rows[row]) }
+}
+
+/// iOS' badge-rød
+let badgeRed = UIColor(red: 1, green: 0.231, blue: 0.188, alpha: 1)
 
 struct FakeHomeScreen: UIViewRepresentable {
     let geo: HomeGeo
     let pages: [UIImage]
     let bottoms: [UIImage]
+    var badges: [HomeBadge] = []
+    var style = LockSettings()
     var onSecret: () -> Void
 
     func makeUIView(context: Context) -> FakeHomeUIView {
         let v = FakeHomeUIView(geo: geo, pages: pages, bottoms: bottoms)
         v.onSecret = onSecret
+        v.setBadges(badges, style: style)
         return v
     }
 
     func updateUIView(_ v: FakeHomeUIView, context: Context) {
         v.onSecret = onSecret
+        v.setBadges(badges, style: style)
     }
 }
 
@@ -29,6 +62,9 @@ final class FakeHomeUIView: UIView {
     private var pageViews: [UIImageView] = []
     private var bottomViews: [UIImageView] = []
     private let press = UIView()
+    private var badgeViews: [UILabel] = []
+    private var badges: [HomeBadge] = []
+    private var badgeStyle = LockSettings()
     private var page = 0
     private var offset: CGFloat = 0
     private var animator: UIViewPropertyAnimator?
@@ -90,6 +126,60 @@ final class FakeHomeUIView: UIView {
         for v in bottomViews { v.frame = CGRect(x: 0, y: stageTop + CGFloat(geo.dotsTop) * k, width: width, height: CGFloat(geo.dotsH) * k) }
         if animator == nil && drag == nil { offset = -CGFloat(page) * width }
         track.transform = CGAffineTransform(translationX: offset, y: 0)
+        layoutBadges()
+    }
+
+    // MARK: Røde tal
+
+    func setBadges(_ b: [HomeBadge], style: LockSettings) {
+        let sameStyle = style.badgeDX == badgeStyle.badgeDX && style.badgeDY == badgeStyle.badgeDY
+            && style.badgeScale == badgeStyle.badgeScale
+        guard b != badges || !sameStyle else { return }
+        let fresh = !badges.isEmpty || window != nil
+        badges = b
+        badgeStyle = style
+        while badgeViews.count < b.count {
+            let l = UILabel()
+            l.backgroundColor = badgeRed
+            l.textColor = .white
+            l.textAlignment = .center
+            l.clipsToBounds = true
+            l.isUserInteractionEnabled = false
+            track.insertSubview(l, belowSubview: press)
+            badgeViews.append(l)
+        }
+        while badgeViews.count > b.count { badgeViews.removeLast().removeFromSuperview() }
+        for (l, x) in zip(badgeViews, b) where l.text != x.label {
+            l.text = x.label
+            if fresh {
+                // nyt tal mens hjemmeskærmen ses: dukker op som på iPhone
+                l.transform = CGAffineTransform(scaleX: 0.2, y: 0.2)
+                l.alpha = 0
+                UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.7, initialSpringVelocity: 0) {
+                    l.transform = .identity
+                    l.alpha = 1
+                }
+            }
+        }
+        layoutBadges()
+    }
+
+    private func layoutBadges() {
+        guard bounds.width > 0 else { return }
+        let k = self.k
+        for (l, b) in zip(badgeViews, badges) {
+            guard b.row < geo.rows.count, b.col < geo.cols.count else { l.isHidden = true; continue }
+            let o = geo.iconOrigin(row: b.row, col: b.col)
+            let f = LockBadges.frame(iconX: o.x, iconY: o.y - geo.pagesTop, icon: geo.icon, label: b.label, s: badgeStyle)
+            let t = l.transform
+            l.transform = .identity
+            l.frame = CGRect(x: CGFloat(b.page) * width + CGFloat(f.x) * k, y: CGFloat(f.y) * k,
+                             width: CGFloat(f.w) * k, height: CGFloat(f.h) * k)
+            l.transform = t
+            l.layer.cornerRadius = l.frame.height / 2
+            l.font = .systemFont(ofSize: CGFloat(f.h) * k * 0.64, weight: .regular)
+            l.isHidden = false
+        }
     }
 
     private func shot(_ p: CGPoint) -> (Double, Double) {

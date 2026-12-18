@@ -3,7 +3,7 @@
 // hjemmeskærm; alt andet ryster som en forkert kode.
 //
 // Hemmeligt:
-//   Hold øverst til højre 1 sek.   → ud af Perform (også fra hjemmeskærmen)
+//   Hold øverst til højre 1 sek.   → ud af Perform (også fra hjemmeskærmen). Zonen = et app-ikon i hjørnet.
 //   3 tryk på et tomt sted på hjemmeskærmen → lås igen
 import SwiftUI
 import UIKit
@@ -50,18 +50,19 @@ struct PerformView: View {
                 }
 
                 if phase == .home, let g = home.geo, home.ready {
-                    FakeHomeScreen(geo: g, pages: home.pages, bottoms: home.bottoms) { relock() }
+                    FakeHomeScreen(geo: g, pages: home.pages, bottoms: home.bottoms,
+                                   badges: g.badges(s, number: lock.badgeNumber), style: s) { relock() }
                         .scaleEffect(1.18 - 0.18 * homeIn)
                         .opacity(Double(homeIn))
                         .blur(radius: (1 - homeIn) * 12)
                 }
 
                 if phase != .home {
-                    IslandOverlay(p: p, size: size)
+                    IslandOverlay(p: p, size: size, pill: s.island)
                         .allowsHitTesting(false)
                 }
 
-                zones(ins: ins)
+                zones(size: size)
             }
             .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
@@ -252,13 +253,13 @@ struct PerformView: View {
     // MARK: Hemmelig zone
 
     /// Hold fingeren øverst til højre i 1 sek. = ud af Perform (låseskærm, kode-skærm og hjemmeskærm).
-    /// Zonen dækker kun statuslinjen, så hjemmeskærmens øverste ikoner kan trykkes.
-    private func zones(ins: EdgeInsets) -> some View {
+    /// Zonen er så stor som et app-ikon: øverste højre kolonne fra toppen og ned under hjemmeskærmens første ikon.
+    private func zones(size: CGSize) -> some View {
         VStack {
             HStack {
                 Spacer()
                 Color.clear
-                    .frame(width: 96, height: 58)
+                    .frame(width: max(96, size.width / 4), height: exitHeight(size))
                     .contentShape(Rectangle())
                     .onLongPressGesture(minimumDuration: 1) {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -270,6 +271,16 @@ struct PerformView: View {
     }
 }
 
+extension PerformView {
+    /// Fra toppen til lige under hjemmeskærmens øverste ikonrække (ca. 140 pt uden hjemmeskærm)
+    func exitHeight(_ size: CGSize) -> CGFloat {
+        guard let g = home.geo, let top = g.rows.first, g.W > 0 else { return 140 }
+        let k = size.width / CGFloat(g.W)
+        let stageTop = size.height - CGFloat(g.H) * k
+        return max(110, min(200, stageTop + CGFloat(top + g.icon) * k + 10))
+    }
+}
+
 // MARK: - Dynamic Island
 
 /// Den sorte pille om Dynamic Island med låsen (og Face ID på kode-skærmen), som iOS 26.
@@ -277,6 +288,8 @@ struct PerformView: View {
 struct IslandOverlay: View {
     let p: CGFloat
     let size: CGSize
+    /// Tegn den sorte pille (fra = kun iPhonens egen island; låsen står under den)
+    var pill = true
 
     static var hasIsland: Bool {
         let w = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first
@@ -287,7 +300,14 @@ struct IslandOverlay: View {
 
     var body: some View {
         let sx = size.width / 393, sy = size.height / 852
-        if Self.hasIsland {
+        if Self.hasIsland && !pill {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 15 * sx, weight: .semibold))
+                .foregroundStyle(.white)
+                .position(x: size.width / 2, y: 66 * sy)
+                .opacity(Double(1 - p))
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+        } else if Self.hasIsland {
             let x0 = mix(110, 93), x1 = mix(278, 280), y0 = mix(11, 10), y1 = mix(48, 62)
             ZStack(alignment: .topLeading) {
                 Capsule().fill(.black)

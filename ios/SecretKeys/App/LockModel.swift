@@ -5,12 +5,16 @@ import UIKit
 
 @MainActor
 final class LockModel: ObservableObject {
-    @Published var s: LockSettings { didSet { if s != oldValue { save() } } }
+    @Published var s: LockSettings { didSet { if s != oldValue { save(); refreshBadges() } } }
     @Published private(set) var wallpaper: UIImage? { didSet { blurred = wallpaper.flatMap(Self.blur) } }
     /// Baggrunden sløret (bag kode-skærmen), regnet én gang
     @Published private(set) var blurred: UIImage?
     @Published private(set) var fonts: Set<String> = LockFonts.installed()
     @Published var performing = false
+    /// Tallet på hjemmeskærmens røde badges (opdateres live fra relæet under Perform)
+    @Published private(set) var badgeNumber = ""
+    /// Sidste kode tastet på låseskærmen i denne Perform
+    private var lastCode: String?
     /// Ændres når skrifterne er hentet ind (uret tegnes igen)
     @Published private(set) var fontRev = 0
     let home = HomeStore()
@@ -110,11 +114,17 @@ final class LockModel: ObservableObject {
         typedState = [:]
         prev = nil
         tried = []
-        if s.unlock == "typed" {
-            relay.onState = { [weak self] st in MainActor.assumeIsolated { self?.typedState = st } }
-            relay.fetchState { [weak self] st in MainActor.assumeIsolated { if let st, self?.typedState.isEmpty == true { self?.typedState = st } } }
+        lastCode = nil
+        if s.unlock == "typed" || (s.badges && s.badgeSource == "typed") {
+            relay.onState = { [weak self] st in MainActor.assumeIsolated { self?.typedState = st; self?.refreshBadges() } }
+            relay.fetchState { [weak self] st in
+                MainActor.assumeIsolated {
+                    if let st, self?.typedState.isEmpty == true { self?.typedState = st; self?.refreshBadges() }
+                }
+            }
             relay.listen()
         }
+        refreshBadges()
         performing = true
         UIApplication.shared.isIdleTimerDisabled = true
     }
@@ -139,11 +149,20 @@ final class LockModel: ObservableObject {
         let typed = LockLogic.typedNumbers(typedState, since: performStarted - 30 * 60 * 1000)
         let ok = LockLogic.unlocks(code, attempt: attempt, s: s, typed: typed, previous: tried)
         tried.append(code)
+        lastCode = code
+        refreshBadges()
         let text = LockConvert.text(code, mode: s.convert)
         let now = RelayCodec.nowMs()
         relay.send(LockLogic.patch(digits: code, text: text, done: true, attempt: attempt, unlocked: ok, now: now))
         prev = (code, text, now)
         return ok
+    }
+
+    /// Tilskuerens tal (relæet), koden eller dit faste tal → de røde badges
+    private func refreshBadges() {
+        let typed = LockLogic.typedNumbers(typedState, since: performStarted - 30 * 60 * 1000)
+        let n = LockBadges.number(s, typed: typed, code: lastCode)
+        if n != badgeNumber { badgeNumber = n }
     }
 
     func setWatchFace(_ f: String) {
