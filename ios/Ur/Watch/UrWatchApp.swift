@@ -23,7 +23,7 @@ final class WatchModel: NSObject, ObservableObject {
     @Published var online = false
     @Published var room: String
     @Published var showing = false      // skærmen holdes i gang (op til 1 time ad gangen)
-    /// Falsk urskive (Perform): "activity", "orange", "modular"
+    /// Falsk urskive (Perform): "activity", "orange", "modular", "music"
     @Published var face: String
     @Published var performing = false
 
@@ -62,7 +62,7 @@ final class WatchModel: NSObject, ObservableObject {
     func restart() { poller.start(relay: relay, room: room) }
 
     func setFace(_ f: String) {
-        guard ["activity", "orange", "modular"].contains(f) else { return }
+        guard ["activity", "orange", "modular", "music"].contains(f) else { return }
         face = f
         defaults.set(f, forKey: "ur.face")
     }
@@ -78,10 +78,14 @@ final class WatchModel: NSObject, ObservableObject {
     }
 
     private var lastCodeAt = 0.0
+    private var lastSongSince = 0.0
 
     private func got(_ p: UrPeek) {
         if UrPeek.isNew(p, lastFinalAt: lastFinalAt, startedAt: startedAt) { buzz() }
         else if UrPeek.isNewCode(p, lastCodeAt: lastCodeAt, startedAt: startedAt) { buzz() }
+        // Den nye sang høres nu: én lang vibration, så den kan skelnes fra tekst (to korte)
+        if UrPeek.isNewSong(p, lastSongSince: lastSongSince, startedAt: startedAt) { WKInterfaceDevice.current().play(.success) }
+        if p.songSince > lastSongSince { lastSongSince = p.songSince }
         if p.finalAt > lastFinalAt { lastFinalAt = p.finalAt }
         if p.codeAt > lastCodeAt { lastCodeAt = p.codeAt }
         if p != peek { peek = p }
@@ -200,6 +204,12 @@ struct WatchView: View {
                 .minimumScaleFactor(0.3)
                 .lineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if !m.peek.song.isEmpty {
+                Text((m.peek.songPlaying ? "♪ " : "❚❚ ") + m.peek.song + (m.peek.artist.isEmpty ? "" : " – " + m.peek.artist))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(m.peek.songTyped ? .green : .secondary)
+                    .lineLimit(2)
+            }
             Spacer(minLength: 0)
             Button { m.perform() } label: {
                 Label("Perform", systemImage: "applewatch.watchface")
@@ -229,6 +239,7 @@ struct WatchSettings: View {
                 Text("Aktivitet").tag("activity")
                 Text("Orange").tag("orange")
                 Text("Modulær").tag("modular")
+                Text("Musik").tag("music")
             }
             Text("Rummet sendes selv fra SecretKeys på iPhonen.")
                 .font(.footnote)

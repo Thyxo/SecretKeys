@@ -1,6 +1,7 @@
 // Falske urskiver til Perform på uret. Peeket ligger i skivens egne felter:
 //   Aktivitet (standard): koden i de tre tal (2 cifre pr. ring: 110410 = 11 · 04 · 10), ordet nederst.
 //   Orange: koden som det digitale ur øverst til højre, ordet nederst til venstre.
+//   Musik: en lydafspiller med sangen, der høres på Hypnotisk lyd (MusicFace).
 //   Modulær: ord (hvid), kode/omregning (orange) og det, der skrives lige nu (hvid), i midten.
 import SwiftUI
 import WatchKit
@@ -52,6 +53,7 @@ struct FaceView: View {
                 switch face {
                 case "orange": OrangeFace(date: ctx.date, p: FacePeek(peek: peek), size: size)
                 case "modular": ModularFace(date: ctx.date, p: FacePeek(peek: peek), size: size)
+                case "music": MusicFace(date: ctx.date, peek: peek, size: size)
                 default: ActivityFace(date: ctx.date, p: FacePeek(peek: peek), size: size)
                 }
             }
@@ -349,5 +351,88 @@ struct ModularFace: View {
             .foregroundStyle(c)
             .lineLimit(1)
             .frame(height: 15 * k, alignment: .leading)
+    }
+}
+
+// MARK: - Musik (lydafspiller)
+
+/// Titel og kunstner er det, siden selv melder, når overgangen er færdig. Før det står standardlyden,
+/// og en sang på vej ses kun som "Næste: …" på kunstnerens linje.
+struct MusicFace: View {
+    let date: Date
+    let peek: UrPeek
+    let size: CGSize
+
+    static let accent = Color(red: 0.98, green: 0.24, blue: 0.35)
+
+    private var title: String { peek.song.isEmpty ? "Afspiller ikke" : peek.song }
+    private var subtitle: String {
+        if !peek.songNext.isEmpty { return "Næste: " + peek.songNext }
+        if peek.song.isEmpty { return "iPhone" }
+        return peek.artist.isEmpty ? "Afslapning" : peek.artist
+    }
+
+    var body: some View {
+        let w = size.width, h = size.height
+        let k = w / 162          // samme mål som de andre skiver (40 mm: 162 × 197 pt)
+        let t = FaceText.parts(date)
+        let progress = peek.songProgress(now: date.timeIntervalSince1970 * 1000)
+        ZStack(alignment: .topLeading) {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 13 * k, weight: .semibold))
+                .foregroundStyle(.white)
+                .position(x: 15 * k, y: 17 * k)
+            Text("\(t.h).\(FaceText.two(t.m))")
+                .font(.system(size: 15 * k, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .frame(width: 60 * k, alignment: .trailing)
+                .position(x: 120 * k, y: 17 * k)
+
+            VStack(alignment: .leading, spacing: 1 * k) {
+                Text(title)
+                    .font(.system(size: 17 * k, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.65)
+                Text(subtitle)
+                    .font(.system(size: 13.5 * k))
+                    .foregroundStyle(Color(white: 0.62))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .frame(width: w - 20 * k, height: 62 * k, alignment: .leading)
+            .position(x: w / 2, y: 62 * k)
+
+            Image(systemName: "backward.fill")
+                .font(.system(size: 20 * k))
+                .foregroundStyle(.white)
+                .position(x: 28 * k, y: 125 * k)
+            ZStack {
+                Circle().fill(Color(white: 0.14))
+                Circle().stroke(Color(white: 0.28), lineWidth: 3 * k)
+                Circle().trim(from: 0, to: max(0.004, progress))
+                    .stroke(Self.accent, style: StrokeStyle(lineWidth: 3 * k, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: peek.songPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 24 * k))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 56 * k, height: 56 * k)
+            .position(x: w / 2, y: 125 * k)
+            Image(systemName: "forward.fill")
+                .font(.system(size: 20 * k))
+                .foregroundStyle(.white)
+                .position(x: 134 * k, y: 125 * k)
+
+            Group {
+                Image(systemName: "airplayaudio").position(x: 28 * k, y: min(h - 17 * k, 178 * k))
+                Image(systemName: "speaker.wave.2.fill").position(x: w / 2, y: min(h - 17 * k, 178 * k))
+                Image(systemName: "list.bullet").position(x: 134 * k, y: min(h - 17 * k, 178 * k))
+            }
+            .font(.system(size: 14 * k, weight: .medium))
+            .foregroundStyle(Color(white: 0.7))
+        }
+        .frame(width: w, height: h)
     }
 }

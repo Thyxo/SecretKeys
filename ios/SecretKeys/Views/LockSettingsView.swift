@@ -130,9 +130,10 @@ struct LockSettingsView: View {
                     Text("Aktivitet").tag("activity")
                     Text("Orange").tag("orange")
                     Text("Modulær").tag("modular")
+                    Text("Musik").tag("music")
                 }
             } header: { Text("Apple Watch") } footer: {
-                Text("Tryk Perform på uret. Aktivitet: koden i de tre tal, ordet nederst. Orange: koden som digitalt ur, ordet nederst til venstre. Modulær: ord, kode og live-tekst i midten.")
+                Text("Tryk Perform på uret. Aktivitet: koden i de tre tal, ordet nederst. Orange: koden som digitalt ur, ordet nederst til venstre. Modulær: ord, kode og live-tekst i midten. Musik: sangen, der spiller på Hypnotisk lyd.")
             }
 
             Section {

@@ -361,6 +361,24 @@ do {
     check(UrPeek.read(typing2).live == "Ro", "ur: ny live efter færdig")
 }
 
+// Hypnotisk lyd: sangen på uret
+do {
+    var st: [String: Any] = ["slomo": ["state": "spiller", "title": "Hypnotisk lyd", "artist": "", "typed": false,
+                                       "since": 1000.0, "elapsed": 10.0, "total": 960.0, "at": 1000.0]]
+    let std = UrPeek.read(st, now: 2000)
+    check(std.song == "Hypnotisk lyd" && !std.songTyped && std.songPlaying && std.songNext.isEmpty, "sang: standardlyd")
+    check(!UrPeek.isNewSong(std, lastSongSince: 0, startedAt: 500), "sang: standardlyd vibrerer ikke")
+    st["music"] = ["ok": true, "title": "Blinding Lights", "artist": "The Weeknd", "at": 5000.0]
+    check(UrPeek.read(st, now: 6000).songNext == "Blinding Lights", "sang: på vej")
+    st["slomo"] = ["state": "spiller", "title": "Blinding Lights", "artist": "The Weeknd", "typed": true,
+                   "since": 17000.0, "elapsed": 30.0, "total": 1200.0, "at": 17000.0]
+    let ny = UrPeek.read(st, now: 18000)
+    check(ny.song == "Blinding Lights" && ny.artist == "The Weeknd" && ny.songNext.isEmpty, "sang: skiftet")
+    check(UrPeek.isNewSong(ny, lastSongSince: 1000, startedAt: 500) && !UrPeek.isNewSong(ny, lastSongSince: 17000, startedAt: 500), "sang: vibrér én gang")
+    check(abs(ny.songProgress(now: 47000) - 0.05) < 0.0001, "sang: 30 + 30 sek. af 1200")
+    check(UrPeek.read(st, now: 17000 + 46 * 60_000).song.isEmpty, "sang: gammel melding glemmes")
+}
+
 // Inject videre
 do {
     let p = RelayCodec.injectPatch("Paris", id: "x1", now: 5)
