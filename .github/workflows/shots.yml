@@ -14,21 +14,17 @@ jobs:
       - name: byg
         run: |
           cd ios
-          PAIR=$(xcrun simctl list pairs | grep -E "^[0-9A-F-]{36}" | head -1 | cut -c1-36)
-          if [ -n "$PAIR" ]; then
-            xcrun simctl list pairs -j > p.json
-            P=$(python3 -c "import json;d=json.load(open('p.json'))['pairs'];v=list(d.values())[0];print(v['phone']['udid'])")
-            W=$(python3 -c "import json;d=json.load(open('p.json'))['pairs'];v=list(d.values())[0];print(v['watch']['udid'])")
-          else
-            P=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']][0])"); W=""
-          fi
+          sel() { xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k,v in sorted(d.items()) if '$1' in k for x in v if x['name']=='$2'][-1])"; }
+          P=$(sel iOS-26 "iPhone 17 Pro"); W=$(sel watchOS-26 "Apple Watch SE 3 (40mm)")
+          xcrun simctl pair $W $P || true
           echo "P=$P" >> $GITHUB_ENV; echo "W=$W" >> $GITHUB_ENV; echo "phone $P watch $W"
           (xcrun simctl boot $P; [ -n "$W" ] && xcrun simctl boot $W) || true
-          xcodebuild build-for-testing -project SecretKeys.xcodeproj -scheme UI -sdk iphonesimulator -destination "id=$P" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > b.log 2>&1 || { grep -A6 "error:" b.log | head -150; exit 1; }
+          xcodebuild build-for-testing -project SecretKeys.xcodeproj -scheme UI -destination "platform=iOS Simulator,id=$P" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > b.log 2>&1 || { grep -A6 "error:" b.log | head -150; exit 1; }
       - name: byg ur
         continue-on-error: true
         run: |
           cd ios
+          sed -i '' 's/var performing = false/var performing = true/' Ur/Watch/UrWatchApp.swift
           xcodebuild build -project SecretKeys.xcodeproj -target KeysWatch -sdk watchsimulator SYMROOT=$PWD/w CODE_SIGNING_ALLOWED=NO > w.log 2>&1 || { grep -A6 "error:" w.log | head -100; exit 1; }
           if [ -n "$W" ]; then
             A=$(find w -name SecretKeysWatch.app -type d | head -1); B=$(find dd -name SecretKeys.app -type d | head -1)
@@ -40,7 +36,7 @@ jobs:
       - name: test
         run: |
           cd ios
-          xcodebuild test-without-building -project SecretKeys.xcodeproj -scheme UI -destination "id=$P" -derivedDataPath dd -resultBundlePath r.xcresult > t.log 2>&1 || (grep -E "error:|failed|Failure" t.log | head -40)
+          xcodebuild test-without-building -project SecretKeys.xcodeproj -scheme UI -destination "platform=iOS Simulator,id=$P" -derivedDataPath dd -resultBundlePath r.xcresult > t.log 2>&1 || (grep -E "error:|failed|Failure" t.log | head -40)
           mkdir -p out; xcrun xcresulttool export attachments --path r.xcresult --output-path out || true
           [ -n "$W" ] && xcrun simctl io $W screenshot out/w1.png || true
           cp /tmp/w0.png out/ || true; cp t.log out/
