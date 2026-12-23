@@ -7,7 +7,7 @@ Et hemmeligt tastatur til iPhone, der ligner det danske iOS 26-tastatur. Tilskue
 | Effekt | Hvad sker der |
 |---|---|
 | **Peek** | Alt, der skrives, sendes live til relæet. Se det i **Peek**-appen (Fake Google) eller i SecretKeys' Peek-fane på en anden telefon. Retur sender også `google.q`, så **Bio** kan sætte tanken i din Instagram-bio. |
-| **Fuldt navn** | Skriver tilskueren kun en del af et navn (*de morgan*), viser Peek det mest sandsynlige hele navn (*Augustus De Morgan?*) og andre kendte med samme navn. Tryk på det rigtige, så følger uret med. |
+| **Fuldt navn** | Slås til under Indstillinger → Peek på den telefon, du kigger på. Skriver tilskueren kun en del af et navn (*de morgan*), viser Peek det mest sandsynlige hele navn (*Augustus De Morgan?*) og andre kendte med samme navn. Tryk på det rigtige, så følger uret med. |
 | **Force** | Hvert tastetryk skriver næste bogstav i force-ordet, uanset hvilken tast der rammes. Slet går tilbage. |
 | **Live-force** | Send et ord fra Peek-appen (Send-fanen) eller SecretKeys-appen. Det bliver force-ordet med det samme. |
 | **Spøgelse** | Tastaturet skriver selv en tekst med menneskelig rytme, og tasterne lyser op. |

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 // Hurtig selvtest af Shared/Model. Kør: swiftc ios/Shared/Model/*.swift ios/Tests/main.swift -o /tmp/t && /tmp/t
 var failures = 0
@@ -371,14 +374,60 @@ do {
     check(FaceInput(peek: p).value("person") == "Augustus De Morgan" && p.cleared(before: 300).person.isEmpty, "navn: felt og ryd")
     let g = PersonGuess.read(st)!
     check(g.all.count == 2 && g.fits("de morgan") && !g.fits("de morga"), "navn: hører til teksten")
-    st["person"] = g.pickPatch(g.all[1], now: 300)["person"]
-    check(UrPeek.read(st).person == "William De Morgan" && PersonGuess.read(st)?.all == g.all, "navn: vælg et andet bud")
+    var other = g
+    other.pick(g.all[1], now: 300)
+    st["person"] = other.patch["person"]
+    check(UrPeek.read(st).person == "William De Morgan" && PersonGuess.read(st) == other, "navn: vælg et andet bud")
     person["weak"] = true; st["person"] = person
     check(UrPeek.read(st).finalShown == "de  morgan", "navn: svagt bud vises ikke på uret")
     person["weak"] = false; person["q"] = "andet"; st["person"] = person
     check(UrPeek.read(st).person.isEmpty, "navn: gammelt bud vises ikke")
     st["person"] = ["q": "de morgan", "at": 1.0, "ok": false]
     check(PersonGuess.read(st) == nil, "navn: intet fundet")
+
+    typealias S = PersonSearch
+    check(S.match("de morgan", "Augustus De Morgan") == 2 && S.match("de mor", "Augustus De Morgan") == 1 && S.match("de morgan", "De Morgans love") == 1
+          && S.match("morgan freeman", "Augustus De Morgan") == 0, "navn: ord i navnet")
+    check(S.match("sorensen", "Søren Sørensen") == 2 && S.match("agustus morgan", "Augustus De Morgan") == 0
+          && S.match("agustus morgan", "Augustus De Morgan", typos: true) == 2, "navn: ø og slåfejl")
+    check(S.couldBeName("de morgan") && !S.couldBeName("7 kabale") && !S.couldBeName("ab") && !S.couldBeName("hvordan laver man en god lagkage"), "navn: kan det være et navn")
+
+    // Opslaget med faste svar (samme form som Wikipedias)
+    func answer(_ url: URL) throws -> Data {
+        let u = url.absoluteString
+        let s: String
+        if u.contains("da.wikipedia") { s = "{}" }
+        else if u.contains("en.wikipedia") {
+            s = u.contains("pvipcontinue")
+                ? #"{"query":{"pages":[{"title":"Augustus De Morgan","pageviews":{"a":9000}}]}}"#
+                : #"{"continue":{"pvipcontinue":"x","continue":"||"},"query":{"pages":[{"title":"William De Morgan","pageprops":{"wikibase_item":"Q3"},"pageviews":{"a":3000,"b":null}},{"title":"Augustus De Morgan","pageprops":{"wikibase_item":"Q1"}},{"title":"De Morgan's laws","pageprops":{"wikibase_item":"Q2"},"pageviews":{"a":90000}}]}}"#
+        } else if u.contains("wbgetentities") {
+            s = #"{"entities":{"Q1":{"id":"Q1","pageid":1,"labels":{"en":{"value":"Augustus De Morgan"}},"descriptions":{"da":{"value":"britisk matematiker"}}},"Q2":{"id":"Q2","pageid":2,"labels":{"en":{"value":"De Morgan's laws"}}},"Q3":{"id":"Q3","pageid":3,"labels":{"en":{"value":"William De Morgan"}}}}}"#
+        } else { s = u.contains("pageid") ? #"{"query":{"search":[{"title":"Q1","pageid":1}]}}"# : #"{"query":{"search":[{"title":"Q3","pageid":3}]}}"# }
+        return Data(s.utf8)
+    }
+    let f = try await S { try answer($0) }.find("De  Morgan")
+    check(f.people.map(\.name) == ["Augustus De Morgan", "William De Morgan"] && !f.weak && f.people[0].desc == "britisk matematiker", "navn: opslag \(f)")
+    let made = PersonGuess(q: "De  Morgan", found: f, now: 5)
+    check(made?.q == "De Morgan" && made?.full == false && PersonGuess(q: "augustus de morgan", found: f, now: 5)?.full == true, "navn: helt eller delvist skrevet")
+    let none = try? await S { _ in throw URLError(.timedOut) }.find("de morgan")
+    check(none == nil, "navn: uden net")
+}
+
+// Rigtige navne mod Wikipedia: kør med NAVNE=1 (fejler aldrig, viser kun rækkefølgen)
+if ProcessInfo.processInfo.environment["NAVNE"] != nil {
+    let live = PersonSearch { url in
+        var r = URLRequest(url: url, timeoutInterval: 10)
+        r.setValue("PeekNames/1", forHTTPHeaderField: "User-Agent")
+        return try await URLSession.shared.data(for: r).0
+    }
+    for q in ["de morgan", "mikkelsen", "einstein", "agustus morgan", "paris", "margrethe", "messi", "jordan", "hest", "mads mik", "kennedy", "blinding lights", "h c andersen", "shakespear"] {
+        let t0 = Date()
+        do {
+            let f = try await live.find(q)
+            print("NAVN \(q) →\(f.weak ? " (svagt)" : "") " + f.people.map { "\($0.name) [\($0.desc)]" }.joined(separator: " | ") + String(format: " %.1f s", Date().timeIntervalSince(t0)))
+        } catch { print("NAVN \(q) FEJL \(error)") }
+    }
 }
 
 // Egne urskiver

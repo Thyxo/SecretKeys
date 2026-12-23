@@ -35,6 +35,11 @@ jobs:
           swiftc -O -swift-version 5 -o /tmp/quicktest ios/Shared/Model/*.swift ios/Tests/main.swift
           /tmp/quicktest
 
+      - name: Navneopslag mod Wikipedia (kun til at se)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: NAVNE=1 /tmp/quicktest | grep NAVN
+
       - name: Cache Homebrew
         uses: actions/cache@v4
         with:

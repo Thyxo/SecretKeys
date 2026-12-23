@@ -9,7 +9,7 @@ import Foundation
 ///   lock       {digits, text, at, done}  koden på den falske låseskærm (Perform i appen)
 ///   slomo      {state, title, artist, typed, since, elapsed, total, at}  sangen, der høres på "Hypnotisk lyd"
 ///   music      {title, artist, ok, at}  sangen, relæet fandt ud fra teksten (på vej, til siden melder den)
-///   person     {q, name, ok, full, weak}  det fulde navn, relæet fandt ud fra en del af det (se `PersonGuess`)
+///   person     {q, name, ok, full, weak}  det fulde navn, Peek i appen fandt ud fra en del af det (se `PersonGuess`)
 ///   inject, force, result, kort, card   fra de andre apps (kun til egne urskiver, se `other`)
 struct UrPeek: Equatable {
     /// Det tilskueren er i gang med at skrive ("" når de er færdige)
@@ -21,7 +21,7 @@ struct UrPeek: Equatable {
     var finalAt = 0.0
     /// Det sandsynlige fulde navn, når kun en del blev skrevet ("" = intet sikkert bud)
     var person = ""
-    /// Det færdige, som skiverne viser. Spørgsmålstegnet = relæets bud, ikke det tilskueren skrev.
+    /// Det færdige, som skiverne viser. Spørgsmålstegnet = et bud, ikke det tilskueren skrev.
     var finalShown: String { person.isEmpty ? final : person + "?" }
 
     /// Låseskærmen: cifrene mens de tastes ("" når der ikke tastes)

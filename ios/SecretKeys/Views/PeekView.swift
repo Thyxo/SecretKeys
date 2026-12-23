@@ -24,7 +24,7 @@ struct PeekView: View {
                 .minimumScaleFactor(0.3)
                 .lineLimit(3)
                 .textSelection(.enabled)
-            if let g = model.person, let t = last?.text, g.fits(t), !g.full { PersonBox(guess: g) { model.pick($0) } }
+            if model.fullName, let g = model.person, let t = last?.text, g.fits(t), !g.full { PersonBox(guess: g) { model.pick($0) } }
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 Text(meta(ctx.date)).font(.subheadline).foregroundStyle(.secondary)
             }

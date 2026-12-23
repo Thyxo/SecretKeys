@@ -178,13 +178,14 @@ struct SettingsView: View {
             FieldRow(title: "Rum", text: $model.cfg.room, prompt: KeysConfig.defaultRoom)
             Toggle("Send ved luk", isOn: $model.cfg.peekOnClose)
             Toggle("Vibration ved peek", isOn: $model.cfg.peekHaptics)
+            Toggle("Fuldt navn", isOn: $model.fullName)
             Picker("Send til Fake Google", selection: $model.cfg.injectOut) {
                 Text("Fra").tag("off")
                 Text("Ved retur").tag("return")
                 Text("Retur eller luk").tag("close")
             }
         } footer: {
-            Text("Brug samme rum på begge telefoner. Send til Fake Google søger tilskuerens ord på den anden telefon, når de er færdige.")
+            Text("Brug samme rum på begge telefoner. Send til Fake Google søger tilskuerens ord på den anden telefon, når de er færdige. Fuldt navn finder kendte personer, når kun en del af navnet er skrevet. Slå det til på den telefon, du kigger på.")
         }
     }
 

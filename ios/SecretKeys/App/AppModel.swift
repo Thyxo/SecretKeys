@@ -23,8 +23,17 @@ final class AppModel: ObservableObject {
     @Published var relayStatus: KeysRelay.Status = .off
     @Published var liveText = ""
     @Published var history: [Peeked] = []
-    /// Relæets bud på det fulde navn (hører til `person.q`)
+    /// Buddet på det fulde navn (hører til `person.q`)
     @Published var person: PersonGuess?
+    /// Indstillingen "Fuldt navn": slå op på Wikipedia, når kun en del af et navn er skrevet. Fra = intet opslag.
+    @Published var fullName = UserDefaults.standard.bool(forKey: "secretkeys.fullName") {
+        didSet {
+            UserDefaults.standard.set(fullName, forKey: "secretkeys.fullName")
+            if fullName { if let h = history.first, !h.cursor { findPerson(h.text) } }
+            else { clearPerson() }
+        }
+    }
+    private var personTask: Task<Void, Never>?
 
     // Klar-tjek
     @Published var relayCheck: Check = .unknown
@@ -229,8 +238,8 @@ final class AppModel: ObservableObject {
 
     private func onState(_ st: [String: Any]) {
         if let s = RelayCodec.seenAt(st) { seenAt = s }
-        let guess = PersonGuess.read(st)
-        if guess != person { person = guess }
+        // Valgt på en anden telefon i samme rum
+        if fullName, let g = PersonGuess.read(st), g.at > (person?.at ?? 0), g.at > started { person = g }
         // Koden fra låseskærmen (Perform på en anden telefon)
         let lp = UrPeek.read(st)
         if UrPeek.isNewCode(lp, lastCodeAt: lastLockAt, startedAt: started) {
@@ -250,6 +259,7 @@ final class AppModel: ObservableObject {
                 history.insert(Peeked(at: Date(), text: text, real: k["real"] as? String ?? "", cursor: k["cursor"] != nil), at: 0)
                 if history.count > 30 { history.removeLast() }
                 if cfg.peekHaptics { haptic.notificationOccurred(.success) }
+                if fullName, k["cursor"] == nil { findPerson(text) }
             }
         } else if let g = st["googleLive"] as? [String: Any], (RelayCodec.num(g["at"]) ?? 0) > started {
             liveText = g["q"] as? String ?? ""
@@ -260,17 +270,46 @@ final class AppModel: ObservableObject {
     func resetPeek() {
         history.removeAll()
         liveText = ""
+        personTask?.cancel()
         person = nil
         relay.configure(relay: cfg.relay, room: cfg.room)
         relay.send(["keys": NSNull(), "googleLive": NSNull(), "keysCmd": NSNull(), "person": NSNull()])
     }
 
+    private static let personSearch = PersonSearch { url in
+        var r = URLRequest(url: url, timeoutInterval: 8)
+        r.setValue("PeekNames/1", forHTTPHeaderField: "User-Agent")
+        let (data, resp) = try await URLSession.shared.data(for: r)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+
+    /// Slå teksten op og læg buddet i rummet, så uret får det. Fejl er tavse: Peek viser altid det skrevne.
+    private func findPerson(_ text: String) {
+        if let g = person, g.fits(text) { return }   // retur + luk giver samme tekst to gange: behold (også et valgt bud)
+        personTask?.cancel()
+        guard PersonSearch.couldBeName(text) else { return }
+        personTask = Task { [weak self] in
+            guard let found = try? await Self.personSearch.find(text), !Task.isCancelled, let self, self.fullName,
+                  let g = PersonGuess(q: text, found: found, now: RelayCodec.nowMs()) else { return }
+            self.person = g
+            if !g.full { self.relay.send(g.patch) }
+        }
+    }
+
+    private func clearPerson() {
+        personTask?.cancel()
+        guard person != nil else { return }
+        person = nil
+        relay.send(["person": NSNull()])
+    }
+
     /// Et andet bud på det fulde navn er det rigtige
     func pick(_ p: PersonGuess.Person) {
         guard var g = person else { return }
-        relay.send(g.pickPatch(p, now: RelayCodec.nowMs()))
-        g.best = p; g.weak = false
+        g.pick(p, now: RelayCodec.nowMs())
         person = g
+        relay.send(g.patch)
         if cfg.peekHaptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     }
 

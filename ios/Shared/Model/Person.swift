@@ -1,7 +1,7 @@
 import Foundation
 
-/// Relæets bud på, hvem tilskueren tænker på, når kun en del af navnet blev skrevet ("de morgan" → Augustus De Morgan).
-/// Relæet slår op og skriver feltet; appen skriver det kun, når magikeren vælger et andet bud.
+/// Buddet på, hvem tilskueren tænker på, når kun en del af navnet blev skrevet ("de morgan" → Augustus De Morgan).
+/// Appens Peek slår op (`PersonSearch`, indstillingen "Fuldt navn") og skriver feltet i rummet, så uret kan vise det:
 ///   person {q, at, ok, id, name, desc, full, weak, alts:[{id, name, desc}]}
 struct PersonGuess: Equatable {
     struct Person: Equatable, Identifiable {
@@ -31,16 +31,33 @@ struct PersonGuess: Equatable {
         return Person(id: o["id"] as? String ?? n, name: n, desc: o["desc"] as? String ?? "")
     }
 
-    /// Hører buddet til denne tekst? (relæet samler mellemrum)
+    /// Hører buddet til denne tekst? (mellemrum samles)
     func fits(_ text: String) -> Bool {
-        !q.isEmpty && q == text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        !q.isEmpty && q == Self.clean(text)
     }
 
-    /// Magikeren vælger et bud: resten af rummet (fx uret) følger med
-    func pickPatch(_ p: Person, now: Double) -> [String: Any] {
+    static func clean(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+
+    /// Resultatet af et opslag, eller nil hvis ingen passer
+    init?(q: String, found f: PersonSearch.Found, now: Double) {
+        guard let b = f.people.first else { return nil }
+        self.init(q: Self.clean(q), at: now, best: b, all: f.people,
+                  full: PersonSearch.fold(b.name) == PersonSearch.fold(q), weak: f.weak)
+    }
+
+    init(q: String = "", at: Double = 0, best: Person = Person(id: "", name: "", desc: ""), all: [Person] = [], full: Bool = false, weak: Bool = false) {
+        self.q = q; self.at = at; self.best = best; self.all = all; self.full = full; self.weak = weak
+    }
+
+    /// Magikeren vælger et bud
+    mutating func pick(_ p: Person, now: Double) {
+        best = p; full = false; weak = false; at = max(now, at)
+    }
+
+    var patch: [String: Any] {
         func dict(_ x: Person) -> [String: Any] { ["id": x.id, "name": x.name, "desc": x.desc] }
-        var o = dict(p)
-        o["q"] = q; o["at"] = max(now, at); o["ok"] = true; o["full"] = false; o["weak"] = false
+        var o = dict(best)
+        o["q"] = q; o["at"] = at; o["ok"] = true; o["full"] = full; o["weak"] = weak
         o["alts"] = all.map(dict)
         return ["person": o]
     }
