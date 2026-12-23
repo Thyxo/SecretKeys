@@ -66,7 +66,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 ## Låseskærm-editor og ClockPlus (2.3)
 
 - `Views/LockFace.swift`: lagene (baggrund, ur, motiv, dato/knapper, statuslinje) deles af Perform, editoren og forhåndsvisningen. Ret udseendet dér, ikke tre steder. `ClockShape` = cifrene som `CGPath` (højden måles på "0").
-- `Glass/ClockGlass.metal` + `.swift` (2.4): urets glas. **Brug ikke `glassEffect` til cifrene** (2.3 gjorde: striber midt i stregerne, farvet kant, skarpe hjørner; ejeren afviste det). Tallene er tilpasset ægte screenshots: baggrund sløret 16 pt × 0,96 + 23 % hvidt, yderste 4 pt bryder lyset indad (op til 40 pt, sløret 3 pt), 0,3 pt lysstribe hvor kanten vender mod lyset (`ClockLight`, tyngdekraften), hjørner rundet 2,8 pt. `Shared/Model/DistanceField.swift` (testes) laver afstanden til kanten. `GlassUniforms` skal have samme rækkefølge i Metal og Swift. Forhåndsvisning og miniaturer får et billede (`ClockGlass.image`), for `ImageRenderer` kan ikke tegne Metal-views.
+- `Glass/ClockGlass.metal` + `.swift` (2.4): urets glas. **Brug ikke `glassEffect` til cifrene** (2.3 gjorde: striber midt i stregerne, farvet kant, skarpe hjørner; ejeren afviste det). Tallene er tilpasset ægte screenshots: baggrund sløret 16 pt × 0,96 + 23 % hvidt, yderste 4 pt bryder lyset indad (op til 40 pt, sløret 3 pt), lysstribe i den yderste 1 pt, hvor kanten vender mod lyset (`ClockLight`: −107° i ro, følger tyngdekraften), og en hårfin linje 0,83 pt uden for, hjørner rundet 2,8 pt. `Shared/Model/DistanceField.swift` (testes) laver afstanden til kanten. `GlassUniforms` skal have samme rækkefølge i Metal og Swift. Forhåndsvisning og miniaturer får et billede (`ClockGlass.image`), for `ImageRenderer` kan ikke tegne Metal-views.
 - `Views/LockEditor.swift`: editoren. Ændringer skrives direkte i `lock.s`; Annuller lægger `before` tilbage. Hjørnet kalder `LockModel.reshape`: uret holder 335 pt i bredden og strækkes med HGHT-aksen (`ClockFit`), som på iOS 26.
 - `Shared/Model/ClockPlan.swift` (testes; samme regler som ClockPlus/src/clock.js): `ClockPlan` (valg) + `ClockRun` (start, tilskuerens tid, `override` fra rul/tastatur) → vist tid. Uden tilstand, så app og ur regner ens. Minutterne må aldrig gå baglæns undtagen ved "roll" og "jump". Står klokken stille, går sekunderne stadig.
 - Med ClockPlus skjules iPhonens statuslinje (den viser den rigtige tid), og `FakeStatusBar` tegnes, også på hjemmeskærmen.
@@ -80,6 +80,16 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - `App/LockScreens.swift`: gemte låseskærme (Application Support/LockScreens). Den valgte lever i `LockModel`; `keep()` gemmer den. `LockSettings.wearing` bestemmer, hvad der skifter: nye felter om showet (kode, oplåsning) skal med dér.
 - Relæ-feltet `lockClock {on, at, t0, offset, behavior, dur}`: låseskærmens tid. Urskiver med `clock.kind == "lock"` (standard på nye) følger det.
 - Perform: grebet nulstilles via `@GestureState pulling` (iOS kalder ikke `onEnded`, når appen forlades), og `willResignActive` låser igen. `defersSystemGestures(.bottom)`, så stryg op nederst ikke går hjem.
+
+## Editorens panel, ikoner og banner (2.5)
+
+- Screenshots fra iPhone er Display P3: omregn til sRGB, før de måles mod appens egne (uden profil).
+- Styrken 90–96 % er iPhonens glas (ejerens skyder stod på ca. 94 %, og glasset blev for lyst).
+- Notifikationer redigeres i `LockEditor.notesPanel`, ikke i et ark: et ark springer op i fuld højde, når tastaturet kommer. Kortet, der redigeres (`LockModel.editingNote`), ses over panelet.
+- "Ligger der fra start" vises altid. Mangler fletteordet, er teksten `LockNotes.hiddenText`. Alderen ændres ikke, når ordet kommer.
+- `Shared/Model/IconGrid.swift` (testes): finder ikon-nettet på et screenshot (4 kolonner spejlet om midten, kanter), `cleanBadge` spejler venstre hjørne over det røde tal. Samlingen er `LockModel.ownIcons` (`eget-*.png` i `noteDir`, ryddes ikke væk).
+- Banner på hjemmeskærmen: `PerformView.homeNotes`.
+- Den store island: 94,3–298,7 pt, Face ID midt i 273,8. Telefonens egen island dækker 133–260 pt. På kode-skærmen tegnes statuslinjen kort (uden signal), som iOS gør.
 
 ## Urskive-designeren (2.0, 2.1)
 

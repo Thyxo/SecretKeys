@@ -38,6 +38,8 @@ struct PerformView: View {
     @State private var open: CGFloat = 0
     /// Stakken eller antallet er foldet ud
     @State private var unfolded = false
+    /// Banneret på hjemmeskærmen
+    @State private var banner: ShownNote?
 
     private var s: LockSettings { lock.s }
 
@@ -74,7 +76,9 @@ struct PerformView: View {
                         .allowsHitTesting(false)
                 }
 
-                if s.drawsStatus { status(size) }
+                if phase == .home { homeNotes(size) }
+
+                if fakeStatus { status(size) }
 
                 if padDigits != nil { hiddenPad(size) }
 
@@ -86,7 +90,7 @@ struct PerformView: View {
             .gesture(swipeUp(size), including: phase == .lock && padDigits == nil ? .all : .subviews)
         }
         .ignoresSafeArea()
-        .statusBarHidden(s.drawsStatus)
+        .statusBarHidden(fakeStatus)
         // Stryg op nederst går til koden, ikke ud af appen. iPhonens egen streg skjules, vores er tegnet.
         .defersSystemGestures(on: .bottom)
         .persistentSystemOverlays(.hidden)
@@ -103,6 +107,10 @@ struct PerformView: View {
         }
         .preferredColorScheme(.dark)
     }
+
+    /// Statuslinjen tegnes med ClockPlus og på kode-skærmen: dér gør iOS den kort, så den store island kan være der
+    private var fakeStatus: Bool { s.drawsStatus || wideIsland }
+    private var wideIsland: Bool { phase == .code && s.island && IslandOverlay.hasIsland }
 
     // MARK: Låseskærmen
 
@@ -187,6 +195,43 @@ struct PerformView: View {
         AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
     }
 
+    /// Er telefonen låst op, kommer nye notifikationer som et banner øverst, som på iPhone
+    private func homeNotes(_ size: CGSize) -> some View {
+        ZStack(alignment: .top) {
+            TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                let list = lock.shownNotes(ctx.date).filter { !$0.note.old }
+                Color.clear
+                    .onChange(of: list.map(\.id)) { old, new in
+                        guard let n = list.first(where: { !old.contains($0.id) }) else { return }
+                        show(n)
+                    }
+                    .onChange(of: list.first { $0.id == banner?.id }?.text) { _, _ in
+                        if let b = banner, let n = list.first(where: { $0.id == b.id }) { banner = n }
+                    }
+            }
+            .allowsHitTesting(false)
+            if let n = banner {
+                NoteCard(lock: lock, n: n, screen: size, banner: true)
+                    .environment(\.colorScheme, .dark)
+                    .gesture(DragGesture(minimumDistance: 8).onEnded { if $0.translation.height < -8 { hide(n) } })
+                    .padding(.top, 58 * size.height / 852)
+                    .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.8, anchor: .top)))
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    private func show(_ n: ShownNote) {
+        if s.noteBuzz { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { banner = n }
+        after(5.5) { hide(n) }
+    }
+
+    private func hide(_ n: ShownNote) {
+        guard banner?.id == n.id else { return }
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.95)) { banner = nil }
+    }
+
     /// Usynligt felt over datoen: dobbelttryk = notifikationen, der venter på trykket
     @ViewBuilder
     private func dateZone(_ size: CGSize) -> some View {
@@ -203,8 +248,8 @@ struct PerformView: View {
     /// iPhonens egen statuslinje viser den rigtige tid, så med ClockPlus tegnes den
     private func status(_ size: CGSize) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            FakeStatusBar(left: phase == .home ? lock.timeText(lock.clockDate(ctx.date), sep: ".") : s.carrier,
-                          clock: phase == .home, s: s, size: size)
+            FakeStatusBar(left: phase == .home || wideIsland ? lock.timeText(lock.clockDate(ctx.date), sep: ".") : s.carrier,
+                          clock: phase == .home || wideIsland, s: s, size: size, short: wideIsland)
         }
     }
 
@@ -346,6 +391,7 @@ struct PerformView: View {
             homeIn = 0
             code = ""
             busy = false
+            banner = nil
         }
     }
 
@@ -409,9 +455,11 @@ struct IslandOverlay: View {
                 .opacity(padlock ? Double(1 - p) : 0)
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
         } else if Self.hasIsland {
-            let x0 = mix(110, 93), x1 = mix(278, 280), y0 = mix(11, 10), y1 = mix(48, 62)
+            // Målt på iOS 26. Telefonens egen island (133–260 pt) dækker det, der tegnes under den: lås og Face ID står uden for.
+            let x0 = mix(110, 94.3), x1 = mix(278, 298.7), y0 = mix(11, 10), y1 = mix(48, 62)
             ZStack(alignment: .topLeading) {
                 Capsule().fill(.black)
+                    .overlay { Capsule().stroke(.white.opacity(0.1), lineWidth: 1 * sx) }
                     .frame(width: (x1 - x0) * sx, height: (y1 - y0) * sy)
                     .position(x: (x0 + x1) / 2 * sx, y: (y0 + y1) / 2 * sy)
                 Image(systemName: "lock.fill")
@@ -422,10 +470,10 @@ struct IslandOverlay: View {
                     .position(x: mix(128, 120) * sx, y: mix(30, 36) * sy)
                 Image(systemName: "faceid")
                     .resizable().scaledToFit()
-                    .frame(width: 22 * sx, height: 22 * sx)
+                    .frame(width: 21 * sx, height: 21 * sx)
                     .foregroundStyle(Color(red: 0.55, green: 0.86, blue: 0.47))
                     .opacity(Double(max(0, (p - 0.5) * 2)))
-                    .position(x: 256 * sx, y: 36 * sy)
+                    .position(x: 273.8 * sx, y: 35.8 * sy)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         } else {

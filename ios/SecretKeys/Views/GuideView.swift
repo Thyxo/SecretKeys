@@ -57,7 +57,7 @@ struct GuideView: View {
                 RowLabel("Tilbage til rigtig tid", icon: "clock.fill", color: .blue,
                          detail: "Dobbelttryk på uret: det tæller synligt på plads. Hold på uret = usynligt tastatur (1437 = 14.37).")
                 RowLabel("Notifikationer", icon: "bell.badge.fill", color: .red,
-                         detail: "Klokke-knappen i editoren. Flet ordet, koden eller sangen ind, så er notifikationen afsløringen.")
+                         detail: "Klokke-knappen i editoren. Flet ordet, koden eller sangen ind, så er notifikationen afsløringen. Klip rigtige app-ikoner ud af et screenshot af hjemmeskærmen.")
                 RowLabel("Flere låseskærme", icon: "square.on.square", color: .blue,
                          detail: "Låseskærm → Ny. Tryk på en for at bruge den, hold på den for at omdøbe eller slette.")
                 RowLabel("Koden", icon: "circle.grid.3x3.fill", color: .gray,

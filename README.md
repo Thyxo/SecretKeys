@@ -29,7 +29,9 @@ Telefonen ligner en låst iPhone (iOS 26) med din egen baggrund. Tilskueren stry
 
 **ClockPlus** (samme idé som clockplus.vercel.app): klokken går forud eller bagud, viser et bestemt klokkeslæt (forudsigelse) eller det klokkeslæt, tilskueren skriver. Bagefter kan den stå stille, gå videre, vente på, glide til eller springe til rigtig tid. Dobbelttryk på uret = rul synligt til rigtig tid. Hold på uret = usynligt tastatur i 8 sek. (1437 = 14.37). Statuslinjen tegnes så, for iPhonens egen viser den rigtige tid. På egne urskiver slås det til på klokkeslættet (Indhold → ClockPlus); "Som telefon" viser samme tid som låseskærmen.
 
-**Notifikationer:** klokke-knappen i editoren (eller Låseskærm → Notifikationer). Vælg app-ikon (tegnet, fra din hjemmeskærm eller Fotos), titel, tekst, alder, antal og billeder. Vis som liste, stak eller antal. En notifikation kan ligge der fra start, komme efter lidt tid, når tilskueren har skrevet, efter en kode, eller når du dobbelttrykker på datoen. Flet tilskuerens ord, kode, sang eller kort ind i teksten, fx "Hvorfor drømte jeg om {ord} i nat?". Dem, der er sat til "Kun i Notifikationscenter", ses ved at stryge op midt på skærmen; stryg op nederst = koden.
+**Notifikationer:** klokke-knappen i editoren (eller Låseskærm → Notifikationer). Vælg app-ikon (dine egne, klippet ud af et screenshot af hjemmeskærmen, eller et tegnet), titel, tekst, alder, antal og billeder. Vis som liste, stak eller antal. En notifikation kan ligge der fra start, komme efter lidt tid, når tilskueren har skrevet, efter en kode, eller når du dobbelttrykker på datoen. Flet tilskuerens ord, kode, sang eller kort ind i teksten, fx "Hvorfor drømte jeg om {ord} i nat?". Dem, der er sat til "Kun i Notifikationscenter", ses ved at stryge op midt på skærmen; stryg op nederst = koden.
+
+Mangler tilskuerens ord endnu, står der "Notifikation" i dem, der ligger der fra start; teksten kommer frem, når ordet er der. Er telefonen låst op i Perform, kommer nye som et banner øverst.
 
 **Flere låseskærme:** Låseskærm → Ny. Hver har sin baggrund, sit ur, ClockPlus og sine notifikationer. Koden og de røde tal er fælles.
 

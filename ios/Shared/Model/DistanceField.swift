@@ -11,14 +11,34 @@ enum DistanceField {
     static func make(_ mask: [UInt8], width w: Int, height h: Int, round: Float = 0) -> [Float] {
         precondition(mask.count == w * h)
         var d = signed(w, h) { i in Float(mask[i]) / 255 }
-        guard round > 0.2, let deep = d.max() else { return d }
+        guard round > 0.2, let deep = d.max() else { return smooth(d, w, h) }
         // Tynde streger må ikke forsvinde: rund højst med en del af stregens halve bredde
         let r = min(round, deep * 0.45)
-        guard r > 0.2 else { return d }
+        guard r > 0.2 else { return smooth(d, w, h) }
         // Skrump med r, og voks med r igen: det, der er smallere end r (spidserne), kommer ikke med tilbage
         let inner = signed(w, h) { i in min(1, max(0, d[i] - r + 0.5)) }
         for i in d.indices { d[i] = min(d[i], inner[i] + r) }
-        return d
+        return smooth(d, w, h)
+    }
+
+    /// Udjævn trinene langs skrå kanter (1-2-1 to gange), ellers bliver lysstriben takket
+    private static func smooth(_ d: [Float], _ w: Int, _ h: Int) -> [Float] {
+        var a = d, b = d
+        a.withUnsafeMutableBufferPointer { a in
+            b.withUnsafeMutableBufferPointer { b in
+                for _ in 0..<2 {
+                    for y in 0..<h {
+                        let r = y * w
+                        for x in 0..<w { b[r + x] = (a[r + max(0, x - 1)] + 2 * a[r + x] + a[r + min(w - 1, x + 1)]) / 4 }
+                    }
+                    for y in 0..<h {
+                        let r = y * w, up = max(0, y - 1) * w, down = min(h - 1, y + 1) * w
+                        for x in 0..<w { a[r + x] = (b[up + x] + 2 * b[r + x] + b[down + x]) / 4 }
+                    }
+                }
+            }
+        }
+        return a
     }
 
     /// Afstand med plus og minus ud fra dækningen (0–1). Halvt dækkede pixels giver kanten en brøkdel af en pixel.

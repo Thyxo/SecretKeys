@@ -209,10 +209,10 @@ final class ClockGlass {
         u.screen = SIMD2(Float(size.width), Float(size.height))
         u.wallScale = SIMD2(Float(1 / w), Float(1 / h))
         u.wallBias = SIMD2(Float(0.5 - (size.width / 2 + l.pan.x * size.width) / w), Float(0.5 - (size.height / 2 + l.pan.y * size.height) / h))
-        // Standarden (92 %) er iPhonens eget glas. Længst til højre bliver det næsten mælkehvidt.
-        let full = max(0, (l.strength - 0.92) / 0.08)
+        // Fra 90 til 96 % er det iPhonens eget glas (standarden er 92). Længst til højre bliver det næsten mælkehvidt.
+        let full = max(0, (l.strength - 0.96) / 0.04)
         u.color = SIMD4(l.color, Float((l.tinted ? 0.3 * l.strength : 0) + 0.3 * full))
-        u.glow = Float(0.231 * min(1, l.strength / 0.92))
+        u.glow = Float(0.231 * min(1, l.strength / 0.9))
         u.light = SIMD2(Float(cos(light)), Float(sin(light)))
         u.shine = Float(shine)
         u.dim = Float(l.dim)
@@ -252,7 +252,7 @@ final class ClockGlass {
         d.usage = .renderTarget
         d.storageMode = .shared
         guard let t = device.makeTexture(descriptor: d), let cb = queue.makeCommandBuffer() else { return nil }
-        draw(l, f, size: size, view: size, pixels: px, light: ClockLight.rest, shine: 0.6, pass: Self.clearPass(t), into: cb)
+        draw(l, f, size: size, view: size, pixels: px, light: ClockLight.rest, shine: 1, pass: Self.clearPass(t), into: cb)
         cb.commit()
         cb.waitUntilCompleted()
         var data = Data(count: w * h * 4)
@@ -274,8 +274,8 @@ final class ClockGlass {
 @MainActor
 final class ClockLight {
     static let shared = ClockLight()
-    /// Lyset i ro: fra øverst til venstre (målt)
-    static let rest = -145 * Double.pi / 180
+    /// Lyset i ro: næsten lige oppefra, lidt fra venstre (målt)
+    static let rest = -107 * Double.pi / 180
 
     private(set) var angle = ClockLight.rest
     private let motion = CMMotionManager()
@@ -353,7 +353,7 @@ struct GlassClockView: UIViewRepresentable {
         private var size = CGSize.zero
         private var field: ClockGlass.Field?
         private var busy = false
-        private static let scale = 1.6
+        private static let scale = 2.5
 
         init(_ g: ClockGlass) { glass = g }
 
@@ -391,7 +391,7 @@ struct GlassClockView: UIViewRepresentable {
                   let cb = glass.queue.makeCommandBuffer() else { return }
             if let field {
                 glass.draw(look, field, size: size, view: v.bounds.size, pixels: Double(v.contentScaleFactor), light: ClockLight.shared.angle,
-                           shine: 0.85, pass: pass, into: cb)
+                           shine: 1, pass: pass, into: cb)
             } else if let e = cb.makeRenderCommandEncoder(descriptor: pass) {
                 e.endEncoding()
             }

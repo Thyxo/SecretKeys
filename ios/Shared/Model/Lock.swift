@@ -101,6 +101,8 @@ struct LockSettings: Codable, Equatable {
     var noteStyle = "list"
     /// Telefonen vibrerer, når en notifikation kommer
     var noteBuzz = true
+    /// iOS slører baggrunden let bag uret, så det er nemmere at læse (2.5)
+    var softTop = true
 
     init() {}
 
@@ -110,7 +112,7 @@ struct LockSettings: Codable, Equatable {
         case dim, passcodeBlur, watchFace, footer, layout
         case island, badges, badgeSource, badgeFixed, badgeCells, badgeDX, badgeDY, badgeScale
         case clock, clockColor, clockLiquid, depth, wallZoom, wallX, wallY, dateMode, dateText, leftButton, rightButton, padlock, grabber, batteryNumber
-        case clockRound, clockShine, homeBar, notesOn, notes, noteStyle, noteBuzz
+        case clockRound, clockShine, homeBar, notesOn, notes, noteStyle, noteBuzz, softTop
     }
 
     init(from decoder: Decoder) throws {
@@ -170,6 +172,7 @@ struct LockSettings: Codable, Equatable {
         notes = v(.notes, d.notes)
         noteStyle = v(.noteStyle, d.noteStyle)
         noteBuzz = v(.noteBuzz, d.noteBuzz)
+        softTop = v(.softTop, d.softTop)
         if layout < 2 {
             // 1.7.0 havde forkerte mål: ur og overskrift følger nu den ægte låseskærm
             clockSize = d.clockSize; clockWeight = d.clockWeight; clockHeight = d.clockHeight
@@ -234,6 +237,7 @@ struct LockSettings: Codable, Equatable {
         try c.encode(notes, forKey: .notes)
         try c.encode(noteStyle, forKey: .noteStyle)
         try c.encode(noteBuzz, forKey: .noteBuzz)
+        try c.encode(softTop, forKey: .softTop)
     }
 
     /// En anden gemt låseskærm: udseende, ClockPlus og notifikationer skifter.

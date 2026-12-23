@@ -2,6 +2,7 @@
 // Bruges af Perform, editoren og den lille forhåndsvisning, så de altid ser ens ud.
 // Målt på ægte iOS 26 (iPhone 15 Pro, 393 × 852 pt) og skaleret til `size`.
 import CoreText
+import Network
 import SwiftUI
 import UIKit
 
@@ -34,6 +35,14 @@ struct LockBackground: View {
         ZStack {
             if let w = lock.wallpaper {
                 LockWallpaper(image: w, s: lock.s, size: size)
+                if lock.s.softTop, let b = lock.softened {
+                    // Målt på iOS 26: fuldt ned til 250 pt, væk ved 360 pt
+                    LockWallpaper(image: b, s: lock.s, size: size)
+                        .mask {
+                            LinearGradient(stops: [.init(color: .black.opacity(0.78), location: 250.0 / 852), .init(color: .clear, location: 360.0 / 852)],
+                                           startPoint: .top, endPoint: .bottom)
+                        }
+                }
                 if p > 0, let b = lock.blurred {
                     LockWallpaper(image: b, s: lock.s, size: size).opacity(Double(p) * lock.s.passcodeBlur)
                 }
@@ -232,6 +241,21 @@ struct LockExtras: View {
     }
 }
 
+/// Er telefonen på wi-fi lige nu? (til den tegnede statuslinje)
+final class NetKind: @unchecked Sendable {
+    static let shared = NetKind()
+    private let monitor = NWPathMonitor()
+    private(set) var wifi = true
+
+    private init() {
+        monitor.pathUpdateHandler = { [weak self] p in
+            let on = p.usesInterfaceType(.wifi)
+            DispatchQueue.main.async { self?.wifi = on }
+        }
+        monitor.start(queue: .global(qos: .utility))
+    }
+}
+
 /// Statuslinjen, når iPhonens egen er skjult (ClockPlus): den ægte ville vise den rigtige tid.
 struct FakeStatusBar: View {
     /// Operatøren på låseskærmen, klokken på hjemmeskærmen
@@ -239,6 +263,8 @@ struct FakeStatusBar: View {
     let clock: Bool
     let s: LockSettings
     let size: CGSize
+    /// Den korte linje ved siden af den store island: tid, net og batteri
+    var short = false
 
     private var level: Double {
         let b = Double(UIDevice.current.batteryLevel)
@@ -253,14 +279,18 @@ struct FakeStatusBar: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(width: 88 * sx)
-                .position(x: 66 * sx, y: 30 * sy)
+                .position(x: (short ? 52.8 : 66) * sx, y: (short ? 29.3 : 30) * sy)
             HStack(spacing: 6 * sx) {
-                Image(systemName: "cellularbars").font(.system(size: 14.5 * sx, weight: .semibold))
-                Image(systemName: "wifi").font(.system(size: 14.5 * sx, weight: .semibold))
+                if !short { Image(systemName: "cellularbars").font(.system(size: 14.5 * sx, weight: .semibold)) }
+                if !short || NetKind.shared.wifi {
+                    Image(systemName: "wifi").font(.system(size: 14.5 * sx, weight: .semibold))
+                } else {
+                    Text("5G").font(.system(size: 14 * sx, weight: .medium))
+                }
                 battery(sx)
             }
             .fixedSize()
-            .position(x: 321.5 * sx, y: 30 * sy)
+            .position(x: (short ? 338 : 321.5) * sx, y: (short ? 29.3 : 30) * sy)
         }
         .foregroundStyle(.white)
         .frame(width: size.width, height: size.height, alignment: .topLeading)

@@ -25,12 +25,14 @@ struct LockNote: Codable, Equatable, Identifiable {
     var delay = 0
     /// Ligger kun i Notifikationscenter (stryg op midt på skærmen)
     var old = false
+    /// "TIDSFØLSOM" over titlen
+    var urgent = false
 
     init() {}
 
     static func newID() -> String { RelayCodec.newID() }
 
-    enum CodingKeys: String, CodingKey { case id, icon, title, subtitle, text, time, minutes, count, avatar, thumb, when, delay, old }
+    enum CodingKeys: String, CodingKey { case id, icon, title, subtitle, text, time, minutes, count, avatar, thumb, when, delay, old, urgent }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -39,6 +41,7 @@ struct LockNote: Codable, Equatable, Identifiable {
         id = v(.id, d.id); icon = v(.icon, d.icon); title = v(.title, d.title); subtitle = v(.subtitle, d.subtitle)
         text = v(.text, d.text); time = v(.time, d.time); minutes = v(.minutes, d.minutes); count = v(.count, d.count)
         avatar = v(.avatar, d.avatar); thumb = v(.thumb, d.thumb); when = v(.when, d.when); delay = v(.delay, d.delay); old = v(.old, d.old)
+        urgent = v(.urgent, d.urgent)
     }
 
     /// Navnene på de billeder, notifikationen bruger
@@ -85,7 +88,7 @@ struct ShownNote: Equatable, Identifiable {
 
 enum LockNotes {
     static let triggers: [(id: String, name: String, help: String)] = [
-        ("start", "Ligger der fra start", "Er der, når Perform begynder."),
+        ("start", "Ligger der fra start", "Er der, når Perform begynder. Mangler ordet endnu, står der \"Notifikation\", som når iPhonen skjuler beskeder. Teksten kommer, så snart ordet er der."),
         ("delay", "Efter lidt tid", "Kommer så længe efter, at Perform er begyndt."),
         ("typed", "Når tilskueren har skrevet", "Kommer, når ordet, koden eller sangen i teksten er nyt. Uden fletteord: når der er skrevet et ord."),
         ("code", "Efter en kode", "Kommer, når der er tastet en hel kode på låseskærmen."),
@@ -149,7 +152,9 @@ enum LockNotes {
     static func arrival(_ n: LockNote, _ c: Context) -> Double? {
         let age = Double(max(0, n.minutes)) * 60_000, wait = Double(max(0, n.delay)) * 1000
         if c.preview { return c.now - (n.when == "start" ? age : 0) }
-        // Teksten kan ikke stå der, før fletteordene er kommet
+        // Den, der ligger der fra start, er der altid. Mangler et ord, er teksten skjult (`hidden`), til det kommer.
+        if n.when == "start" { return c.start - age }
+        // Teksten på de andre kan ikke stå der, før fletteordene er kommet
         var ready = 0.0
         for t in used(n) {
             guard let v = value(t, c.peek), v.at >= c.start - before else { return nil }
@@ -168,18 +173,29 @@ enum LockNotes {
         case "tap":
             guard c.tapAt > c.start else { return nil }
             at = c.tapAt + wait
-        default:
-            return ready > c.start ? ready : c.start - age
+        default: return nil
         }
         at = max(at, ready)
         return at <= c.now ? at : nil
     }
+
+    /// Fletteordene er ikke kommet endnu
+    private static func hidden(_ n: LockNote, _ c: Context) -> Bool {
+        !c.preview && used(n).contains { t in (value(t, c.peek)?.at ?? 0) < max(1, c.start - before) }
+    }
+
+    /// Som iPhonen skriver, når beskeder er skjult
+    static let hiddenText = "Notifikation"
 
     /// Notifikationerne på skærmen, nyeste først
     static func shown(_ notes: [LockNote], _ c: Context, calendar: Calendar = .current) -> [ShownNote] {
         let all: [(i: Int, s: ShownNote)] = notes.enumerated().compactMap { i, n in
             guard let at = arrival(n, c) else { return nil }
             let time = n.time.isEmpty ? timeText(at: c.shown - (c.now - at), now: c.shown, calendar: calendar) : n.time
+            if hidden(n, c) {
+                let named = tokens.contains { n.title.contains($0.id) }
+                return (i, ShownNote(note: n, title: named ? NoteApp.by(n.icon)?.name ?? "Ny besked" : n.title, subtitle: "", text: hiddenText, time: time, at: at))
+            }
             return (i, ShownNote(note: n, title: fill(n.title, c.peek), subtitle: fill(n.subtitle, c.peek), text: fill(n.text, c.peek), time: time, at: at))
         }
         return all.sorted { $0.s.at != $1.s.at ? $0.s.at > $1.s.at : $0.i < $1.i }.map(\.s)

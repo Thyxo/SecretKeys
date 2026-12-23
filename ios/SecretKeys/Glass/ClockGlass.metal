@@ -44,11 +44,11 @@ fragment float4 clockGlassFragment(GlassVertex in [[stage_in]], constant GlassUn
     constexpr sampler s(filter::linear, address::clamp_to_edge);
     float px = field.sample(s, in.uv).r;
     float cover = saturate(px / u.fieldScale * u.pixels + 0.5);
-    if (cover <= 0) { return float4(0); }
     float d = px / (u.fieldScale * u.unit);     // målte pt fra kanten
+    if (d < -1.6) { return float4(0); }
 
     // Retningen ud mod den nærmeste kant
-    float2 e = 1.0 / float2(field.get_width(), field.get_height());
+    float2 e = 1.5 / float2(field.get_width(), field.get_height());
     float2 g = float2(field.sample(s, in.uv + float2(e.x, 0)).r - field.sample(s, in.uv - float2(e.x, 0)).r,
                       field.sample(s, in.uv + float2(0, e.y)).r - field.sample(s, in.uv - float2(0, e.y)).r);
     float len = length(g);
@@ -65,7 +65,10 @@ fragment float4 clockGlassFragment(GlassVertex in [[stage_in]], constant GlassUn
     c = mix(c, u.color.rgb, u.color.a);
 
     // Lyset fanger kanten dér, hvor den vender mod lyset, og på den modsatte side
-    float rim = exp(-pow((d - 0.42) / 0.3, 2.0)) * (0.04 + u.shine * pow(abs(dot(n, u.light)), 8.0));
-    c += (1 - c) * saturate(rim);
-    return float4(saturate(c) * cover, cover);
+    float facing = u.shine * smoothstep(0.6, 1.0, abs(dot(n, u.light)));
+    c += (1 - c) * saturate(facing * 0.8 * (1 - smoothstep(0.1, 1.1, d)));
+
+    // En hårfin genskinslinje 0,83 pt uden for kanten, dér hvor lysstriben er
+    float hair = facing * 0.26 * saturate(1 - abs(d + 0.83) * u.unit * u.pixels / 0.9) * (1 - cover);
+    return float4(saturate(c) * cover + hair, cover + hair);
 }

@@ -10,6 +10,8 @@ final class LockModel: ObservableObject {
     @Published private(set) var wallpaper: UIImage? { didSet { makeBlurs(); cutout = nil } }
     /// Baggrunden sløret (bag kode-skærmen), regnet én gang
     @Published private(set) var blurred: UIImage?
+    /// Baggrunden sløret 1,7 pt (bag uret)
+    private(set) var softened: UIImage?
     /// Motivet fritlagt (Dybde)
     @Published private(set) var cutout: UIImage?
     /// Baggrunden (eller farverne uden baggrund), som glasset ser den, og en let sløret kopi til notifikationernes glas
@@ -27,6 +29,8 @@ final class LockModel: ObservableObject {
     private var lastCode: String?
     private var lastCodeAt = 0.0
     private var lastCodeOwn = false
+    /// Notifikationen, der redigeres i editoren lige nu: kun den vises over panelet
+    @Published var editingNote = ""
     /// Dobbelttryk på datoen (notifikationer, der kommer "Når du trykker")
     @Published private var tapAt = 0.0
     private var toldClock: ClockAnchor?
@@ -60,10 +64,11 @@ final class LockModel: ObservableObject {
         blurred = wallpaper.flatMap { Self.blur($0) }
         backdrop = wallpaper ?? Self.plain
         // 3,4 pt på skærmen
-        noteBackdrop = wallpaper.flatMap { w in
-            let k = max(393 / w.size.width, 852 / w.size.height)
-            return Self.blur(w, radius: 3.4 / k * w.scale)
-        } ?? backdrop
+        func soft(_ pt: Double) -> UIImage? {
+            wallpaper.flatMap { w in Self.blur(w, radius: pt / max(393 / w.size.width, 852 / w.size.height) * w.scale) }
+        }
+        noteBackdrop = soft(3.4) ?? backdrop
+        softened = soft(1.7)
     }
 
     /// Farverne, når der ikke er valgt en baggrund (samme som LockBackground)
@@ -358,7 +363,7 @@ final class LockModel: ObservableObject {
     }
 
     /// Gem et billede beskåret til et kvadrat. Svaret er navnet.
-    func saveNoteImage(_ img: UIImage) -> String? {
+    func saveNoteImage(_ img: UIImage, name: String = LockNote.newID()) -> String? {
         let f = UIGraphicsImageRendererFormat.default()
         f.scale = 1
         let side = 180.0, k = side / max(1, min(img.size.width, img.size.height)), w = img.size.width * k, h = img.size.height * k
@@ -366,7 +371,6 @@ final class LockModel: ObservableObject {
             img.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
         }
         try? FileManager.default.createDirectory(at: Self.noteDir, withIntermediateDirectories: true)
-        let name = LockNote.newID()
         guard (try? png.write(to: Self.noteDir.appendingPathComponent(name + ".png"))) != nil else { return nil }
         return name
     }
@@ -375,7 +379,65 @@ final class LockModel: ObservableObject {
     private func cleanNoteImages() {
         let used = Set((s.notes + LockScreens.load().items.flatMap(\.s.notes)).flatMap(\.images))
         for u in (try? FileManager.default.contentsOfDirectory(at: Self.noteDir, includingPropertiesForKeys: nil)) ?? []
-            where !used.contains(u.deletingPathExtension().lastPathComponent) { try? FileManager.default.removeItem(at: u) }
+            where !used.contains(u.deletingPathExtension().lastPathComponent) && !u.lastPathComponent.hasPrefix(Self.own) { try? FileManager.default.removeItem(at: u) }
+    }
+
+    // MARK: Dine app-ikoner
+
+    /// Ikoner klippet ud af hjemmeskærmen (navne i `noteDir`), nyeste først. De ryddes ikke væk som andre billeder.
+    @Published private(set) var ownIcons: [String] = UserDefaults.standard.stringArray(forKey: "secretkeys.icons.v1") ?? [] {
+        didSet { UserDefaults.standard.set(ownIcons, forKey: "secretkeys.icons.v1") }
+    }
+    private static let own = "eget-"
+    private static let homeSeen = "secretkeys.icons.home"
+
+    /// Klip app-ikonerne ud af et screenshot
+    nonisolated static func cutIcons(_ data: Data) -> [UIImage] {
+        guard let img = UIImage(data: data), let cg = HomeStore.normalized(img).cgImage, let p = HomeStore.pixels(cg) else { return [] }
+        let shot = Pixels(w: p.w, h: p.h, px: p.px)
+        return IconGrid.find(shot).compactMap { image(IconGrid.cleanBadge(IconGrid.crop(shot, $0))) }
+    }
+
+    nonisolated private static func image(_ p: Pixels) -> UIImage? {
+        guard let provider = CGDataProvider(data: Data(p.px) as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGImage(width: p.w, height: p.h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: p.w * 4, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil,
+                       shouldInterpolate: true, intent: .defaultIntent).map { UIImage(cgImage: $0) }
+    }
+
+    nonisolated private static func pixels(_ img: UIImage) -> Pixels? {
+        img.cgImage.flatMap(HomeStore.pixels).map { Pixels(w: $0.w, h: $0.h, px: $0.px) }
+    }
+
+    /// Læg ikoner i samlingen. Dem, der er der i forvejen, springes over. Svaret er antallet af nye.
+    @discardableResult
+    func addIcons(_ list: [UIImage]) -> Int {
+        var seen = ownIcons.compactMap { noteImage($0) }.compactMap(Self.pixels).map(IconGrid.print)
+        var new: [String] = []
+        for i in list {
+            guard let p = Self.pixels(i) else { continue }
+            let mark = IconGrid.print(p)
+            guard !seen.contains(where: { IconGrid.same($0, mark) }), let n = saveNoteImage(i, name: Self.own + LockNote.newID()) else { continue }
+            seen.append(mark)
+            new.append(n)
+        }
+        if !new.isEmpty { ownIcons = new + ownIcons }
+        return new.count
+    }
+
+    func removeIcon(_ name: String) {
+        ownIcons.removeAll { $0 == name }
+        let used = (s.notes + LockScreens.load().items.flatMap(\.s.notes)).flatMap(\.images)
+        if !used.contains(name) { try? FileManager.default.removeItem(at: Self.noteDir.appendingPathComponent(name + ".png")) }
+    }
+
+    /// Ikonerne fra den falske hjemmeskærm kommer selv med, én gang for hver opsætning
+    func importHomeIcons() {
+        guard home.ready, let g = home.geo, let d = try? JSONEncoder().encode(g) else { return }
+        let mark = "\(d.count)-\(d.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) })"
+        guard UserDefaults.standard.string(forKey: Self.homeSeen) != mark else { return }
+        UserDefaults.standard.set(mark, forKey: Self.homeSeen)
+        addIcons(home.icons().map { i in Self.pixels(i).flatMap { Self.image(IconGrid.cleanBadge($0)) } ?? i })
     }
 
     // MARK: Flere låseskærme

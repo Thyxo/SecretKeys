@@ -836,7 +836,7 @@ do {
     let d = DistanceField.make(m, width: w, height: h)
     check(abs(d[20 * w + 10] - 0.5) < 0.6 && abs(d[20 * w + 30] - 9.5) < 1.1 && abs(d[20 * w + 5] + 5) < 1.1, "afstande \(d[20 * w + 10]) \(d[20 * w + 30]) \(d[20 * w + 5])")
     let r = DistanceField.make(m, width: w, height: h, round: 5)
-    check(d[10 * w + 10] > 0 && r[10 * w + 10] < 0, "hjørnet rundes")
+    check(r[10 * w + 10] < 0 && r[10 * w + 10] < d[10 * w + 10] - 1, "hjørnet rundes")
     check(abs(r[10 * w + 30] - d[10 * w + 30]) < 0.7 && abs(r[20 * w + 30] - d[20 * w + 30]) < 0.7, "siderne bliver")
     // En tynd streg må ikke forsvinde
     var t = [UInt8](repeating: 0, count: w * h)
@@ -883,6 +883,15 @@ do {
     var tap = LockNote(); tap.when = "tap"
     check(LockNotes.shown([tap], c, calendar: cal).isEmpty, "intet tryk"); c.tapAt = now + 14_000
     check(LockNotes.shown([tap], c, calendar: cal).count == 1, "tryk")
+    var early = LockNote(); early.title = "Mor"; early.text = "Rejs til {ord}"; early.minutes = 15
+    var e = LockNotes.Context(start: now, now: now + 1000, shown: now + 1000)
+    var h = LockNotes.shown([early], e, calendar: cal)
+    check(h.count == 1 && h[0].title == "Mor" && h[0].text == "Notifikation" && h[0].time == "15 min siden", "skjult, til ordet kommer: \(h)")
+    e.peek.final = "gammelt"; e.peek.finalAt = now - 40 * min
+    check(LockNotes.shown([early], e, calendar: cal)[0].text == "Notifikation", "et gammelt ord tæller ikke")
+    e.peek.final = "Paris"; e.peek.finalAt = now + 500
+    h = LockNotes.shown([early], e, calendar: cal)
+    check(h[0].text == "Rejs til Paris" && h[0].time == "15 min siden", "teksten kommer frem i samme besked")
     a.count = 3
     check(LockNotes.countText(LockNotes.shown([a], c)) == "3 notifikationer" && LockNotes.countText(LockNotes.shown([tap], c)) == "1 notifikation", "antal")
     c = LockNotes.Context(start: 0, now: now, shown: now, preview: true)
@@ -921,5 +930,44 @@ do {
     check(EmojiData.search("hun").contains("🐶"), "søg hund")
     check(EmojiData.search("hjerte").first == "😍" || EmojiData.search("hjerte").contains("❤️"), "søg hjerte")
     check(EmojiData.search("").isEmpty, "tom søgning")
+}
+
+// Ikoner klippet ud af et screenshot af hjemmeskærmen
+do {
+    let W = 1179, H = 2556, size = 192, xs = [88, 358, 628, 898], ys = [235, 538, 841, 1144, 1447, 1750, 2289]
+    var img = Pixels(w: W, h: H, px: [UInt8](repeating: 255, count: W * H * 4))
+    // Baggrund: en farveovergang med lidt støj
+    var seed: UInt32 = 7
+    for y in 0..<H { for x in 0..<W {
+        seed = seed &* 1_664_525 &+ 1_013_904_223
+        let n = Int(seed >> 28), i = (y * W + x) * 4
+        img.px[i] = UInt8(40 + y * 90 / H + n); img.px[i + 1] = UInt8(60 + x * 60 / W + n); img.px[i + 2] = UInt8(110 + n)
+    } }
+    var made: [IconGrid.Box] = []
+    for (r, y) in ys.enumerated() { for (c, x) in xs.enumerated() where !(r == 3 && c == 1) && !(r == 5 && c > 1) {
+        made.append(.init(x: x, y: y, size: size))
+        let color = [(230, 230, 235), (20, 20, 24), (40, 190, 80), (250, 200, 30)][(r + c) % 4]
+        for v in 0..<size { for u in 0..<size {
+            let a = abs(Double(u) / 96 - 1), b = abs(Double(v) / 96 - 1), i = ((y + v) * W + x + u) * 4
+            guard pow(a, 5) + pow(b, 5) <= 1 else { continue }
+            let mid = u > 60 && u < 130 && v > 60 && v < 130
+            img.px[i] = UInt8(mid ? 128 : color.0); img.px[i + 1] = UInt8(mid ? 90 : color.1); img.px[i + 2] = UInt8(mid ? 200 : color.2)
+        } }
+    } }
+    // Et rødt tal på det første ikon
+    let cx = 88 + Int(Double(size) * 0.965), cy = 235 + 6, rad = Int(Double(size) * 0.175)
+    for y in cy - rad...cy + rad { for x in cx - rad...cx + rad where hypot(Double(x - cx), Double(y - cy)) <= Double(rad) {
+        let i = (y * W + x) * 4
+        img.px[i] = 235; img.px[i + 1] = 77; img.px[i + 2] = 61
+    } }
+    let found = IconGrid.find(img)
+    check(found.count == made.count, "ikoner: \(found.count) af \(made.count)")
+    check(found.allSatisfy { f in made.contains { abs($0.x - f.x) <= 4 && abs($0.y - f.y) <= 4 && abs($0.size - f.size) <= 4 } }, "ikonernes plads")
+    if let f = found.first {
+        let raw = IconGrid.crop(img, f), clean = IconGrid.cleanBadge(raw), i = (22 * f.size + f.size - 30) * 4
+        check(raw.px[i] == 235 && clean.px[i] == 230 && clean.px[i + 1] == 230, "det røde tal er væk: \(raw.px[i]) \(clean.px[i])")
+        check(IconGrid.same(IconGrid.print(clean), IconGrid.print(clean)) && !IconGrid.same(IconGrid.print(clean), IconGrid.print(IconGrid.crop(img, found[1]))), "samme ikon")
+    }
+    check(IconGrid.find(Pixels(w: 10, h: 10, px: [UInt8](repeating: 0, count: 400))).isEmpty, "for lille")
 }
 if failures == 0 { print("OK: alle tests bestået") } else { print("\(failures) fejl"); exit(1) }

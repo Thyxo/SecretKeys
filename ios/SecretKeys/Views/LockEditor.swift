@@ -36,6 +36,12 @@ struct LockEditor: View {
     @State private var startY: Double?
     @State private var startPan: CGPoint?
     @State private var startZoom: Double?
+    // Notifikationernes panel
+    @State private var keyboard: CGFloat = 0
+    @State private var pulled: CGFloat = 0
+
+    /// Panelets højde. Mens der skrives, er det lavt, så låseskærmen stadig kan ses over tastaturet.
+    private var panelHeight: CGFloat { keyboard > 0 ? 215 : 480 }
 
     var body: some View {
         GeometryReader { g in
@@ -43,19 +49,21 @@ struct LockEditor: View {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 let shown = lock.clockDate(ctx.date)
                 let notes = lock.previewNotes(ctx.date).filter { !$0.note.old }
-                let cards = !notes.isEmpty && lock.s.noteStyle != "count"
+                let one: ShownNote? = panel == .notes ? lock.previewNotes(ctx.date).first { $0.id == lock.editingNote } : nil
+                let cards = one != nil || (!notes.isEmpty && lock.s.noteStyle != "count")
+                // Over panelet er der kun plads til det lave ur
+                let small = panel == .notes && cards
                 ZStack(alignment: .topLeading) {
                     LockBackground(lock: lock, size: size, shade: cards ? 1 : 0)
                         .contentShape(Rectangle())
                         .gesture(pan(size))
                         .simultaneousGesture(zoom(size))
-                    LockClock(lock: lock, time: lock.timeText(shown), size: size, shade: cards ? 1 : 0).allowsHitTesting(false)
-                    LockSubject(lock: lock, size: size, shade: cards ? 1 : 0)
+                    LockClock(lock: lock, time: lock.timeText(shown), size: size, compact: small, shade: cards ? 1 : 0).allowsHitTesting(false)
+                    if !small { LockSubject(lock: lock, size: size, shade: cards ? 1 : 0) }
                     LockExtras(s: lock.s, size: size, date: shown, buttons: false, count: notes.isEmpty || cards ? "" : LockNotes.countText(notes))
                         .allowsHitTesting(false)
                     IslandOverlay(p: 0, size: size, pill: lock.s.island, padlock: lock.s.padlock).allowsHitTesting(false)
-                    frames(size)
-                    if cards { noteCards(notes, size) }
+                    layer(notes, one, cards: cards, size)
                     tools(size)
                 }
                 .frame(width: size.width, height: size.height)
@@ -67,9 +75,14 @@ struct LockEditor: View {
         .statusBarHidden(true)
         .preferredColorScheme(.dark)
         .overlay(alignment: .center) { noteView }
-        .sheet(item: $panel) { p in
+        .overlay { notesPanel }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { m in
+            guard let f = m.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            withAnimation(.spring(response: 0.36, dampingFraction: 1)) { keyboard = max(0, UIScreen.main.bounds.height - f.minY) }
+        }
+        .sheet(item: Binding(get: { panel == .notes ? nil : panel }, set: { if panel != .notes { panel = $0 } })) { p in
             sheet(p)
-                .presentationDetents([.height(p.height), .large])
+                .presentationDetents(p == .date || p == .footer ? [.height(p.height)] : [.height(p.height), .large])
                 .presentationBackgroundInteraction(.enabled)
                 .presentationDragIndicator(.visible)
                 .presentationContentInteraction(.scrolls)
@@ -85,6 +98,54 @@ struct LockEditor: View {
             Task {
                 guard let d = try? await item.loadTransferable(type: Data.self), lock.setWallpaper(d) else { say("Billedet kunne ikke bruges"); return }
             }
+        }
+    }
+
+    // MARK: Notifikationernes panel
+
+    /// Et almindeligt ark springer op i fuld højde, når der skrives, og dækker låseskærmen. Panelet her bliver over tastaturet.
+    @ViewBuilder private var notesPanel: some View {
+        GeometryReader { g in
+            if panel == .notes {
+                VStack(spacing: 0) {
+                    Capsule().fill(.white.opacity(0.35)).frame(width: 36, height: 5)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 22)
+                        .contentShape(Rectangle())
+                        .gesture(pullPanel)
+                        .accessibilityLabel("Luk notifikationer")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { closeNotes() }
+                    NavigationStack { LockNotesForm(lock: lock, live: true) }
+                }
+                .frame(width: g.size.width, height: panelHeight)
+                .background(.regularMaterial)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: keyboard > 0 ? 0 : 44, bottomTrailingRadius: keyboard > 0 ? 0 : 44,
+                                                  topTrailingRadius: 34, style: .continuous))
+                .offset(y: g.size.height - keyboard - panelHeight + pulled)
+                .transition(.move(edge: .bottom))
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.spring(response: 0.4, dampingFraction: 0.9), value: panel == .notes)
+    }
+
+    private var pullPanel: some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .onChanged { pulled = max(0, $0.translation.height) }
+            .onEnded { v in
+                if v.translation.height > 90 || v.predictedEndTranslation.height > 260 { closeNotes() }
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { pulled = 0 }
+            }
+    }
+
+    private func closeNotes() {
+        // Først tastaturet, så panelet
+        if keyboard > 0 {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        } else {
+            panel = nil
+            lock.editingNote = ""
         }
     }
 
@@ -191,6 +252,23 @@ struct LockEditor: View {
         .buttonStyle(.plain)
         .position(x: size.width / 2, y: 819 * sy)
         .accessibilityLabel("Tekst nederst")
+    }
+
+    /// Rammer og kort. Er notifikationernes panel åbent, står kortene lige over det (ét kort, når det redigeres).
+    @ViewBuilder
+    private func layer(_ notes: [ShownNote], _ one: ShownNote?, cards: Bool, _ size: CGSize) -> some View {
+        if panel == .notes {
+            Color.clear.contentShape(Rectangle()).onTapGesture { closeNotes() }
+            if cards {
+                let top = size.height - keyboard - panelHeight + pulled
+                NoteStack(lock: lock, notes: one.map { [$0] } ?? notes, size: size,
+                          stacked: one == nil && (lock.s.noteStyle == "stack" || notes.count > 2), bottom: Double(top / size.height) * 852 - 12)
+                    .allowsHitTesting(false)
+            }
+        } else {
+            frames(size)
+            if cards { noteCards(notes, size) }
+        }
     }
 
     /// Kortene står over værktøjerne, mens der redigeres. På låseskærmen står de 68 pt længere nede.
@@ -432,7 +510,7 @@ struct LockEditor: View {
         switch p {
         case .font: FontPanel(lock: lock)
         case .clock: NavigationStack { LockClockPlusForm(lock: lock) }
-        case .notes: NavigationStack { LockNotesForm(lock: lock) }
+        case .notes: EmptyView()        // eget panel, se `notesPanel`
         case .date:
             page("Dato") {
                 Section {
@@ -648,6 +726,7 @@ private struct TunePanel: View {
                 } header: { Text("Uret") }
                 if lock.wallpaper != nil {
                     Section {
+                        Toggle("Blød bag uret", isOn: $lock.s.softTop)
                         ValueSlider(title: "Mørkere", value: $lock.s.dim, range: 0...0.5, text: "\(Int((lock.s.dim * 100).rounded())) %")
                         ValueSlider(title: "Sløring bag koden", value: $lock.s.passcodeBlur, range: 0...1, text: "\(Int((lock.s.passcodeBlur * 100).rounded())) %")
                     } header: { Text("Baggrund") }

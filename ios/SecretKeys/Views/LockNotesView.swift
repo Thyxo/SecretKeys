@@ -16,7 +16,7 @@ enum NoteLayout {
         let w = 266.0 - (n.note.thumb.isEmpty ? 0 : 44)
         let r = (n.text as NSString).boundingRect(with: CGSize(width: w, height: 1000), options: [.usesLineFragmentOrigin], attributes: [.font: body], context: nil)
         let lines = n.text.isEmpty ? 0 : max(1, min(4, Int((r.height / body.lineHeight).rounded())))
-        return max(66, 11.5 + 18 + (n.subtitle.isEmpty ? 0 : 20) + 22 * Double(lines) + 14.6) + Double(min(2, max(0, n.note.count - 1))) * 8
+        return max(66, 11.5 + 18 + (n.subtitle.isEmpty ? 0 : 20) + (n.note.urgent ? 18 : 0) + 22 * Double(lines) + 14.6) + Double(min(2, max(0, n.note.count - 1))) * 8
     }
 
     /// Er der ikke plads mellem uret og knapperne, bliver uret lavt, som på iPhone
@@ -117,13 +117,22 @@ struct NoteCard: View {
     var open = 0.0
     /// Kort bagved (stak): flere fra samme app eller hele bunken
     var behind: Int?
+    /// Banner oven på hjemmeskærmen: glasset ser det, der ligger under
+    var banner = false
 
     var body: some View {
         let k = screen.width / 393
-        let layers = min(2, max(0, behind ?? n.note.count - 1))
+        let layers = banner ? 0 : min(2, max(0, behind ?? n.note.count - 1))
         VStack(spacing: 0) {
             content(k)
-                .background { NoteGlass(lock: lock, screen: screen, shade: shade, open: open) }
+                .background {
+                    if banner {
+                        RoundedRectangle(cornerRadius: NoteLayout.radius * k, style: .continuous).fill(.ultraThinMaterial)
+                            .overlay { RoundedRectangle(cornerRadius: NoteLayout.radius * k, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1 * k) }
+                    } else {
+                        NoteGlass(lock: lock, screen: screen, shade: shade, open: open)
+                    }
+                }
             ForEach(0..<layers, id: \.self) { i in
                 Color.clear
                     .frame(height: 8 * k)
@@ -142,9 +151,17 @@ struct NoteCard: View {
             icon(k)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6 * k) {
-                    Text(n.title).font(.system(size: 15 * k, weight: .semibold)).lineLimit(1)
+                    if n.note.urgent {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("TIDSFØLSOM").font(.system(size: 13 * k)).foregroundStyle(.white.opacity(0.6))
+                            Text(n.title).font(.system(size: 15 * k, weight: .semibold))
+                        }
+                        .lineLimit(1)
+                    } else {
+                        title(k)
+                    }
                     Spacer(minLength: 0)
-                    Text(n.time).font(.system(size: 13.5 * k)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).layoutPriority(1)
+                    time(k)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     if !n.subtitle.isEmpty {
@@ -176,25 +193,37 @@ struct NoteCard: View {
         .contentShape(Rectangle())
     }
 
+    private func title(_ k: CGFloat) -> some View {
+        Text(n.title).font(.system(size: 15 * k, weight: .semibold)).lineLimit(1)
+    }
+
+    private func time(_ k: CGFloat) -> some View {
+        Text(n.time).font(.system(size: 13.5 * k)).foregroundStyle(.white.opacity(0.62)).lineLimit(1).layoutPriority(1)
+    }
+
+    /// Sort tal, når der er flere fra samme app
+    @ViewBuilder private func number(_ k: CGFloat) -> some View {
+        if n.note.count > 1 {
+            Text("\(n.note.count)")
+                .font(.system(size: 13 * k, weight: .semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 5 * k)
+                .frame(minWidth: 18 * k, minHeight: 18 * k)
+                .background(Capsule().fill(.black))
+                .fixedSize()
+                .offset(x: 4.3 * k, y: -4 * k)
+        }
+    }
+
     @ViewBuilder private func icon(_ k: CGFloat) -> some View {
         if let a = lock.noteImage(n.note.avatar) {
             Image(uiImage: a).resizable().scaledToFill()
                 .frame(width: 38 * k, height: 38 * k)
                 .clipShape(Circle())
                 .overlay(alignment: .bottomTrailing) { NoteIcon(lock: lock, icon: n.note.icon, d: 15.7 * k).offset(x: 3 * k, y: 3 * k) }
+                .overlay(alignment: .topTrailing) { number(k) }
         } else {
             NoteIcon(lock: lock, icon: n.note.icon, d: 38 * k)
-                .overlay(alignment: .topTrailing) {
-                    if n.note.count > 1 {
-                        Text("\(n.note.count)")
-                            .font(.system(size: 13 * k, weight: .semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 5 * k)
-                            .frame(minWidth: 18 * k, minHeight: 18 * k)
-                            .background(Capsule().fill(.black))
-                            .fixedSize()
-                            .offset(x: 4.3 * k, y: -4 * k)
-                    }
-                }
+                .overlay(alignment: .topTrailing) { number(k) }
         }
     }
 }

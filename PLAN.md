@@ -28,6 +28,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 2.2.0 | **Fuldt navn** (valgfrit, fra som standard): skrev de kun en del af et navn, finder Peek de mest kendte personer. Peek viser bud og alternativer, uret viser det sikre bud med "?", nyt felt i urskive-designeren |
 | 2.1.0 | **Sync virker om**: uret henter selv skiverne (direkte fra iPhonen, ellers krypteret gennem relæet), "Tjek igen" og tydelig status. Designeren: skygge, glød, emboss, kant, gradient, grupper, vælg flere og ret ind, kopiér stil, pile der stopper ved linjerne, lag aldrig større end skærmen, flere visninger af tid, dato og analogt ur, måler, "vis kun med peek". Uret: hent fra iPhone, ryd teksten, vibration til/fra, start i urskiven |
 | 2.3.0 | **Låseskærm-editor** som Apples egen (live, træk i uret, skrift og farve, Liquid Glass i cifrene, dybde, udsnit, knapper, top) i stedet for de mange indstillinger. **ClockPlus** på låseskærmen og på egne urskiver: forskudt tid, forudsigelse eller tilskuerens klokkeslæt |
+| 2.5.0 | **Glasset rettet** efter samme billede på ægte og falsk låseskærm (styrke, lysstribe lige oppefra, glatte kanter, tynd yderlinje, blød baggrund bag uret). **Notifikationer**: ses altid i Perform ("Notifikation", til ordet kommer), banner på hjemmeskærmen, Tidsfølsom, eget panel i editoren, så låseskærmen bliver stående, mens der skrives. **Dine ikoner**: klippes ud af et screenshot af hjemmeskærmen, uden røde tal. Face ID ved den store island står fri. |
 | 2.4.0 | **Ægte glas i uret**: regnet efter punkt for punkt mod ejerens iOS 26-screenshots (egen Metal-tegning, lyset følger telefonen). **Notifikationer** på låseskærmen (liste, stak, antal, Notifikationscenter) med tilskuerens ord flettet ind. **Flere låseskærme**. **Uret følger låseskærmens tid**. Rettet: låseskærmen hang halvvejs, når man gik ud og ind af appen |
 | 2.0.0 | **Urskive-designer**: egne skiver med lag, flere peeks på samme skive, gitter, hjælpelinjer, live-visning, skabeloner og Sync til uret. Ny fane **Perform** til låseskærm, hjemmeskærm, røde tal og ur |
 | 1.9.0 | **Musik-urskive**: lydafspiller med sangen, der høres på Hypnotisk lyd (melder siden selv), "Næste: …" mens den skifter, én vibration når den er inde |
@@ -45,7 +46,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | ✓ | Video af rutinen (KeyFX Acrostic) | Bygget som Akrostikon | ✅ |
 | 3 | **Screenshot af ⓘ-menuen i Beskeder og i Instagram** (målelinjen nederst: skærm, tastatur, plads over) | iOS 26 lægger kun en kant over tredjepartstastaturer i Apples egne apps. Med målene kan Topafstand stilles automatisk pr. app | ⏳ |
 | 4 | **Video af dig, der holder på en tast** (e, a, o) | Skabelon til accenter | ⏳ |
-| 6 | **Test 2.4**: sammenlign glasset med din rigtige låseskærm igen (samme baggrund), og prøv notifikationerne | Tegnet efter dine billeder, men ikke set på en iPhone endnu | ⏳ |
+| 6 | **Test 2.5**: sammenlign glasset med din rigtige låseskærm igen (samme baggrund), og prøv notifikationerne | Tegnet efter dine billeder, men ikke set på en iPhone endnu | ⏳ |
 | 5 | **Vælg fase** nedenfor (eller byt om på rækkefølgen) | Så jeg bygger det, du vil bruge først | ⏳ |
 | ✓ | Lyde | Ikke vigtige (din besked 14-12) | ✅ |
 | ✓ | Skriveadgang til Thyxo | SecretKeys står nu i projects.json med ikon | ✅ |
