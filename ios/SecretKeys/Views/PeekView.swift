@@ -24,6 +24,7 @@ struct PeekView: View {
                 .minimumScaleFactor(0.3)
                 .lineLimit(3)
                 .textSelection(.enabled)
+            if let g = model.person, let t = last?.text, g.fits(t), !g.full { PersonBox(guess: g) { model.pick($0) } }
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 Text(meta(ctx.date)).font(.subheadline).foregroundStyle(.secondary)
             }
@@ -74,6 +75,44 @@ struct PeekView: View {
         if h.cursor { parts.append("note-liste") }
         if !h.real.isEmpty && h.real != h.text { parts.append("tastet: \(h.real)") }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Skrev tilskueren kun en del af et navn: det mest sandsynlige hele navn, og de andre bud (tryk = det rigtige)
+struct PersonBox: View {
+    let guess: PersonGuess
+    let pick: (PersonGuess.Person) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !guess.weak {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(guess.best.name + "?").font(.title.weight(.semibold)).foregroundStyle(.orange)
+                        .minimumScaleFactor(0.5).lineLimit(2)
+                    if !guess.best.desc.isEmpty {
+                        Text(guess.best.desc).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(guess.all.filter { guess.weak || $0.id != guess.best.id }) { p in
+                        Button { pick(p) } label: {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(p.name).font(.subheadline.weight(.medium)).foregroundStyle(.white)
+                                Text(p.desc.isEmpty ? " " : p.desc).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            .lineLimit(1)
+                            .frame(maxWidth: 190, alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.14)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
     }
 }
 

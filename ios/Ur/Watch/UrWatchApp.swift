@@ -293,6 +293,13 @@ struct WatchView: View {
                 .minimumScaleFactor(0.3)
                 .lineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if !m.peek.person.isEmpty {
+                Text(m.peek.person + "?")
+                    .font(.headline)
+                    .foregroundStyle(.orange)
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(2)
+            }
             if !m.peek.song.isEmpty {
                 Text((m.peek.songPlaying ? "♪ " : "❚❚ ") + m.peek.song + (m.peek.artist.isEmpty ? "" : " – " + m.peek.artist))
                     .font(.footnote.weight(.semibold))

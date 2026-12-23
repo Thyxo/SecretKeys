@@ -20,7 +20,7 @@ struct FacePeek {
         if !peek.live.isEmpty { return peek.live }
         let codeText = peek.codeText != peek.code ? peek.codeText : ""
         if !codeText.isEmpty && peek.codeAt > peek.finalAt { return codeText }
-        return peek.final
+        return peek.finalShown
     }
 
     /// Koden som et digitalt ur: 12:34 eller 11:04:10
@@ -293,7 +293,7 @@ struct ModularFace: View {
         let w = size.width, h = size.height
         let k = w / 184          // målt på 44 mm-forhold (992 × 1126 px)
         let t = FaceText.parts(date)
-        let word = p.peek.final.isEmpty ? (p.peek.live.isEmpty ? "Ingen begivenheder" : "") : p.peek.final
+        let word = p.peek.final.isEmpty ? (p.peek.live.isEmpty ? "Ingen begivenheder" : "") : p.peek.finalShown
         let codeLine = p.peek.codeShown.isEmpty ? "" : (p.peek.codeLive.isEmpty && !p.peek.codeText.isEmpty ? p.peek.codeText : p.peek.codeShown)
         ZStack(alignment: .topLeading) {
             HStack(spacing: 4 * k) {

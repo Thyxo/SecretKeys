@@ -39,6 +39,8 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Info-menuen (`InfoPanel`) viser endpoint, status, sidst sendt, force-ord, rum, Hent (appens indstillinger fra relæet, `keysSync`), test og et greb-overblik.
 - Markør-peek (`cursorPeek`): `selectionDidChange` → 0,6 s → linjen/ordet (`TextRules.line/word`, punkttegn fjernet) sendes med `RelayCodec.cursorPatch` (`google.via:"cursor"`, `keys.cursor`).
 
+- Fuldt navn (2.2): tastaturet kan ikke se et Google-forslag, hvis siden skifter, før feltet ændres. Relæet (NoterPlus/relay/server.ts, `searchPeople`) slår derfor `google.q` op og skriver `person {q, at, ok, id, name, desc, full, weak, alts}`. `PersonGuess` (Shared/Model/Person.swift, testes) læser det; vises kun, når `q` er den samme som den færdige tekst. `weak` vises kun som bud i Peek, aldrig på uret. Et bud vises altid med "?" ved siden af det, der blev skrevet.
+
 - Notifikation (`notify`, `ntfyTopic`): færdig tekst (retur/luk/markør) POST'es til `ntfyServer/emne` (`KeysConfig.notifyURL`, `KeysRelay.notify`). Uden for relæ-kontrakten.
 - Vibrationer: `haptics` (tastetryk), `signalHaptics` (hemmelige 1/2 tik ved greb), `peekHaptics` (retur der sender, Peek-fanen, ntfy-prioritet; knappen "Vibration" i info-menuen). Alle signaler går gennem `signal()`.
 - Swipe-skrivning er slået fra, mens force eller bogstav-rutinen er slået til (hvert tryk skal tælle).

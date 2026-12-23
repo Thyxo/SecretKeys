@@ -501,6 +501,7 @@ enum FaceSource {
         Group(title: "Keys", items: [
             Item(id: "word", name: "Ord", help: "Det tilskueren skriver, bogstav for bogstav, og bagefter det færdige."),
             Item(id: "final", name: "Færdigt ord", help: "Først når tilskueren trykker retur."),
+            Item(id: "person", name: "Fuldt navn", help: "Skrev de kun en del af et navn: det mest sandsynlige hele navn. Ellers det færdige ord."),
             Item(id: "live", name: "Skrives nu", help: "Kun mens der skrives."),
         ]),
         Group(title: "Låseskærm", items: [
@@ -609,6 +610,7 @@ struct FaceInput {
         case "word": return live.isEmpty ? final : live
         case "final": return final
         case "live": return live
+        case "person": return final.isEmpty || p.person.isEmpty ? final : p.person
         case "code": return code
         case "codeClock": return Self.pairs(code).joined(separator: ":")
         case "codeText": return codeText.isEmpty ? code : codeText

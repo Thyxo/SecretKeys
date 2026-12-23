@@ -3,7 +3,7 @@
 Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
 Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-## Status nu: v2.1.0
+## Status nu: v2.2.0
 
 | Version | Indhold |
 |---|---|
@@ -25,6 +25,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 1.5.1 | Uret bygget ind i SecretKeys (`SecretKeys-Watch.ipa`, WatchBridge): iPhonen tillader kun 3 gratis apps i alt, uanset Apple ID, så en separat ur-app kunne ikke være der. Appen sender rummet til uret (Indstillinger → Ur) |
 | 1.5.2 | App Group findes også, når WatchBridge har omdøbt den (navnet læses fra signatur-profilen). Ellers: synk-kode eller tastaturets Rum… |
 | 1.6.0 | **Tastaturet forbinder altid**: standardrum `keys`, så det kun kræver Fuld adgang. Appen lægger indstillingerne i rummet, og tastaturet henter dem via relæet, når det åbnes, eller med Hent i ⓘ-menuen (App Group og synk-kode er ikke længere nødvendige). Gamle automatiske `keys-…`-rum flyttes til `keys` |
+| 2.2.0 | **Fuldt navn**: skrev de kun en del af et navn, finder relæet de mest kendte personer. Peek viser bud og alternativer, uret viser det sikre bud med "?", nyt felt i urskive-designeren |
 | 2.1.0 | **Sync virker om**: uret henter selv skiverne (direkte fra iPhonen, ellers krypteret gennem relæet), "Tjek igen" og tydelig status. Designeren: skygge, glød, emboss, kant, gradient, grupper, vælg flere og ret ind, kopiér stil, pile der stopper ved linjerne, lag aldrig større end skærmen, flere visninger af tid, dato og analogt ur, måler, "vis kun med peek". Uret: hent fra iPhone, ryd teksten, vibration til/fra, start i urskiven |
 | 2.0.0 | **Urskive-designer**: egne skiver med lag, flere peeks på samme skive, gitter, hjælpelinjer, live-visning, skabeloner og Sync til uret. Ny fane **Perform** til låseskærm, hjemmeskærm, røde tal og ur |
 | 1.9.0 | **Musik-urskive**: lydafspiller med sangen, der høres på Hypnotisk lyd (melder siden selv), "Næste: …" mens den skifter, én vibration når den er inde |

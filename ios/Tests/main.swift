@@ -361,6 +361,26 @@ do {
     check(UrPeek.read(typing2).live == "Ro", "ur: ny live efter færdig")
 }
 
+// Fuldt navn ud fra en del af det
+do {
+    let alts: [[String: Any]] = [["id": "Q1", "name": "Augustus De Morgan", "desc": "matematiker"], ["id": "Q3", "name": "William De Morgan", "desc": ""]]
+    var person: [String: Any] = ["q": "de morgan", "at": 210.0, "ok": true, "id": "Q1", "name": "Augustus De Morgan", "desc": "matematiker", "full": false, "weak": false, "alts": alts]
+    var st: [String: Any] = ["keys": ["text": "de  morgan", "at": 200.0, "done": true], "person": person]
+    let p = UrPeek.read(st)
+    check(p.final == "de  morgan" && p.person == "Augustus De Morgan" && p.finalShown == "Augustus De Morgan?", "navn: bud vises")
+    check(FaceInput(peek: p).value("person") == "Augustus De Morgan" && p.cleared(before: 300).person.isEmpty, "navn: felt og ryd")
+    let g = PersonGuess.read(st)!
+    check(g.all.count == 2 && g.fits("de morgan") && !g.fits("de morga"), "navn: hører til teksten")
+    st["person"] = g.pickPatch(g.all[1], now: 300)["person"]
+    check(UrPeek.read(st).person == "William De Morgan" && PersonGuess.read(st)?.all == g.all, "navn: vælg et andet bud")
+    person["weak"] = true; st["person"] = person
+    check(UrPeek.read(st).finalShown == "de  morgan", "navn: svagt bud vises ikke på uret")
+    person["weak"] = false; person["q"] = "andet"; st["person"] = person
+    check(UrPeek.read(st).person.isEmpty, "navn: gammelt bud vises ikke")
+    st["person"] = ["q": "de morgan", "at": 1.0, "ok": false]
+    check(PersonGuess.read(st) == nil, "navn: intet fundet")
+}
+
 // Egne urskiver
 do {
     // Skærme

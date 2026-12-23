@@ -13,6 +13,8 @@ struct GuideView: View {
                          detail: "Lydløst til relæet, mens der skrives og ved retur.")
                 RowLabel("Du læser den", icon: "eye.fill", color: .blue,
                          detail: "Peek-fanen på din anden telefon, samme rum.")
+                RowLabel("Kun en del af navnet?", icon: "person.fill.questionmark", color: .orange,
+                         detail: "Peek viser det mest sandsynlige hele navn. De andre bud står ved siden af, tryk på det rigtige.")
             } header: {
                 Text("Peek")
             } footer: {

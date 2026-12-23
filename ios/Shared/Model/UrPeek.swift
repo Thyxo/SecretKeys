@@ -9,6 +9,7 @@ import Foundation
 ///   lock       {digits, text, at, done}  koden på den falske låseskærm (Perform i appen)
 ///   slomo      {state, title, artist, typed, since, elapsed, total, at}  sangen, der høres på "Hypnotisk lyd"
 ///   music      {title, artist, ok, at}  sangen, relæet fandt ud fra teksten (på vej, til siden melder den)
+///   person     {q, name, ok, full, weak}  det fulde navn, relæet fandt ud fra en del af det (se `PersonGuess`)
 ///   inject, force, result, kort, card   fra de andre apps (kun til egne urskiver, se `other`)
 struct UrPeek: Equatable {
     /// Det tilskueren er i gang med at skrive ("" når de er færdige)
@@ -18,6 +19,10 @@ struct UrPeek: Equatable {
     var final = ""
     /// Hvornår den færdige tekst kom (ms, relæets tid). 0 = ingen.
     var finalAt = 0.0
+    /// Det sandsynlige fulde navn, når kun en del blev skrevet ("" = intet sikkert bud)
+    var person = ""
+    /// Det færdige, som skiverne viser. Spørgsmålstegnet = relæets bud, ikke det tilskueren skrev.
+    var finalShown: String { person.isEmpty ? final : person + "?" }
 
     /// Låseskærmen: cifrene mens de tastes ("" når der ikke tastes)
     var codeLive = ""
@@ -83,6 +88,7 @@ struct UrPeek: Equatable {
         }
         // Live-tekst, der er ældre end den færdige, er forbi
         if liveAt <= p.finalAt { p.live = "" }
+        if let g = PersonGuess.read(st), g.fits(p.final), !g.full, !g.weak { p.person = g.best.name }
         p.liveAt = p.live.isEmpty ? 0 : liveAt
         if let l = st["lock"] as? [String: Any] {
             let digits = (l["digits"] as? String ?? "").filter(\.isNumber)
@@ -152,7 +158,7 @@ struct UrPeek: Equatable {
     func cleared(before t: Double) -> UrPeek {
         var p = self
         if p.liveAt <= t { p.live = ""; p.liveAt = 0 }
-        if p.finalAt <= t { p.final = "" }          // finalAt bliver: ellers vibrerer uret for den samme tekst igen
+        if p.finalAt <= t { p.final = ""; p.person = "" }          // finalAt bliver: ellers vibrerer uret for den samme tekst igen
         if p.codeLiveAt <= t { p.codeLive = ""; p.codeLiveAt = 0 }
         if p.codeAt <= t { p.code = ""; p.codeText = "" }
         p.other = p.other.filter { $0.value.at > t }

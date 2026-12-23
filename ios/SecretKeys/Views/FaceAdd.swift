@@ -132,6 +132,7 @@ struct AddLayerSheet: View {
         switch id {
         case "word", "final": return "keyboard"
         case "live": return "pencil"
+        case "person": return "person.fill"
         case "code", "codeClock": return "circle.grid.3x3.fill"
         case "codeText": return "calendar"
         case "song", "songLine", "songNext": return "music.note"

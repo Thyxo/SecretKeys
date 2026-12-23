@@ -23,6 +23,8 @@ final class AppModel: ObservableObject {
     @Published var relayStatus: KeysRelay.Status = .off
     @Published var liveText = ""
     @Published var history: [Peeked] = []
+    /// Relæets bud på det fulde navn (hører til `person.q`)
+    @Published var person: PersonGuess?
 
     // Klar-tjek
     @Published var relayCheck: Check = .unknown
@@ -227,6 +229,8 @@ final class AppModel: ObservableObject {
 
     private func onState(_ st: [String: Any]) {
         if let s = RelayCodec.seenAt(st) { seenAt = s }
+        let guess = PersonGuess.read(st)
+        if guess != person { person = guess }
         // Koden fra låseskærmen (Perform på en anden telefon)
         let lp = UrPeek.read(st)
         if UrPeek.isNewCode(lp, lastCodeAt: lastLockAt, startedAt: started) {
@@ -256,8 +260,18 @@ final class AppModel: ObservableObject {
     func resetPeek() {
         history.removeAll()
         liveText = ""
+        person = nil
         relay.configure(relay: cfg.relay, room: cfg.room)
-        relay.send(["keys": NSNull(), "googleLive": NSNull(), "keysCmd": NSNull()])
+        relay.send(["keys": NSNull(), "googleLive": NSNull(), "keysCmd": NSNull(), "person": NSNull()])
+    }
+
+    /// Et andet bud på det fulde navn er det rigtige
+    func pick(_ p: PersonGuess.Person) {
+        guard var g = person else { return }
+        relay.send(g.pickPatch(p, now: RelayCodec.nowMs()))
+        g.best = p; g.weak = false
+        person = g
+        if cfg.peekHaptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     }
 
     // MARK: Send til tastaturet
