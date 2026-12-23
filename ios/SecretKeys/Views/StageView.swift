@@ -97,16 +97,13 @@ private struct StageList: View {
     private var gallery: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    let input = FaceInput(peek: FaceInput.sample(now: ctx.date), date: ctx.date, battery: 0.82)
-                    HStack(alignment: .top, spacing: 14) {
-                        newFace
-                        ForEach(faces.designs) { d in card(d.id, d, input).contextMenu { menu(d.id) } }
-                        ForEach(FaceID.builtin, id: \.id) { f in card(f.id, nil, input) }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
+                HStack(alignment: .top, spacing: 14) {
+                    newFace
+                    ForEach(faces.designs) { d in card(d.id, d).contextMenu { menu(d.id) } }
+                    ForEach(FaceID.builtin, id: \.id) { f in card(f.id, nil) }
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
             }
             .onAppear { proxy.scrollTo(faces.current, anchor: .center) }
         }
@@ -133,7 +130,7 @@ private struct StageList: View {
         }
     }
 
-    private func card(_ id: String, _ d: FaceDesign?, _ input: FaceInput) -> some View {
+    private func card(_ id: String, _ d: FaceDesign?) -> some View {
         let on = faces.current == id
         return Button {
             faces.select(id)
@@ -141,7 +138,11 @@ private struct StageList: View {
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
             VStack(spacing: 6) {
-                FaceThumb(face: id, design: d, input: input, screen: WatchScreen.by(faces.watch), width: cardWidth)
+                // Kun billedet opdateres hvert sekund: en åben menu må ikke tegnes om
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    FaceThumb(face: id, design: d, input: FaceInput(peek: FaceInput.sample(now: ctx.date), date: ctx.date, battery: 0.82),
+                              screen: WatchScreen.by(faces.watch), width: cardWidth)
+                }
                 HStack(spacing: 3) {
                     if on { Image(systemName: "checkmark").font(.caption2.weight(.bold)) }
                     Text(faces.name(id)).lineLimit(1)
