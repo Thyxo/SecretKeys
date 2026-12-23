@@ -5,12 +5,20 @@ import UIKit
 @MainActor
 final class FaceEditorModel: ObservableObject {
     @Published private(set) var d: FaceDesign
-    @Published var sel: String?
+    /// Valgte lag. Et tryk på et lag i en gruppe vælger hele gruppen, et tryk mere kun laget.
+    @Published var picked: Set<String> = []
+    /// Vælg flere: et tryk lægger til og trækker fra
+    @Published var multi = false
     @Published var guides: [FaceSnap.Guide] = []
     @Published private(set) var undoStack: [FaceDesign] = []
     @Published private(set) var redoStack: [FaceDesign] = []
     /// Send hver ændring til uret med det samme
-    @Published var liveOnWatch = false { didSet { if liveOnWatch { flush(); store.select(d.id); store.sync() } } }
+    @Published var liveOnWatch = false {
+        didSet {
+            store.live = liveOnWatch
+            if liveOnWatch { flush(); store.select(d.id); store.sync() }
+        }
+    }
 
     let store: FaceStore
     private var lastKey = ""
@@ -22,7 +30,48 @@ final class FaceEditorModel: ObservableObject {
         d = store.design(id) ?? FaceDesign()
     }
 
-    var layer: FaceLayer? { sel.flatMap { s in d.layers.first { $0.id == s } } }
+    /// Det ene valgte lag (nil, når flere er valgt)
+    var layer: FaceLayer? { picked.count == 1 ? d.layers.first { picked.contains($0.id) } : nil }
+    var selection: [FaceLayer] { d.layers.filter { picked.contains($0.id) } }
+    /// Er det valgte præcis én hel gruppe?
+    var isGroup: Bool {
+        guard picked.count > 1, let id = picked.first else { return false }
+        return Set(d.members(id).map(\.id)) == picked
+    }
+
+    /// Vælg laget, eller hele gruppen, det hører til
+    func pick(_ id: String?) { picked = Set(id.map { d.members($0).map(\.id) } ?? []) }
+    func pickOnly(_ id: String) { picked = [id] }
+    func toggle(_ id: String) {
+        let m = Set(d.members(id).map(\.id))
+        if m.isSubset(of: picked) { picked.subtract(m) } else { picked.formUnion(m) }
+    }
+
+    /// De lag, det valgte kan flugte med
+    var others: [FaceLayer] { d.layers.filter { !picked.contains($0.id) && !$0.hidden } }
+
+    private var guideWork: DispatchWorkItem?
+    /// Vis en hjælpelinje kort (tasterne)
+    func flash(_ g: [FaceSnap.Guide]) {
+        guideWork?.cancel()
+        guides = g
+        guard !g.isEmpty else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+        let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.guides = [] } }
+        guideWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9, execute: w)
+    }
+
+    /// Ret rammen om det valgte (ét lag, eller flere som én ting). `from` = lagene, da grebet begyndte.
+    func editBox(_ key: String, from: [FaceLayer]? = nil, _ f: (inout FaceLayer) -> Void) {
+        let ls = from ?? selection
+        guard !ls.isEmpty else { return }
+        let a = FaceDesign.box(ls)
+        var b = a
+        f(&b)
+        if b.w != a.w || b.h != a.h { b.limit(d.screen.unitsH) }
+        edit(ls.map(\.id).joined() + key) { $0.transform(ls, a, b) }
+    }
 
     /// Ret designet. Hurtige ændringer med samme nøgle (en skyder, et træk) bliver til ét trin i Fortryd.
     func edit(_ key: String, _ f: (inout FaceDesign) -> Void) {
@@ -64,29 +113,81 @@ final class FaceEditorModel: ObservableObject {
     private func restore(_ n: FaceDesign) {
         d = n
         lastKey = ""
-        if layer == nil { sel = nil }
+        picked.formIntersection(n.layers.map(\.id))
         saveSoon()
     }
 
-    func add(_ l: FaceLayer) {
-        edit("ny" + l.id) { $0.layers.append(l) }
-        sel = l.id
+    /// Flere lag på én gang bliver til en gruppe
+    func add(_ ls: [FaceLayer]) {
+        let ids = Set(ls.map(\.id))
+        edit("ny") { $0.layers += ls; $0.group(ids) }
+        endGesture()
+        multi = false
+        picked = ids
     }
 
-    func deleteLayer(_ id: String) {
-        edit("slet" + id) { $0.layers.removeAll { $0.id == id } }
-        if sel == id { sel = nil }
+    func delete(_ ids: Set<String>) {
+        endGesture()
+        edit("slet") { d in
+            d.layers.removeAll { ids.contains($0.id) }
+            d.tidyGroups()
+        }
+        endGesture()
+        picked.subtract(ids)
     }
 
-    func duplicateLayer(_ id: String) {
-        guard let i = d.layers.firstIndex(where: { $0.id == id }) else { return }
-        var c = d.layers[i]
-        c.id = FaceDesign.newID()
-        c.locked = false
-        let p = FaceSnap.keepInside(c, x: c.x + 40, y: c.y + 40, unitsH: d.screen.unitsH)
-        c.x = p.x; c.y = p.y
-        edit("kopi" + c.id) { $0.layers.insert(c, at: i + 1) }
-        sel = c.id
+    func duplicate() {
+        var new: Set<String> = []
+        endGesture()
+        let ids = picked
+        edit("kopi") { new = $0.duplicate(ids) }
+        endGesture()
+        if !new.isEmpty { picked = new }
+    }
+
+    func group() {
+        endGesture()
+        let ids = picked
+        edit("gruppe") { $0.group(ids) }
+        endGesture()
+        multi = false
+    }
+
+    func ungroup() {
+        endGesture()
+        let ids = picked
+        edit("gruppe") { d in ids.forEach { d.ungroup($0) } }
+        endGesture()
+    }
+
+    /// Ryk det valgte helt frem eller tilbage (et låst baggrundsbillede bliver nederst)
+    func order(front: Bool) {
+        endGesture()
+        let ids = picked
+        edit("rækkefølge") { d in
+            let mine = d.layers.filter { ids.contains($0.id) }
+            var rest = d.layers.filter { !ids.contains($0.id) }
+            if front { rest += mine } else {
+                let H = d.screen.unitsH
+                let at = rest.first.map { $0.locked && $0.bleeds(H) } == true ? 1 : 0
+                rest.insert(contentsOf: mine, at: at)
+            }
+            d.layers = rest
+        }
+        endGesture()
+    }
+
+    // MARK: Stil
+
+    /// Huskes, så stilen også kan sættes ind i en anden skive
+    static var style: FaceLayer?
+    func copyStyle() { Self.style = layer; objectWillChange.send() }
+    func pasteStyle() {
+        guard let st = Self.style else { return }
+        endGesture()
+        let ids = picked
+        edit("stil") { d in for i in d.layers.indices where ids.contains(d.layers[i].id) { d.layers[i].takeStyle(st) } }
+        endGesture()
     }
 
     private func saveSoon() {
@@ -100,7 +201,6 @@ final class FaceEditorModel: ObservableObject {
         saveWork?.cancel()
         saveWork = nil
         store.update(d)
-        if liveOnWatch, let saved = store.design(d.id), store.have[d.id] != saved.rev { store.push(saved) }
     }
 }
 
@@ -142,6 +242,7 @@ struct FaceEditorView: View {
     @AppStorage("secretkeys.face.data") private var data = PreviewData.sample.rawValue
     @State private var adding = false
     @State private var sizes = false
+    @State private var told = false
 
     init(store: FaceStore, id: String) {
         _store = ObservedObject(wrappedValue: store)
@@ -169,7 +270,12 @@ struct FaceEditorView: View {
         .sheet(isPresented: $sizes) { SizesSheet(design: ed.d, input: { input($0) }) }
         .onAppear { listen() }
         .onChange(of: data) { _, _ in listen() }
-        .onDisappear { feed.stop(); ed.flush() }
+        .onDisappear {
+            feed.stop()
+            ed.flush()
+            ed.liveOnWatch = false
+            store.changed()          // uret henter selv den færdige skive
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in ed.flush() }
     }
 
@@ -230,6 +336,7 @@ struct FaceEditorView: View {
         }
         .frame(width: width, height: height)
         .clipped()
+        .overlay(alignment: .top) { syncNote }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -244,9 +351,14 @@ struct FaceEditorView: View {
                 ed.flush()
                 store.select(ed.d.id)
                 store.sync()
-                UINotificationFeedbackGenerator().notificationOccurred(model.watch.installed ? .success : .error)
+                UISelectionFeedbackGenerator().selectionChanged()
+                told = true
             } label: {
-                Image(systemName: synced ? "checkmark.applewatch" : "arrow.triangle.2.circlepath")
+                if store.phase == .waiting || store.phase == .sending {
+                    ProgressView()
+                } else {
+                    Image(systemName: synced ? "checkmark.applewatch" : "arrow.triangle.2.circlepath")
+                }
             }
             .accessibilityLabel("Sync til uret")
         }
@@ -255,6 +367,25 @@ struct FaceEditorView: View {
     private var synced: Bool {
         guard let s = store.design(ed.d.id) else { return false }
         return store.have[s.id] == s.rev && store.current == s.id
+    }
+
+    /// Hvad Sync laver lige nu (kun efter et tryk på knappen)
+    @ViewBuilder private var syncNote: some View {
+        if told {
+            Text(store.syncText)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(store.phase == .failed ? Color.red : .white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color(white: 0.22)))
+                .padding(.top, 6)
+                .allowsHitTesting(false)
+                .task(id: store.phase) {
+                    guard store.phase == .idle || store.phase == .failed else { return }
+                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    if !Task.isCancelled { told = false }
+                }
+        }
     }
 }
 
@@ -272,7 +403,8 @@ struct RoundIcon: View {
     }
 }
 
-/// Uret, der redigeres på: tryk = vælg (igen = laget under), træk = ryk, hjørnet = størrelse, to fingre = skalér og drej
+/// Uret, der redigeres på: tryk = vælg (igen = laget under), træk = ryk, hjørnet = størrelse, to fingre = skalér og drej.
+/// En gruppe opfører sig som ét lag. Tryk på et lag i den valgte gruppe = kun det lag
 struct FaceCanvas: View {
     @ObservedObject var ed: FaceEditorModel
     let input: FaceInput
@@ -282,8 +414,10 @@ struct FaceCanvas: View {
     let snap: Bool
     let inside: Bool
 
-    @State private var start: FaceLayer?        // laget, da grebet begyndte
+    @State private var start: [FaceLayer] = []  // lagene, da grebet begyndte
     @State private var pinching = false
+    @State private var pinch = 1.0
+    @State private var angle = 0.0
     @State private var lastGuides: [FaceSnap.Guide] = []
 
     private var k: CGFloat { size.width / 1000 }
@@ -301,13 +435,13 @@ struct FaceCanvas: View {
                         .stroke(Color(white: 0.32), lineWidth: 3)
                         .padding(-5)
                 }
-                .overlay { if let l = ed.layer, !l.hidden { selection(l) } }
+                .overlay { selectionFrames }
         }
         .frame(width: area.width, height: area.height)
         .contentShape(Rectangle())
         .gesture(drag)
         .simultaneousGesture(tap)
-        .simultaneousGesture(pinch.simultaneously(with: turn))
+        .simultaneousGesture(zoom.simultaneously(with: turn))
     }
 
     /// Punkt i visningen → enheder fra skærmens midte
@@ -317,14 +451,27 @@ struct FaceCanvas: View {
 
     // MARK: Greb
 
+    private var box: FaceLayer? { ed.picked.isEmpty ? nil : FaceDesign.box(ed.selection) }
+
     private var tap: some Gesture {
         SpatialTapGesture().onEnded { v in
             let p = unit(v.location)
-            if let l = ed.layer, !l.locked, nearHandle(l, p) { return }
+            if let l = box, !l.locked, nearHandle(l, p) { return }
             let on = abs(p.0) <= 520 && abs(p.1) <= ed.d.screen.unitsH / 2 + 20
-            let hit = on ? ed.d.hit(p.0, p.1, selected: ed.sel) : nil
-            if hit != ed.sel { UISelectionFeedbackGenerator().selectionChanged() }
-            ed.sel = hit
+            let before = ed.picked
+            if ed.multi {
+                if on, let id = ed.d.hit(p.0, p.1) { ed.toggle(id) }
+            } else if !on {
+                ed.pick(nil)
+            } else if ed.isGroup, let id = ed.d.hit(p.0, p.1), ed.picked.contains(id) {
+                ed.pickOnly(id)
+            } else {
+                let one = ed.layer
+                let id = ed.d.hit(p.0, p.1, selected: one?.id)
+                // Er ét lag i en gruppe valgt alene, bliver du inde i gruppen
+                if let id, let one, id == one.id || !one.group.isEmpty && ed.d.members(one.id).contains(where: { $0.id == id }) { ed.pickOnly(id) } else { ed.pick(id) }
+            }
+            if ed.picked != before { UISelectionFeedbackGenerator().selectionChanged() }
         }
     }
 
@@ -341,36 +488,32 @@ struct FaceCanvas: View {
         DragGesture(minimumDistance: 4)
             .onChanged { v in
                 guard !pinching else { return }
-                if start == nil {
+                if start.isEmpty {
                     let p = unit(v.startLocation)
-                    let onSelected = ed.layer.map { $0.contains(p.0, p.1, slack: 25) } ?? false
-                    if !onSelected, let id = ed.d.hit(p.0, p.1) { ed.sel = id }
-                    guard let l = ed.layer, !l.locked, !l.hidden else { return }
-                    start = l
+                    let onSelected = box.map { $0.contains(p.0, p.1, slack: 25) } ?? false
+                    if !onSelected, !ed.multi, let id = ed.d.hit(p.0, p.1) { ed.pick(id) }
+                    guard movable else { return }
+                    start = ed.selection
                 }
-                guard let l = start else { return }
+                let l = FaceDesign.box(start)
                 let x = l.x + Double(v.translation.width / k), y = l.y + Double(v.translation.height / k)
-                let others = ed.d.layers.filter { $0.id != l.id && !$0.hidden }
+                let others = ed.others
                 let r = FaceSnap.move(l, x: x, y: y, others: snap ? others : [], unitsH: ed.d.screen.unitsH,
                                       grid: snap ? grid : 0, tol: snap ? 9 : -1, inside: inside)
                 if r.guides != lastGuides, !r.guides.isEmpty { UISelectionFeedbackGenerator().selectionChanged() }
                 lastGuides = r.guides
                 ed.guides = r.guides
-                ed.editLayer(l.id, "træk") { $0.x = r.x; $0.y = r.y }
+                ed.editBox("træk", from: start) { $0.x = r.x; $0.y = r.y }
             }
             .onEnded { _ in done() }
     }
 
-    private var pinch: some Gesture {
+    private var zoom: some Gesture {
         MagnifyGesture(minimumScaleDelta: 0.02)
             .onChanged { v in
-                guard let l = begin() else { return }
-                ed.editLayer(l.id, "to fingre") { n in
-                    var s = l
-                    s.scale(Double(v.magnification))
-                    s.rotation = n.rotation
-                    n = s
-                }
+                guard begin() else { return }
+                pinch = Double(v.magnification)
+                twoFingers()
             }
             .onEnded { _ in done() }
     }
@@ -378,26 +521,39 @@ struct FaceCanvas: View {
     private var turn: some Gesture {
         RotateGesture(minimumAngleDelta: .degrees(8))
             .onChanged { v in
-                guard let l = begin() else { return }
-                var a = (l.rotation + v.rotation.degrees).rounded()
+                guard begin() else { return }
+                let r = FaceDesign.box(start).rotation
+                var a = (r + v.rotation.degrees).rounded()
                 let q = (a / 45).rounded() * 45
                 if abs(a - q) < 4 { a = q }
-                ed.editLayer(l.id, "to fingre") { $0.rotation = Self.wrap(a) }
+                angle = a - r
+                twoFingers()
             }
             .onEnded { _ in done() }
     }
 
-    /// To fingre: begynd fra laget, som det var (den første finger kan have nået at rykke det lidt)
-    private func begin() -> FaceLayer? {
-        guard let l = start ?? ed.layer, !l.locked, !l.hidden else { return nil }
+    /// To fingre: begynd fra lagene, som de var (den første finger kan have nået at rykke dem lidt)
+    private func begin() -> Bool {
+        guard !start.isEmpty || movable else { return false }
         pinching = true
-        start = l
-        return l
+        if start.isEmpty { start = ed.selection }
+        return true
+    }
+
+    private var movable: Bool { box.map { !$0.locked } == true && !ed.selection.allSatisfy(\.hidden) }
+
+    private func twoFingers() {
+        ed.editBox("to fingre", from: start) { b in
+            b.scale(pinch)
+            b.rotation = Self.wrap(b.rotation + angle)
+        }
     }
 
     private func done() {
-        start = nil
+        start = []
         pinching = false
+        pinch = 1
+        angle = 0
         lastGuides = []
         ed.guides = []
         ed.endGesture()
@@ -453,6 +609,21 @@ struct FaceCanvas: View {
         .allowsHitTesting(false)
     }
 
+    @ViewBuilder private var selectionFrames: some View {
+        let ls = ed.selection
+        if ls.count > 1 {
+            // Tynde rammer om hvert lag i gruppen
+            ForEach(ls) { l in
+                Rectangle().stroke(Color.orange.opacity(0.8), lineWidth: 1)
+                    .frame(width: CGFloat(l.w) * k, height: CGFloat(l.h) * k)
+                    .rotationEffect(.degrees(l.rotation))
+                    .position(x: size.width / 2 + CGFloat(l.x) * k, y: size.height / 2 + CGFloat(l.y) * k)
+            }
+            .allowsHitTesting(false)
+        }
+        if let b = box, !ls.allSatisfy(\.hidden) { selection(b) }
+    }
+
     /// Stiplet ramme og et håndtag i nederste højre hjørne
     private func selection(_ l: FaceLayer) -> some View {
         let w = CGFloat(l.w) * k, h = CGFloat(l.h) * k
@@ -481,16 +652,32 @@ struct FaceCanvas: View {
     private var handle: some Gesture {
         DragGesture(minimumDistance: 1, coordinateSpace: .global)
             .onChanged { v in
-                guard let l = start ?? ed.layer else { return }
-                start = l
+                if start.isEmpty { start = ed.selection }
+                guard !start.isEmpty else { return }
+                let l = FaceDesign.box(start)
                 let a = -l.rotation * .pi / 180
                 let tx = Double(v.translation.width / k), ty = Double(v.translation.height / k)
                 let dx = tx * cos(a) - ty * sin(a), dy = tx * sin(a) + ty * cos(a)
-                ed.editLayer(l.id, "hjørne") { n in
+                let H = ed.d.screen.unitsH
+                // Former og billeder kan trækkes skæve, resten (og grupper) beholder forholdet
+                let free = start.count == 1 && l.free
+                var n = l
+                n.resize(dx: dx, dy: dy, proportional: !free, unitsH: H)
+                var g: [FaceSnap.Guide] = []
+                if free, snap {
+                    let r = FaceSnap.resize(n, others: ed.others, unitsH: H, tol: 9)
+                    g = r.guides
                     n = l
-                    // Former og billeder kan trækkes skæve, resten beholder forholdet
-                    n.resize(dx: dx, dy: dy, proportional: !(l.kind == .shape || l.kind == .image))
+                    n.resize(dx: dx + r.dx, dy: dy + r.dy, proportional: false, unitsH: H)
                 }
+                if g != lastGuides, !g.isEmpty { UISelectionFeedbackGenerator().selectionChanged() }
+                lastGuides = g
+                ed.guides = g
+                if inside {
+                    let p = FaceSnap.keepInside(n, x: n.x, y: n.y, unitsH: H)
+                    n.x = p.x; n.y = p.y
+                }
+                ed.editBox("hjørne", from: start) { $0 = n }
             }
             .onEnded { _ in done() }
     }

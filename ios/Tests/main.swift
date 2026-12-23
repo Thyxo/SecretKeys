@@ -453,6 +453,109 @@ do {
     sc.scale(0.0001); check(sc.h >= FaceLayer.minSide - 0.001, "bliver aldrig for lille")
 }
 
+// Urskiver 2.1: grupper, grænser, pile, formater, synk
+do {
+    let H = 1216.0
+    var d = FaceDesign()
+    let a = FaceLayer(.text) { $0.x = -100; $0.w = 200; $0.h = 100; $0.size = 80 }, b = FaceLayer(.icon) { $0.x = 100; $0.w = 100; $0.h = 100 }, c = FaceLayer(.shape) { $0.y = 400; $0.w = 100; $0.h = 100 }
+    d.layers = [a, b, c]
+    d.group([a.id, b.id])
+    check(d.members(a.id).map(\.id) == [a.id, b.id] && d.members(c.id).count == 1, "gruppe")
+    let from = d.members(a.id), box = FaceDesign.box(from)
+    check(box.x == -25 && box.w == 350 && box.h == 100, "gruppens ramme")
+    var moved = box; moved.x += 50; moved.y -= 20
+    var e = d; e.transform(from, box, moved)
+    check(e.layers[0].x == -50 && e.layers[1].x == 150 && e.layers[1].y == -20 && e.layers[2] == c, "gruppen rykkes samlet")
+    var big = box; big.scale(2)
+    e = d; e.transform(from, box, big)
+    check(e.layers[0].size == 160 && near(FaceDesign.box(e.members(a.id)).w, 700, 0.01) && near(FaceDesign.box(e.members(a.id)).x, -25, 0.01), "gruppen skaleres om midten")
+    var turned = box; turned.rotation = 90
+    e = d; e.transform(from, box, turned)
+    check(near(e.layers[1].x, -25, 0.01) && near(e.layers[1].y, 125, 0.01) && e.layers[1].rotation == 90, "gruppen drejes om midten")
+    e = d; e.layers.removeFirst(); e.tidyGroups()
+    check(e.layers[0].group.isEmpty, "én tilbage er ikke en gruppe")
+    d.ungroup(b.id); check(d.layers.allSatisfy { $0.group.isEmpty }, "opløs gruppe")
+
+    var s = FaceLayer(.shape) { $0.w = 1700; $0.h = 1500 }
+    s.limit(H); check(s.w == 1000 && s.h == H && s.bleeds(H), "figur fylder skærmen, ikke mere")
+    var t = FaceLayer(.text) { $0.w = 2000; $0.h = 200; $0.size = 100 }
+    t.limit(H); check(t.w == 1000 && t.h == 100 && t.size == 50, "tekst beholder forholdet")
+
+    let n1 = FaceSnap.nudge(a, vertical: true, dir: 1, step: 50, others: [], unitsH: H, grid: 0)
+    check(n1.v == -50 && n1.guide == nil, "pil uden linje: hele trinnet")
+    let n2 = FaceSnap.nudge(b, vertical: true, dir: -1, step: 80, others: [], unitsH: H, grid: 0)
+    check(n2.v == 50 && n2.guide == .init(vertical: true, at: 0), "pil stopper, når kanten rammer midten")
+    let n3 = FaceSnap.nudge(b, vertical: true, dir: 1, step: 0, others: [c], unitsH: H, grid: 0)
+    check(n3.v == 450 && n3.guide?.at == 500, "hop til næste linje")
+    let n4 = FaceSnap.nudge(FaceLayer(.icon) { $0.w = 40; $0.h = 40; $0.x = 7 }, vertical: true, dir: 1, step: 0, others: [], unitsH: H, grid: 50)
+    check(n4.v == 20 || n4.v == 30, "hop på gitteret: \(n4.v)")
+    let rs = FaceSnap.resize(FaceLayer(.shape) { $0.w = 990; $0.h = 300 }, others: [], unitsH: H, tol: 9)
+    check(rs.dx == 5 && rs.dy == 0 && rs.guides.count == 1, "hjørnet klikker på kanten")
+
+    var rz = FaceLayer(.shape) { $0.x = -400; $0.w = 200; $0.h = 200 }
+    rz.resize(dx: 5000, dy: 5000, proportional: false, unitsH: H)
+    check(rz.w == 1000 && rz.h == H && rz.left == -500, "hjørnet stopper ved skærmens mål")
+    var rt = FaceLayer(.text) { $0.w = 500; $0.h = 100; $0.size = 80 }
+    rt.resize(dx: 5000, dy: 0, proportional: true, unitsH: H)
+    check(near(rt.w, 1000, 0.01) && near(rt.size, 160, 0.01) && near(rt.left, -250, 0.01), "også med forhold")
+    let g1 = FaceSnap.grow(FaceLayer(.shape) { $0.w = 960; $0.h = 100 }, vertical: true, dir: 1, step: 50, others: [], unitsH: H, grid: 0)
+    check(g1.side == 1000 && g1.guide != nil, "bredere: stopper ved kanten")
+    let g2 = FaceSnap.grow(FaceLayer(.shape) { $0.w = 300; $0.h = 100 }, vertical: false, dir: -1, step: 10, others: [], unitsH: H, grid: 0)
+    check(g2.side == 90 && g2.guide == nil, "lavere uden linje")
+    var al = FaceDesign()
+    al.layers = [FaceLayer(.icon) { $0.x = -400; $0.w = 100; $0.h = 100 }, FaceLayer(.icon) { $0.x = -200; $0.w = 100; $0.h = 60 }, FaceLayer(.icon) { $0.x = 400; $0.w = 100; $0.h = 100 }]
+    let ids = Set(al.layers.map(\.id))
+    al.distribute(ids, vertical: false)
+    check(al.layers.map(\.x) == [-400, 0, 400], "fordel jævnt")
+    al.align(ids, .top); check(al.layers[1].top == al.layers[0].top, "ret ind foroven")
+    al.group(ids)
+    let new = al.duplicate(ids)
+    check(new.count == 3 && al.layers.count == 6 && al.members(new.first!).count == 3 && new.isDisjoint(with: ids), "kopi af gruppe er sin egen gruppe")
+
+    var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+    let date = utc.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 0, minute: 5))!
+    func fm(_ s: String) -> String { FaceSource.format(s, date, calendar: utc) }
+    check(fm("d") == "23" && fm("dddd") == "onsdag" && fm("MMMM") == "december" && fm("yyyy") == "2026" && fm("h:mm") == "12:05" && fm("ww") == "52", "kun én ting ad gangen")
+    var peek = UrPeek(); peek.final = "Paris"; peek.finalAt = 1000; peek.song = "X"
+    let inp = FaceInput(peek: peek, date: date)
+    check(inp.text(FaceLayer(.text) { $0.source = "word"; $0.capital = true }) == "Paris", "stort forbogstav")
+    check(inp.shows(FaceLayer(.icon) { $0.when = "has" }) && !inp.shows(FaceLayer(.icon) { $0.when = "none" }) && !inp.shows(FaceLayer(.icon) { $0.when = "has"; $0.whenSource = "code" }), "vis kun med peek")
+    let cl = peek.cleared(before: 1000)
+    check(cl.final.isEmpty && cl.finalAt == 1000 && cl.song == "X" && peek.cleared(before: 999).final == "Paris", "ryd på uret")
+    var st = FaceLayer(.text) { $0.text = "hej"; $0.x = 5 }
+    st.takeStyle(FaceLayer(.text) { $0.color = "#FF0000"; $0.shadow = 0.5; $0.text = "nej"; $0.x = 9 })
+    check(st.color == "#FF0000" && st.shadow == 0.5 && st.text == "hej" && st.x == 5, "kopiér stil")
+
+    // Synk: uret henter bid for bid, også når det afbrydes og designet ændres undervejs
+    var d1 = FaceTemplates.make("activity", watch: "40"); d1.rev = 1
+    var d2 = FaceTemplates.make("orange", watch: "40"); d2.rev = 2
+    var have: [String: Double] = [:]
+    var asm = FaceAssembler()
+    var got: [String] = []
+    var packs: [String: Data] = [:]
+    var rounds = 0
+    while rounds < 500, let n = FaceSync.next([d1, d2], have: have, current: d2.id, resume: asm.resume) {
+        rounds += 1
+        let key = "\(n.design.id)\(n.design.rev)"
+        let data = packs[key] ?? FacePack(design: n.design).data()!
+        packs[key] = data
+        let parts = FaceSync.split(data, 700)
+        let wire = FacePart(id: n.design.id, rev: n.design.rev, index: n.index, count: parts.count, data: parts[n.index]).dict
+        if rounds == 5 { d2.name = "Ny"; d2.rev = 3 }
+        if let whole = asm.add(FacePart(wire)!) {
+            let p = FacePack.read(whole)!
+            have[p.design.id] = p.design.rev
+            got.append(p.design.name)
+        }
+    }
+    check(have == [d1.id: 1, d2.id: 3] && got == ["Ny", "Aktivitet"], "synk: valgt skive først, nyeste udgave: \(got)")
+    check(FaceSync.split(Data(count: 25), 10).map(\.count) == [10, 10, 5] && FaceSync.split(Data(), 10).isEmpty, "bidder")
+    check(FacePart(["id": "a", "rev": 1.0, "i": 3, "n": 2, "d": Data()]) == nil, "ugyldig bid afvises")
+    check(FaceSync.roomSuffix("abc", 29) == "-abc-1", "rum i relæet")
+    var rep = FaceReport(); rep.have = ["a": 2]; rep.w = 162; rep.at = 7; rep.secret = "s"; rep.version = 1
+    check(FaceReport(rep.dict) == rep && FaceReport(["room": "x"]) == nil, "urets melding")
+}
+
 // Hypnotisk lyd: sangen på uret
 do {
     var st: [String: Any] = ["slomo": ["state": "spiller", "title": "Hypnotisk lyd", "artist": "", "typed": false,

@@ -16,12 +16,21 @@ private struct StageList: View {
     @ObservedObject var lock: LockModel
     @ObservedObject var home: HomeStore
     @ObservedObject var watch: WatchLink
+    @Environment(\.scenePhase) private var phase
     @State private var path: [String] = []
     @State private var naming = false
     @State private var name = ""
     @State private var deleting = false
 
     var body: some View {
+        stack
+            // Urets svar gennem relæet læses kun, mens fanen (eller designeren) ses
+            .onAppear { faces.watchPipe(phase == .active) }
+            .onDisappear { faces.watchPipe(false) }
+            .onChange(of: phase) { _, p in faces.watchPipe(p == .active) }
+    }
+
+    private var stack: some View {
         NavigationStack(path: $path) {
             List {
                 Section {
@@ -49,21 +58,23 @@ private struct StageList: View {
                             RowLabel("Redigér en kopi", icon: "paintbrush.fill", color: .purple, detail: faces.name(faces.current) + " er indbygget")
                         }
                     }
-                    Button { faces.sync() } label: {
+                    Button {
+                        faces.sync()
+                        UISelectionFeedbackGenerator().selectionChanged()
+                    } label: {
                         HStack {
-                            RowLabel("Sync til uret", icon: "arrow.triangle.2.circlepath", color: .green, detail: syncStatus)
+                            RowLabel("Sync til uret", icon: "arrow.triangle.2.circlepath", color: .green, detail: faces.syncText)
                             Spacer()
-                            if watch.sending > 0 { ProgressView() }
-                            else if watch.installed {
-                                Image(systemName: faces.missing.isEmpty ? "checkmark.circle.fill" : "exclamationmark.circle")
+                            if faces.phase == .waiting || faces.phase == .sending { ProgressView() }
+                            else if faces.phase == .failed || faces.oldWatchApp { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                            else if faces.watchFound {
+                                Image(systemName: faces.missing.isEmpty ? "checkmark.circle.fill" : "clock.arrow.circlepath")
                                     .foregroundStyle(faces.missing.isEmpty ? .green : .orange)
                             }
                         }
                     }
                 } header: { Text("Apple Watch") } footer: {
-                    Text(watch.installed
-                         ? "Tryk på en skive for at vælge den. Tryk Perform på uret for at vise den, og hold 1 sek. på skiven for at gå tilbage."
-                         : "Du kan tegne skiver nu og synke, når SecretKeys er på uret.")
+                    Text("Tryk på en skive for at vælge den. Tryk Perform på uret for at vise den, og hold 1 sek. på skiven for at gå tilbage. Uret henter selv ændringer, mens ur-appen er åben.")
                 }
 
                 Section {
@@ -73,6 +84,25 @@ private struct StageList: View {
                         RowLabel("Dit ur", icon: "applewatch", color: .gray, detail: faces.watchKnown ? "Fundet automatisk" : "Bruges til nye skiver")
                     }
                     .disabled(faces.watchKnown)
+                    HStack {
+                        RowLabel("Forbindelse", icon: "antenna.radiowaves.left.and.right", color: faces.watchFound ? .green : .gray, detail: connection)
+                        Spacer()
+                        Button("Tjek igen") {
+                            faces.sync()
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(faces.phase == .waiting || faces.phase == .sending)
+                    }
+                } footer: {
+                    if faces.oldWatchApp {
+                        Text("Ur-appen kan ikke hente skiver selv. Hent SecretKeys-Watch.ipa og installér den via My Apps → + i SideStore.")
+                    } else if faces.phase == .failed {
+                        Text("Åbn SecretKeys på uret, lad skærmen være tændt, og tryk Tjek igen. Hjælper det ikke: luk begge apps helt, og åbn dem igen. Uret skal have Bluetooth eller net.")
+                    } else if !faces.watchFound {
+                        Text("Åbn SecretKeys på uret, så melder det sig selv.")
+                    }
                 }
             }
             .navigationTitle("Perform")
@@ -134,7 +164,6 @@ private struct StageList: View {
         let on = faces.current == id
         return Button {
             faces.select(id)
-            if let d, faces.have[d.id] != d.rev { faces.push(d) }
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
             VStack(spacing: 6) {
@@ -167,12 +196,11 @@ private struct StageList: View {
 
     // MARK: Status
 
-    private var syncStatus: String {
-        if !watch.paired { return "Intet ur parret" }
-        if !watch.installed { return "SecretKeys er ikke på uret" }
-        if watch.sending > 0 { return "Sender. Åbn SecretKeys på uret" }
-        let n = faces.missing.count
-        return n == 0 ? "Alt er på uret" : n == 1 ? "1 skive er ændret" : "\(n) skiver er ændret"
+    private var connection: String {
+        guard let t = faces.lastSeen else { return watch.paired ? "Venter på uret" : "Intet ur fundet" }
+        let s = max(0, Date().timeIntervalSince(t))
+        let ago = s < 60 ? "lige nu" : s < 3600 ? "for \(Int(s / 60)) min siden" : s < 86_400 ? "for \(Int(s / 3600)) t siden" : "for \(Int(s / 86_400)) dage siden"
+        return "Uret meldte sig " + ago + (faces.viaRelay ? " (via relæet)" : "")
     }
 
     /// Det første, der mangler til låseskærmen

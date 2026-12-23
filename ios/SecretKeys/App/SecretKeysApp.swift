@@ -3,8 +3,10 @@ import UIKit
 
 @main
 struct SecretKeysApp: App {
-    @StateObject private var model = AppModel()
+    @StateObject private var model = AppModel.shared
     @State private var tab = 0
+
+    init() { _ = AppModel.shared }
 
     var body: some Scene {
         WindowGroup {

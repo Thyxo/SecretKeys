@@ -5,6 +5,9 @@ import Combine
 /// Appens tilstand: indstillinger (deles med tastaturet), status-tjek og Peek-modtager.
 @MainActor
 final class AppModel: ObservableObject {
+    /// Laves ved start, også når uret vækker appen i baggrunden uden et vindue: ellers får uret intet svar
+    static let shared = AppModel()
+
     enum Check { case unknown, checking, ok, bad }
 
     struct Peeked: Identifiable {
@@ -68,9 +71,9 @@ final class AppModel: ObservableObject {
         watchSub = watch.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.objectWillChange.send() }
         }
-        faces.context = { [weak self] in ["room": self?.cfg.roomClean ?? KeysConfig.defaultRoom, "relay": self?.cfg.relay ?? ""] }
+        faces.context = { [weak self] in (self?.cfg.roomClean ?? KeysConfig.defaultRoom, self?.cfg.relay ?? KeysConfig().relay) }
         watch.start()
-        faces.sendContext()
+        faces.changed()
         publishConfig(after: 0)
     }
 
@@ -116,7 +119,7 @@ final class AppModel: ObservableObject {
         lastSaved = saved
         publishConfig()
         if listening && roomKey != listenKey { listen() }
-        if roomKey != watchKey { watchKey = roomKey; faces.sendContext() }
+        if roomKey != watchKey { watchKey = roomKey; faces.changed() }
     }
     private var watchKey = ""
 

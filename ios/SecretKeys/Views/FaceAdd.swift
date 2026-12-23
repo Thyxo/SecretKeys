@@ -28,6 +28,14 @@ struct AddLayerSheet: View {
                         tile("Klokkeslæt", "clock", .blue) { text("time") }
                         tile("Dato", "calendar", .red) { text("date") }
                         tile("Tekst", "textformat", .gray) { text("static") }
+                        tile("Dag, kun tallet", "calendar", .red) { only("date", "d") }
+                        tile("Kun ugedag", "calendar", .red) { only("date", "dddd") { $0.w = 560; $0.h = 120; $0.size = 90; $0.capital = true } }
+                        tile("Kun måned", "calendar", .red) { only("date", "MMMM") { $0.w = 560; $0.h = 120; $0.size = 90; $0.capital = true } }
+                        tile("Ugenummer", "calendar", .red) { only("date", "ww") }
+                        tile("Kun timer", "clock", .blue) { only("time", "HH") { $0.w = 460; $0.h = 330; $0.size = 300 } }
+                        tile("Kun minutter", "clock", .blue) { only("time", "mm") { $0.w = 460; $0.h = 330; $0.size = 300 } }
+                        tile("Kun sekunder", "clock", .blue) { only("time", "ss") }
+                        tile("Kalenderblad", "calendar.badge.clock", .red) { group(Self.calendar) }
                         tile("Batteri", "battery.75percent", .green) { text("battery") }
                         tile("Visere", "clock.fill", .blue) { add(.hands) { $0.w = 860; $0.h = 860; $0.line = 34 } }
                         tile("Analog skive", "dial.low", .blue) { add(.dial) { $0.w = 960; $0.h = 960; $0.numbers = 12; $0.size = 90; $0.color2 = "#FFFFFF"; $0.weight = 5 } }
@@ -37,6 +45,15 @@ struct AddLayerSheet: View {
                         tile("Ring", "circle.dashed", .pink) { add(.ring) { $0.w = 300; $0.h = 300; $0.line = 36; $0.color = "#FA124F"; $0.color2 = "#FA124F" } }
                         tile("Firkant", "square.fill", .indigo) { add(.shape) { $0.w = 300; $0.h = 200; $0.radius = 40; $0.color = "#242424" } }
                         tile("Cirkel", "circle.fill", .indigo) { add(.shape) { $0.w = 220; $0.h = 220; $0.shape = "circle"; $0.color = "#242424" } }
+                        tile("Måler", "gauge.with.needle", .pink) {
+                            add(.ring) { $0.w = 300; $0.h = 300; $0.line = 30; $0.color = "#A6FF00"; $0.color2 = "#A6FF00"; $0.arcSpan = 270; $0.arcStart = -135; $0.value = "battery" }
+                        }
+                        tile("Pille", "capsule.fill", .indigo) { add(.shape) { $0.w = 400; $0.h = 130; $0.shape = "capsule"; $0.color = "#242424" } }
+                        tile("Farveovergang", "square.fill", .indigo) {
+                            add(.shape) { $0.w = 1000; $0.h = ed.d.screen.unitsH; $0.color = "#0A84FF"; $0.gradient = "linear"; $0.gradientColor = "#8573FF" }
+                            ed.order(front: false)
+                        }
+                        tile("Peek med ikon", "eye.fill", .orange) { group(Self.peekIcon) }
                         tile("Ikon", "star.fill", .purple) { add(.icon) { $0.w = 130; $0.h = 130 } }
                         PhotosPicker(selection: $photo, matching: .images, photoLibrary: .shared()) { TileLabel(title: "Billede", icon: "photo", color: .teal) }
                         BackgroundPicker(ed: ed, done: { dismiss() }) { TileLabel(title: "Baggrund", icon: "photo.fill", color: .teal) }
@@ -66,8 +83,22 @@ struct AddLayerSheet: View {
     }
 
     private func add(_ k: FaceLayer.Kind, _ f: (inout FaceLayer) -> Void) {
-        ed.add(FaceLayer(k, f))
+        ed.add([FaceLayer(k, f)])
         dismiss()
+    }
+
+    private func group(_ ls: [FaceLayer]) {
+        ed.add(ls)
+        dismiss()
+    }
+
+    /// Kun én ting fra uret eller kalenderen
+    private func only(_ source: String, _ format: String, _ f: @escaping (inout FaceLayer) -> Void = { _ in }) {
+        add(.text) {
+            $0.source = source; $0.format = format
+            $0.w = 260; $0.h = 170; $0.size = 140; $0.weight = 5
+            f(&$0)
+        }
     }
 
     private func text(_ source: String) {
@@ -82,6 +113,19 @@ struct AddLayerSheet: View {
             default: break
             }
         }
+    }
+
+    /// Hvidt blad med rød ugedag og stort tal, samlet i en gruppe
+    private static var calendar: [FaceLayer] {
+        [FaceLayer(.shape) { $0.name = "Blad"; $0.w = 300; $0.h = 300; $0.radius = 66; $0.color = "#FFFFFF" },
+         FaceLayer(.text) { $0.source = "date"; $0.format = "ddd"; $0.upper = true; $0.y = -84; $0.w = 240; $0.h = 74; $0.size = 60; $0.weight = 6; $0.color = "#FF3B30" },
+         FaceLayer(.text) { $0.source = "date"; $0.format = "d"; $0.y = 40; $0.w = 260; $0.h = 190; $0.size = 170; $0.weight = 4; $0.color = "#000000" }]
+    }
+
+    /// Ikonet står altid. Teksten kommer, når peeket gør.
+    private static var peekIcon: [FaceLayer] {
+        [FaceLayer(.icon) { $0.x = -280; $0.w = 90; $0.h = 90; $0.symbol = "cloud.sun.fill"; $0.color = "#FFD60A" },
+         FaceLayer(.text) { $0.source = "word"; $0.text = "12°"; $0.x = 60; $0.w = 540; $0.h = 110; $0.size = 84; $0.weight = 5; $0.align = "leading" }]
     }
 
     static func icon(_ id: String) -> String {

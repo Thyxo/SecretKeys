@@ -93,6 +93,41 @@ struct FaceLayer: Codable, Equatable, Identifiable {
     var ticks = 60
     var numbers = 0              // 0, 4 eller 12 tal
     var seconds = true
+    var roman = false            // XII i stedet for 12
+    var hourTicks = true         // tykkere streger ved timerne
+    var tickLength = 1.0, tickWidth = 1.0
+    var hourHand = true, minuteHand = true, dot = true
+    var handStyle = "apple"      // apple (smal ved midten), bar (lige), pointed (spids)
+
+    // Tid og dato
+    /// Stort begyndelsesbogstav: "Onsdag"
+    var capital = false
+    /// Forskydning i minutter (et ur i en anden by)
+    var offset = 0
+
+    // Ring som måler: hvor den begynder (0 = øverst), og hvor meget af cirklen den fylder (grader)
+    var arcStart = 0.0, arcSpan = 360.0
+
+    // Effekter
+    var gradient = "none"        // none, linear, radial, angular
+    var gradientColor = "#0A84FF"
+    var gradientAngle = 90.0     // linear: 0 = mod højre, 90 = nedad
+    var outline = 0.0            // kant uden om (enheder)
+    var outlineColor = "#000000"
+    var shadow = 0.0             // dækning, 0 = ingen
+    var shadowBlur = 20.0
+    var shadowX = 0.0, shadowY = 12.0
+    var shadowColor = "#000000"
+    var emboss = "none"          // none, raised, sunken
+    var embossSize = 6.0
+    /// Billede: sløret, mørkere (0–1) og farvestyrke
+    var blur = 0.0, dim = 0.0, saturation = 1.0
+
+    /// Lag med samme gruppe flyttes og skaleres sammen ("" = ingen)
+    var group = ""
+    /// Vis laget: always, has = kun når `whenSource` har et peek, none = kun når det ikke har
+    var when = "always"
+    var whenSource = "word"
 
     init() {}
 
@@ -105,6 +140,9 @@ struct FaceLayer: Codable, Equatable, Identifiable {
         case id, kind, name, x, y, w, h, rotation, opacity, color, color2, hidden, locked
         case source, text, format, prefix, suffix, part, partIndex, size, weight, design, width, align, lines, fit, upper, monoDigits, kerning
         case value, amount, track, round, line, shape, radius, symbol, image, ticks, numbers, seconds
+        case roman, hourTicks, tickLength, tickWidth, hourHand, minuteHand, dot, handStyle, capital, offset, arcStart, arcSpan
+        case gradient, gradientColor, gradientAngle, outline, outlineColor, shadow, shadowBlur, shadowX, shadowY, shadowColor
+        case emboss, embossSize, blur, dim, saturation, group, when, whenSource
     }
 
     /// Alle felter har en standard, så gamle designs kan læses af nye udgaver (og omvendt)
@@ -127,6 +165,16 @@ struct FaceLayer: Codable, Equatable, Identifiable {
         round = v(.round, d.round); line = v(.line, d.line)
         shape = v(.shape, d.shape); radius = v(.radius, d.radius); symbol = v(.symbol, d.symbol); image = v(.image, d.image)
         ticks = v(.ticks, d.ticks); numbers = v(.numbers, d.numbers); seconds = v(.seconds, d.seconds)
+        roman = v(.roman, d.roman); hourTicks = v(.hourTicks, d.hourTicks); tickLength = v(.tickLength, d.tickLength)
+        tickWidth = v(.tickWidth, d.tickWidth); hourHand = v(.hourHand, d.hourHand); minuteHand = v(.minuteHand, d.minuteHand)
+        dot = v(.dot, d.dot); handStyle = v(.handStyle, d.handStyle); capital = v(.capital, d.capital)
+        offset = v(.offset, d.offset); arcStart = v(.arcStart, d.arcStart); arcSpan = v(.arcSpan, d.arcSpan)
+        gradient = v(.gradient, d.gradient); gradientColor = v(.gradientColor, d.gradientColor); gradientAngle = v(.gradientAngle, d.gradientAngle)
+        outline = v(.outline, d.outline); outlineColor = v(.outlineColor, d.outlineColor); shadow = v(.shadow, d.shadow)
+        shadowBlur = v(.shadowBlur, d.shadowBlur); shadowX = v(.shadowX, d.shadowX); shadowY = v(.shadowY, d.shadowY)
+        shadowColor = v(.shadowColor, d.shadowColor); emboss = v(.emboss, d.emboss); embossSize = v(.embossSize, d.embossSize)
+        blur = v(.blur, d.blur); dim = v(.dim, d.dim); saturation = v(.saturation, d.saturation)
+        group = v(.group, d.group); when = v(.when, d.when); whenSource = v(.whenSource, d.whenSource)
     }
 
     var isPeek: Bool { kind == .text && FaceSource.isPeek(source) || kind == .ring && value == "song" }
@@ -163,11 +211,51 @@ struct FaceLayer: Codable, Equatable, Identifiable {
     mutating func scale(_ f: Double) {
         let g = max(f, Self.minSide / max(1, min(w, h)))
         w *= g; h *= g; size *= g; line *= g; radius *= g; kerning *= g
+        outline *= g; shadowBlur *= g; shadowX *= g; shadowY *= g; embossSize *= g
+    }
+
+    /// Intet lag kan blive større end skærmen. Former og billeder fylder den bare ud, resten beholder forholdet.
+    mutating func limit(_ unitsH: Double) {
+        guard w > 1000 || h > unitsH else { return }
+        if free {
+            w = min(w, 1000)
+            h = min(h, unitsH)
+        } else {
+            scale(min(1000 / w, unitsH / h))
+        }
+    }
+
+    /// Bredde og højde kan ændres hver for sig med hjørnet
+    var free: Bool { kind == .shape || kind == .image }
+
+    /// Kun udseendet fra et andet lag (Kopiér stil): farver, skrift og effekter, ikke indhold eller plads
+    mutating func takeStyle(_ o: FaceLayer) {
+        color = o.color; color2 = o.color2; opacity = o.opacity
+        gradient = o.gradient; gradientColor = o.gradientColor; gradientAngle = o.gradientAngle
+        outline = o.outline; outlineColor = o.outlineColor
+        shadow = o.shadow; shadowBlur = o.shadowBlur; shadowX = o.shadowX; shadowY = o.shadowY; shadowColor = o.shadowColor
+        emboss = o.emboss; embossSize = o.embossSize
+        if o.kind == .text || o.kind == .dial {
+            size = o.size; weight = o.weight; design = o.design; width = o.width
+        }
+        if o.kind == .text { upper = o.upper; capital = o.capital; monoDigits = o.monoDigits; kerning = o.kerning; align = o.align }
+        if o.kind == kind, kind != .text { line = o.line; radius = o.radius; round = o.round; track = o.track }
     }
 
     /// Træk i nederste højre hjørne (dx, dy langs lagets egne akser). Det modsatte hjørne står fast.
-    mutating func resize(dx: Double, dy: Double, proportional: Bool) {
+    /// `unitsH` = skærmens højde: laget vokser ikke ud over skærmens mål.
+    mutating func resize(dx: Double, dy: Double, proportional: Bool, unitsH: Double = .infinity) {
         let w0 = w, h0 = h
+        var dx = dx, dy = dy
+        if unitsH.isFinite {
+            if proportional {
+                let most = max(1, min(1000 / w, unitsH / h))
+                if 1 + (dx * w + dy * h) / (w * w + h * h) > most { dx = (most - 1) * w; dy = (most - 1) * h }
+            } else {
+                dx = min(dx, max(0, 1000 - w))
+                dy = min(dy, max(0, unitsH - h))
+            }
+        }
         if proportional {
             scale(1 + (dx * w + dy * h) / (w * w + h * h))
         } else {
@@ -248,8 +336,129 @@ struct FaceDesign: Codable, Equatable, Identifiable {
         var d = self
         d.id = Self.newID()
         d.name = name
-        for i in d.layers.indices { d.layers[i].id = Self.newID() }
+        for i in d.layers.indices { d.layers[i].id = Self.newID() }     // grupper må gerne hedde det samme i to skiver
         return d
+    }
+
+    // MARK: Grupper
+
+    enum Edge { case left, centerX, right, top, centerY, bottom }
+
+    /// Ret flere lag ind efter hinanden (efter rammen om dem alle)
+    mutating func align(_ ids: Set<String>, _ e: Edge) {
+        let b = Self.box(layers.filter { ids.contains($0.id) })
+        for i in layers.indices where ids.contains(layers[i].id) && !layers[i].locked {
+            let s = FaceSnap.bounds(layers[i])
+            switch e {
+            case .left: layers[i].x = b.left + s.0 / 2
+            case .centerX: layers[i].x = b.x
+            case .right: layers[i].x = b.right - s.0 / 2
+            case .top: layers[i].y = b.top + s.1 / 2
+            case .centerY: layers[i].y = b.y
+            case .bottom: layers[i].y = b.bottom - s.1 / 2
+            }
+        }
+    }
+
+    /// Lige stor afstand mellem lagene. De to yderste bliver stående.
+    mutating func distribute(_ ids: Set<String>, vertical: Bool) {
+        let ls = layers.filter { ids.contains($0.id) && !$0.locked }.sorted { vertical ? $0.y < $1.y : $0.x < $1.x }
+        guard ls.count > 2 else { return }
+        func side(_ l: FaceLayer) -> Double { vertical ? FaceSnap.bounds(l).1 : FaceSnap.bounds(l).0 }
+        func mid(_ l: FaceLayer) -> Double { vertical ? l.y : l.x }
+        let from = mid(ls[0]) - side(ls[0]) / 2, to = mid(ls[ls.count - 1]) + side(ls[ls.count - 1]) / 2
+        let gap = (to - from - ls.reduce(0) { $0 + side($1) }) / Double(ls.count - 1)
+        var at = from
+        for l in ls {
+            let m = at + side(l) / 2
+            at += side(l) + gap
+            if let i = layers.firstIndex(where: { $0.id == l.id }) { if vertical { layers[i].y = m } else { layers[i].x = m } }
+        }
+    }
+
+    /// Kopier lagene, lidt forskudt og lige over originalerne. En gruppe bliver til en ny gruppe. Svarer med de nye id'er.
+    mutating func duplicate(_ ids: Set<String>) -> Set<String> {
+        let ls = layers.filter { ids.contains($0.id) }
+        guard let last = layers.lastIndex(where: { ids.contains($0.id) }) else { return [] }
+        let b = Self.box(ls)
+        let p = FaceSnap.keepInside(b, x: b.x + 40, y: b.y + 40, unitsH: screen.unitsH)
+        var groups: [String: String] = [:]
+        let new = ls.map { l -> FaceLayer in
+            var c = l
+            c.id = Self.newID()
+            c.locked = false
+            c.x += p.x - b.x
+            c.y += p.y - b.y
+            if !l.group.isEmpty {
+                let g = groups[l.group] ?? Self.newID()
+                groups[l.group] = g
+                c.group = g
+            }
+            return c
+        }
+        layers.insert(contentsOf: new, at: last + 1)
+        tidyGroups()
+        return Set(new.map(\.id))
+    }
+
+    /// Laget selv, eller hele dets gruppe
+    func members(_ id: String) -> [FaceLayer] {
+        guard let l = layers.first(where: { $0.id == id }) else { return [] }
+        return l.group.isEmpty ? [l] : layers.filter { $0.group == l.group }
+    }
+
+    mutating func group(_ ids: Set<String>) {
+        guard ids.count > 1 else { return }
+        let g = Self.newID()
+        for i in layers.indices where ids.contains(layers[i].id) { layers[i].group = g }
+        tidyGroups()
+    }
+
+    mutating func ungroup(_ id: String) {
+        let ids = Set(members(id).map(\.id))
+        for i in layers.indices where ids.contains(layers[i].id) { layers[i].group = "" }
+    }
+
+    /// En gruppe med ét lag er ikke en gruppe
+    mutating func tidyGroups() {
+        let n = Dictionary(grouping: layers.map(\.group), by: { $0 }).mapValues(\.count)
+        for i in layers.indices where n[layers[i].group] == 1 { layers[i].group = "" }
+    }
+
+    /// Rammen om flere lag, som et lag, så den kan rykkes, klikke på plads og skaleres på samme måde
+    static func box(_ ls: [FaceLayer]) -> FaceLayer {
+        if ls.count == 1 { return ls[0] }
+        var b = FaceLayer(.text)
+        b.name = "Gruppe"
+        b.locked = ls.contains(where: \.locked)
+        guard !ls.isEmpty else { return b }
+        let e = ls.map { l -> (Double, Double, Double, Double) in
+            let s = FaceSnap.bounds(l)
+            return (l.x - s.0 / 2, l.x + s.0 / 2, l.y - s.1 / 2, l.y + s.1 / 2)
+        }
+        let x0 = e.map(\.0).min()!, x1 = e.map(\.1).max()!, y0 = e.map(\.2).min()!, y1 = e.map(\.3).max()!
+        b.x = (x0 + x1) / 2; b.y = (y0 + y1) / 2; b.w = x1 - x0; b.h = y1 - y0
+        return b
+    }
+
+    /// Rammen `a` om lagene er blevet til `b` (rykket, skaleret, drejet): flyt hvert lag på samme måde.
+    /// `from` = lagene, som de var, da rammen var `a`.
+    mutating func transform(_ from: [FaceLayer], _ a: FaceLayer, _ b: FaceLayer) {
+        if from.count == 1 {
+            if let i = layers.firstIndex(where: { $0.id == from[0].id }) { layers[i] = b }
+            return
+        }
+        let f = a.w > 0 ? b.w / a.w : 1, turn = b.rotation - a.rotation, r = turn * .pi / 180
+        for l in from {
+            guard let i = layers.firstIndex(where: { $0.id == l.id }) else { continue }
+            var n = l
+            if abs(f - 1) > 1e-9 { n.scale(f) }
+            let dx = (l.x - a.x) * f, dy = (l.y - a.y) * f
+            n.x = b.x + dx * cos(r) - dy * sin(r)
+            n.y = b.y + dx * sin(r) + dy * cos(r)
+            n.rotation = (n.rotation + turn).remainder(dividingBy: 360)
+            layers[i] = n
+        }
     }
 
     /// Øverste synlige lag i punktet. Er det valgte lag der allerede, vælges det næste under det (tryk igen).
@@ -329,15 +538,25 @@ enum FaceSource {
 
     static func name(_ id: String) -> String { item(id)?.name ?? "Tekst" }
 
-    static let timeFormats = ["H.mm", "HH.mm", "H:mm", "HH:mm", "HH.mm.ss", "HH:mm:ss", "H", "HH", "mm", "ss"]
-    static let dateFormats = ["ddd", "ddd.", "dddd", "d", "ddd d", "ddd d.", "d. MMM", "d. MMMM", "ddd d. MMM", "dddd d. MMMM", "dd.MM", "uge ww"]
+    /// Format og hvad det kaldes i vælgeren
+    static let timeFormats: [(id: String, name: String)] = [
+        ("H.mm", "Time og minut"), ("HH.mm", "Time og minut, to cifre"), ("H:mm", "Med kolon"), ("HH:mm", "Med kolon, to cifre"),
+        ("HH.mm.ss", "Med sekunder"), ("HH:mm:ss", "Kolon og sekunder"), ("h:mm", "12-timers ur"),
+        ("H", "Kun timer"), ("HH", "Kun timer, to cifre"), ("mm", "Kun minutter"), ("ss", "Kun sekunder"),
+    ]
+    static let dateFormats: [(id: String, name: String)] = [
+        ("d", "Kun tallet"), ("dd", "Kun tallet, to cifre"), ("ddd", "Kun ugedag, kort"), ("ddd.", "Kun ugedag, punktum"), ("dddd", "Kun ugedag"),
+        ("MMM", "Kun måned, kort"), ("MMMM", "Kun måned"), ("ww", "Kun ugenummer"), ("yyyy", "Kun år"),
+        ("ddd d", "Ugedag og tal"), ("ddd d.", "Ugedag og tal, punktum"), ("d. MMM", "Tal og måned"), ("d. MMMM", "Tal og hele måneden"),
+        ("ddd d. MMM", "Kort dato"), ("dddd d. MMMM", "Lang dato"), ("dd.MM", "Dag og måned i tal"), ("d. MMMM yyyy", "Med år"), ("uge ww", "Uge"),
+    ]
 
     private static let days = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"]
     private static let daysShort = ["søn", "man", "tir", "ons", "tor", "fre", "lør"]
 
     /// Klokkeslæt og dato på dansk, uanset urets sprog
     static func format(_ f: String, _ date: Date, calendar: Calendar = .current) -> String {
-        let c = calendar.dateComponents([.hour, .minute, .second, .weekday, .day, .month], from: date)
+        let c = calendar.dateComponents([.hour, .minute, .second, .weekday, .day, .month, .year], from: date)
         func two(_ n: Int?) -> String { let n = n ?? 0; return n < 10 ? "0\(n)" : "\(n)" }
         let wd = ((c.weekday ?? 1) - 1 + 7) % 7
         let month = LockConvert.months[max(0, min(11, (c.month ?? 1) - 1))]
@@ -345,6 +564,7 @@ enum FaceSource {
         let tokens: [(String, () -> String)] = [
             ("dddd", { days[wd] }), ("ddd", { daysShort[wd] }), ("dd", { two(c.day) }), ("d", { "\(c.day ?? 1)" }),
             ("MMMM", { month }), ("MMM", { String(month.prefix(3)) }), ("MM", { two(c.month) }),
+            ("yyyy", { "\(c.year ?? 2000)" }), ("yy", { two((c.year ?? 2000) % 100) }), ("h", { "\(((c.hour ?? 0) + 11) % 12 + 1)" }),
             ("HH", { two(c.hour) }), ("H", { "\(c.hour ?? 0)" }), ("mm", { two(c.minute) }), ("ss", { two(c.second) }),
             ("ww", {
                 var iso = Calendar(identifier: .iso8601)
@@ -412,7 +632,7 @@ struct FaceInput {
         var s: String
         switch l.source {
         case "static": s = l.text
-        case "time", "date": s = FaceSource.format(l.format, date)
+        case "time", "date": s = FaceSource.format(l.format, date.addingTimeInterval(Double(l.offset) * 60))
         case "battery": s = l.prefix + "\(Int((battery * 100).rounded()))" + (l.suffix.isEmpty ? " %" : l.suffix)
         default:
             var v = value(l.source, forget: forget)
@@ -423,7 +643,18 @@ struct FaceInput {
             }
             s = v.isEmpty ? l.text : l.prefix + v + l.suffix
         }
-        return l.upper ? s.uppercased() : s
+        if l.upper { return s.uppercased() }
+        return l.capital ? s.prefix(1).uppercased() + s.dropFirst() : s
+    }
+
+    /// Skal laget ses lige nu?
+    func shows(_ l: FaceLayer, forget: Int = 0) -> Bool {
+        guard !l.hidden else { return false }
+        switch l.when {
+        case "has": return !value(l.whenSource, forget: forget).isEmpty
+        case "none": return value(l.whenSource, forget: forget).isEmpty
+        default: return true
+        }
     }
 
     /// Hvor fuld en ring er (0–1)
@@ -469,8 +700,7 @@ enum FaceSnap {
     static func move(_ l: FaceLayer, x: Double, y: Double, others: [FaceLayer], unitsH: Double, grid: Double, tol: Double, inside: Bool)
         -> (x: Double, y: Double, guides: [Guide]) {
         let (sw, sh) = bounds(l)
-        let xs = [0, -500, 500] + others.flatMap { o -> [Double] in let b = bounds(o); return [o.x, o.x - b.0 / 2, o.x + b.0 / 2] }
-        let ys = [0, -unitsH / 2, unitsH / 2] + others.flatMap { o -> [Double] in let b = bounds(o); return [o.y, o.y - b.1 / 2, o.y + b.1 / 2] }
+        let xs = lines(others, vertical: true, unitsH: unitsH), ys = lines(others, vertical: false, unitsH: unitsH)
         let a = axis(x, half: sw / 2, targets: xs, grid: grid, tol: tol)
         let b = axis(y, half: sh / 2, targets: ys, grid: grid, tol: tol)
         var out = (x: a.0, y: b.0)
@@ -479,6 +709,61 @@ enum FaceSnap {
         if let g = a.1, abs(out.x - a.0) < 0.01 { guides.append(Guide(vertical: true, at: g)) }
         if let g = b.1, abs(out.y - b.0) < 0.01 { guides.append(Guide(vertical: false, at: g)) }
         return (out.x, out.y, guides)
+    }
+
+    /// Alle linjer, noget kan flugte med (skærmens midte og kanter, de andre lags midte og kanter)
+    private static func lines(_ others: [FaceLayer], vertical: Bool, unitsH: Double) -> [Double] {
+        let half = vertical ? 500 : unitsH / 2
+        return [0, -half, half] + others.flatMap { o -> [Double] in
+            let b = bounds(o), c = vertical ? o.x : o.y, s = (vertical ? b.0 : b.1) / 2
+            return [c, c - s, c + s]
+        }
+    }
+
+    /// Pilene: ryk `step` i retningen `dir` (-1 eller 1), men stop ved den første linje på vejen.
+    /// `step` = 0: hop helt hen til næste linje. Svarer med den nye midte og den linje, der blev ramt.
+    static func nudge(_ l: FaceLayer, vertical: Bool, dir: Double, step: Double, others: [FaceLayer], unitsH: Double, grid: Double)
+        -> (v: Double, guide: Guide?) {
+        let v = vertical ? l.x : l.y
+        let half = (vertical ? bounds(l).0 : bounds(l).1) / 2
+        var best: (d: Double, at: Double)?
+        func consider(_ at: Double) {
+            for off in [0, -half, half] {
+                let d = (at - off - v) * dir
+                if d > 0.5, d < (best?.d ?? .infinity) - 0.001 { best = (d, at) }
+            }
+        }
+        lines(others, vertical: vertical, unitsH: unitsH).forEach(consider)
+        if grid > 0 {
+            let n = Int((vertical ? 500 : unitsH / 2) / grid)
+            for i in -n...n { consider(Double(i) * grid) }
+        }
+        if let b = best, step == 0 || b.d <= step + 0.001 { return (v + b.d * dir, Guide(vertical: vertical, at: b.at)) }
+        return (v + step * dir, nil)
+    }
+
+    /// Størrelses-tasterne med linjer: bredden (eller højden) ændres `step` om midten, men stopper, når en kant rammer en linje.
+    static func grow(_ l: FaceLayer, vertical: Bool, dir: Double, step: Double, others: [FaceLayer], unitsH: Double, grid: Double)
+        -> (side: Double, guide: Guide?) {
+        let side = vertical ? l.w : l.h, mid = vertical ? l.x : l.y
+        var t = lines(others, vertical: vertical, unitsH: unitsH)
+        if grid > 0 {
+            let n = Int((vertical ? 500 : unitsH / 2) / grid)
+            t += (-n...n).map { Double($0) * grid }
+        }
+        let best = l.rotation != 0 ? nil : t.map { (d: (2 * abs($0 - mid) - side) * dir, at: $0) }
+            .filter { $0.d > 0.5 && 2 * abs($0.at - mid) >= FaceLayer.minSide }.min { $0.d < $1.d }
+        if let b = best, step == 0 || b.d <= step + 0.001 { return (side + b.d * dir, Guide(vertical: vertical, at: b.at)) }
+        return (max(FaceLayer.minSide, side + step * dir), nil)
+    }
+
+    /// Træk i hjørnet: højre og nederste kant klikker på linjerne. Kun lag, der ikke er drejet.
+    static func resize(_ l: FaceLayer, others: [FaceLayer], unitsH: Double, tol: Double) -> (dx: Double, dy: Double, guides: [Guide]) {
+        guard l.rotation == 0 else { return (0, 0, []) }
+        func near(_ v: Double, _ t: [Double]) -> Double? { t.filter { abs($0 - v) <= tol }.min { abs($0 - v) < abs($1 - v) } }
+        let x = near(l.right, lines(others, vertical: true, unitsH: unitsH)), y = near(l.bottom, lines(others, vertical: false, unitsH: unitsH))
+        return (x.map { $0 - l.right } ?? 0, y.map { $0 - l.bottom } ?? 0,
+                [x.map { Guide(vertical: true, at: $0) }, y.map { Guide(vertical: false, at: $0) }].compactMap { $0 })
     }
 
     /// Den ramme, et drejet lag fylder

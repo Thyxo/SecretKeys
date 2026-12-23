@@ -13,8 +13,8 @@ struct FacePanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let l = ed.layer {
-                header(l)
+            if !ed.multi, let l = ed.layer {
+                header(l.title, sub: l.isPeek ? "Peek" : l.group.isEmpty ? nil : "Ét lag i en gruppe", locked: l.locked)
                 Picker("Værktøj", selection: $tab) {
                     Text("Placering").tag(0)
                     Text("Indhold").tag(1)
@@ -24,10 +24,14 @@ struct FacePanel: View {
                 .padding(.horizontal)
                 .padding(.bottom, 8)
                 switch tab {
-                case 0: PlacePanel(ed: ed, l: l, grid: grid, inside: $inside)
+                case 0: PlacePanel(ed: ed, l: l, count: 1, grid: grid, inside: $inside)
                 case 1: ContentPanel(ed: ed, l: binding(l)).id(l.id)
                 default: LookPanel(l: binding(l)).id(l.id)
                 }
+            } else if !ed.multi, ed.picked.count > 1 {
+                let b = FaceDesign.box(ed.selection)
+                header(ed.isGroup ? "Gruppe" : "\(ed.picked.count) lag", sub: ed.isGroup ? "\(ed.picked.count) lag flyttes som ét" : "Ikke grupperet", locked: b.locked)
+                PlacePanel(ed: ed, l: b, count: ed.picked.count, grid: grid, inside: $inside)
             } else {
                 Picker("Værktøj", selection: $page) {
                     Text("Lag").tag(0)
@@ -47,23 +51,46 @@ struct FacePanel: View {
                 set: { n in ed.editLayer(l.id) { $0 = n } })
     }
 
-    private func header(_ l: FaceLayer) -> some View {
-        HStack(spacing: 4) {
-            Button { ed.sel = nil } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+    private func header(_ title: String, sub: String?, locked: Bool) -> some View {
+        HStack(spacing: 2) {
+            Button { ed.pick(nil) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
                 .accessibilityLabel("Alle lag")
             VStack(alignment: .leading, spacing: 0) {
-                Text(l.title).font(.headline).lineLimit(1)
-                if l.isPeek { Text("Peek").font(.caption).foregroundStyle(.orange) }
+                Text(title).font(.headline).lineLimit(1)
+                if let sub { Text(sub).font(.caption).foregroundStyle(.orange).lineLimit(1) }
             }
-            Spacer()
-            Button { ed.editLayer(l.id, "lås") { $0.locked.toggle() } } label: {
-                Image(systemName: l.locked ? "lock.fill" : "lock.open").frame(width: 40, height: 44)
+            Spacer(minLength: 4)
+            Button {
+                let ids = ed.picked, on = !locked
+                ed.edit("lås") { d in for i in d.layers.indices where ids.contains(d.layers[i].id) { d.layers[i].locked = on } }
+                ed.endGesture()
+            } label: {
+                Image(systemName: locked ? "lock.fill" : "lock.open").frame(width: 40, height: 44)
             }
-            .accessibilityLabel(l.locked ? "Lås op" : "Lås")
-            Button { ed.duplicateLayer(l.id) } label: { Image(systemName: "plus.square.on.square").frame(width: 40, height: 44) }
+            .accessibilityLabel(locked ? "Lås op" : "Lås")
+            Button { ed.duplicate() } label: { Image(systemName: "plus.square.on.square").frame(width: 40, height: 44) }
                 .accessibilityLabel("Duplikér")
-            Button { ed.deleteLayer(l.id) } label: { Image(systemName: "trash").foregroundStyle(.red).frame(width: 40, height: 44) }
+            Button { ed.delete(ed.picked) } label: { Image(systemName: "trash").foregroundStyle(.red).frame(width: 40, height: 44) }
                 .accessibilityLabel("Slet")
+            Menu {
+                if ed.isGroup {
+                    Button("Opløs gruppen", systemImage: "rectangle.on.rectangle.slash") { ed.ungroup() }
+                } else if ed.picked.count > 1 {
+                    Button("Gruppér", systemImage: "square.on.square.dashed") { ed.group() }
+                } else if let l = ed.layer {
+                    if !l.group.isEmpty { Button("Vælg hele gruppen", systemImage: "square.on.square.dashed") { ed.pick(l.id) } }
+                    Button("Gruppér med andre …", systemImage: "square.on.square.dashed") { page = 0; ed.multi = true }
+                }
+                Section {
+                    Button("Helt frem", systemImage: "square.3.layers.3d.top.filled") { ed.order(front: true) }
+                    Button("Helt tilbage", systemImage: "square.3.layers.3d.bottom.filled") { ed.order(front: false) }
+                }
+                Section {
+                    if ed.layer != nil { Button("Kopiér stil", systemImage: "paintbrush") { ed.copyStyle() } }
+                    if FaceEditorModel.style != nil { Button("Indsæt stil", systemImage: "paintbrush.fill") { ed.pasteStyle() } }
+                }
+            } label: { Image(systemName: "ellipsis.circle").frame(width: 40, height: 44) }
+                .accessibilityLabel("Mere")
         }
         .padding(.horizontal, 8)
     }
@@ -76,9 +103,38 @@ private struct LayerList: View {
     let add: () -> Void
 
     var body: some View {
+        VStack(spacing: 0) {
+            if ed.multi { bar }
+            list
+        }
+    }
+
+    /// Mens der vælges flere
+    private var bar: some View {
+        HStack(spacing: 10) {
+            Button("Annullér") { ed.multi = false; ed.pick(nil) }
+            Spacer()
+            Text(ed.picked.isEmpty ? "Tryk på lagene" : "\(ed.picked.count) valgt").font(.subheadline).foregroundStyle(.secondary)
+            Spacer()
+            Button("Ret ind") { ed.multi = false }.disabled(ed.picked.count < 2)
+            Button("Gruppér") { ed.group() }.fontWeight(.semibold).disabled(ed.picked.count < 2 || ed.isGroup)
+        }
+        .tint(.orange)
+        .padding(.horizontal)
+        .frame(minHeight: 44)
+    }
+
+    private var list: some View {
         List {
-            Section {
-                Button(action: add) { RowLabel("Tilføj", icon: "plus", color: .orange, detail: "Peek, tid, tekst, ring, form, ikon, billede …") }
+            if !ed.multi {
+                Section {
+                    Button(action: add) { RowLabel("Tilføj", icon: "plus", color: .orange, detail: "Peek, tid, tekst, ring, form, ikon, billede …") }
+                    if ed.d.layers.count > 1 {
+                        Button { ed.pick(nil); ed.multi = true } label: {
+                            RowLabel("Vælg flere", icon: "checklist", color: .blue, detail: "Gruppér dem, eller ret dem ind efter hinanden")
+                        }
+                    }
+                }
             }
             if !ed.d.layers.isEmpty {
                 Section {
@@ -86,11 +142,11 @@ private struct LayerList: View {
                     ForEach(ed.d.layers.reversed()) { l in row(l) }
                         .onMove(perform: move)
                         .onDelete { o in
-                            let ids = o.map { ed.d.layers.reversed()[$0].id }
-                            ids.forEach(ed.deleteLayer)
+                            let r = Array(ed.d.layers.reversed())
+                            ed.delete(Set(o.map { r[$0].id }))
                         }
                 } footer: {
-                    Text("Hold og træk for at ændre rækkefølgen. Låste lag kan ikke rammes ved et uheld på skiven.")
+                    Text("Hold og træk for at ændre rækkefølgen. Låste lag kan ikke rammes ved et uheld på skiven. ") + Text(Image(systemName: "link")) + Text(" = i en gruppe, tryk for at vælge den.")
                 }
             }
         }
@@ -98,8 +154,12 @@ private struct LayerList: View {
 
     private func row(_ l: FaceLayer) -> some View {
         HStack(spacing: 12) {
-            Button { ed.sel = l.id } label: {
+            Button { if ed.multi { ed.toggle(l.id) } else { ed.pickOnly(l.id) } } label: {
                 HStack(spacing: 12) {
+                    if ed.multi {
+                        Image(systemName: ed.picked.contains(l.id) ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(ed.picked.contains(l.id) ? Color.orange : .secondary)
+                    }
                     Image(systemName: Self.icon(l))
                         .foregroundStyle(l.isPeek ? Color.orange : .secondary)
                         .frame(width: 26)
@@ -109,19 +169,36 @@ private struct LayerList: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Button { ed.editLayer(l.id, "lås") { $0.locked.toggle() } } label: {
-                Image(systemName: l.locked ? "lock.fill" : "lock.open").frame(width: 34, height: 34)
+            if !l.group.isEmpty {
+                Button { if ed.multi { ed.toggle(l.id) } else { ed.pick(l.id) } } label: {
+                    Image(systemName: "link").foregroundStyle(groupColor(l.group)).frame(width: 34, height: 34)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Vælg gruppen")
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(l.locked ? Color.orange : .secondary)
-            .accessibilityLabel(l.locked ? "Lås op" : "Lås")
-            Button { ed.editLayer(l.id, "skjul") { $0.hidden.toggle() } } label: {
-                Image(systemName: l.hidden ? "eye.slash" : "eye").frame(width: 34, height: 34)
+            if !ed.multi {
+                Button { ed.editLayer(l.id, "lås") { $0.locked.toggle() } } label: {
+                    Image(systemName: l.locked ? "lock.fill" : "lock.open").frame(width: 34, height: 34)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(l.locked ? Color.orange : .secondary)
+                .accessibilityLabel(l.locked ? "Lås op" : "Lås")
+                Button { ed.editLayer(l.id, "skjul") { $0.hidden.toggle() } } label: {
+                    Image(systemName: l.hidden ? "eye.slash" : "eye").frame(width: 34, height: 34)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(l.hidden ? "Vis" : "Skjul")
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
-            .accessibilityLabel(l.hidden ? "Vis" : "Skjul")
         }
+    }
+
+    /// Hver gruppe har sin egen farve i listen
+    private func groupColor(_ g: String) -> Color {
+        var seen: [String] = []
+        for l in ed.d.layers where !l.group.isEmpty && !seen.contains(l.group) { seen.append(l.group) }
+        let colors: [Color] = [.blue, .green, .pink, .yellow, .cyan, .purple]
+        return colors[(seen.firstIndex(of: g) ?? 0) % colors.count]
     }
 
     private func move(_ from: IndexSet, _ to: Int) {
@@ -213,9 +290,12 @@ struct BackgroundPicker<L: View>: View {
 
 private struct PlacePanel: View {
     @ObservedObject var ed: FaceEditorModel
+    /// Laget, eller rammen om alle de valgte
     let l: FaceLayer
+    let count: Int
     let grid: Double
     @Binding var inside: Bool
+    @AppStorage("secretkeys.face.snapKeys") private var snapKeys = true
     @AppStorage("secretkeys.face.step") private var step = 5.0
     @State private var typing = false
     @State private var fields = ["", "", "", ""]
@@ -225,9 +305,12 @@ private struct PlacePanel: View {
             VStack(spacing: 14) {
                 Picker("Trin", selection: $step) {
                     ForEach(FaceSnap.steps, id: \.id) { Text("Trin " + $0.name).tag($0.id) }
-                    if grid > 0 { Text("Gitter").tag(0.0) }
+                    Text("Linje").tag(-1.0)
                 }
                 .pickerStyle(.segmented)
+                Toggle("Stop ved linjerne", isOn: $snapKeys)
+                    .font(.subheadline)
+                    .disabled(step == -1)
                 HStack(alignment: .top, spacing: 0) {
                     VStack(spacing: 6) {
                         Text("Placering").font(.subheadline.weight(.semibold))
@@ -244,6 +327,7 @@ private struct PlacePanel: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
+                if count > 1, !ed.isGroup { together }
                 HStack(spacing: 8) {
                     alignButton("align.horizontal.left", "Venstre kant") { $0.x = -500 + FaceSnap.bounds($0).0 / 2 }
                     alignButton("align.horizontal.center", "Midt vandret") { $0.x = 0 }
@@ -253,8 +337,8 @@ private struct PlacePanel: View {
                     alignButton("align.vertical.bottom", "Nederste kant") { $0.y = H / 2 - FaceSnap.bounds($0).1 / 2 }
                 }
                 HStack(spacing: 10) {
-                    Button { set("vinkel") { $0.rotation = 0 } } label: {
-                        Text("Vinkel \(Int(l.rotation))°").monospacedDigit().frame(maxWidth: .infinity, minHeight: 40)
+                    Button { if count == 1 { set("vinkel") { $0.rotation = 0 } } } label: {
+                        Text(count > 1 ? "Drej samlet" : "Vinkel \(Int(l.rotation.rounded()))°").monospacedDigit().frame(maxWidth: .infinity, minHeight: 40)
                             .background(Capsule().fill(Color(white: 0.17)))
                     }
                     .accessibilityHint("Nulstil vinklen")
@@ -262,7 +346,7 @@ private struct PlacePanel: View {
                     roundButton("plus", "Drej med uret", size: 40) { turn(1) }
                 }
                 Toggle("Hold inden for skærmen", isOn: $inside).font(.subheadline)
-                Text("0, 0 er midten af skærmen. Skærmen er 1000 bred og \(Int(H.rounded())) høj. Tryk på tallene for at skrive dem.")
+                Text("Linjerne er skærmens midte og kanter, de andre lags midte og kanter og gitteret, når det er slået til. \"Linje\" hopper helt hen til den næste.\n0, 0 er midten. Skærmen er 1000 bred og \(Int(H.rounded())) høj. Tryk på tallene for at skrive dem.")
                     .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
@@ -271,8 +355,7 @@ private struct PlacePanel: View {
             .padding(.horizontal)
             .padding(.bottom, 24)
         }
-        .onChange(of: grid) { _, g in if g == 0 && step == 0 { step = 5 } }
-        .onAppear { if grid == 0 && step == 0 { step = 5 } }
+        .onAppear { if step == 0 { step = -1 } }        // "Gitter" fra 2.0
         .alert("Placering og størrelse", isPresented: $typing) {
             TextField("x", text: $fields[0]).keyboardType(.numbersAndPunctuation)
             TextField("y", text: $fields[1]).keyboardType(.numbersAndPunctuation)
@@ -286,31 +369,96 @@ private struct PlacePanel: View {
     }
 
     private var H: Double { ed.d.screen.unitsH }
-    private var amount: Double { step == 0 ? grid : step }
+    /// 0 = hop til næste linje
+    private var amount: Double { max(0, step) }
+    private var snapping: Bool { snapKeys || step == -1 }
 
-    private func set(_ key: String, _ f: @escaping (inout FaceLayer) -> Void) { ed.editLayer(l.id, key, f) }
+    private func set(_ key: String, _ f: @escaping (inout FaceLayer) -> Void) { ed.editBox(key, f) }
 
     private func nudge(_ dx: Double, _ dy: Double) {
-        set("ryk") { n in
+        guard !ed.selection.isEmpty else { return }
+        var n = FaceDesign.box(ed.selection)
+        var guide: FaceSnap.Guide?
+        if snapping {
+            let r = FaceSnap.nudge(n, vertical: dx != 0, dir: dx != 0 ? dx : dy, step: amount, others: ed.others, unitsH: H, grid: grid)
+            if dx != 0 { n.x = r.v } else { n.y = r.v }
+            guide = r.guide
+        } else {
             n.x += dx * amount
             n.y += dy * amount
+        }
+        if inside {
+            let p = FaceSnap.keepInside(n, x: n.x, y: n.y, unitsH: H)
+            n.x = p.x; n.y = p.y
+        }
+        set("ryk") { $0.x = n.x; $0.y = n.y }
+        ed.flash([guide].compactMap { $0 })
+    }
+
+    /// Midten bliver, hvor den er. Aldrig større end skærmen. Flere lag beholder forholdet.
+    private func grow(_ dw: Double, _ dh: Double) {
+        guard !ed.selection.isEmpty else { return }
+        let a = FaceDesign.box(ed.selection), wide = dw != 0, dir = wide ? dw : dh
+        let old = wide ? a.w : a.h
+        var side = old + dir * amount
+        var guide: FaceSnap.Guide?
+        if snapping {
+            let r = FaceSnap.grow(a, vertical: wide, dir: dir, step: amount, others: ed.others, unitsH: H, grid: grid)
+            side = r.side
+            guide = r.guide
+        }
+        side = max(FaceLayer.minSide, min(wide ? 1000 : H, side))
+        set("størrelse") { n in
+            if count > 1 { n.scale(side / max(1, old)) } else if wide { n.w = side } else { n.h = side }
             if inside {
                 let p = FaceSnap.keepInside(n, x: n.x, y: n.y, unitsH: H)
                 n.x = p.x; n.y = p.y
             }
         }
-    }
-
-    /// Midten bliver, hvor den er
-    private func grow(_ dw: Double, _ dh: Double) {
-        set("størrelse") { n in
-            n.w = max(FaceLayer.minSide, n.w + dw * amount)
-            n.h = max(FaceLayer.minSide, n.h + dh * amount)
-        }
+        ed.flash([guide].compactMap { $0 })
     }
 
     private func turn(_ s: Double) {
-        set("vinkel") { $0.rotation = FaceCanvas.wrap($0.rotation + s * (amount >= 10 ? 15 : amount >= 5 ? 5 : 1)) }
+        set("vinkel") { $0.rotation = FaceCanvas.wrap($0.rotation + s * (step >= 10 ? 15 : step == 1 ? 1 : 5)) }
+    }
+
+    /// Flere valgte lag, der ikke er en gruppe: ret dem ind efter hinanden
+    private var together: some View {
+        VStack(spacing: 8) {
+            Text("Efter hinanden").font(.subheadline.weight(.semibold))
+            HStack(spacing: 8) {
+                edge("align.horizontal.left", "Venstre kanter") { $0.align($1, .left) }
+                edge("align.horizontal.center", "Midter under hinanden") { $0.align($1, .centerX) }
+                edge("align.horizontal.right", "Højre kanter") { $0.align($1, .right) }
+                edge("align.vertical.top", "Øverste kanter") { $0.align($1, .top) }
+                edge("align.vertical.center", "Midter på linje") { $0.align($1, .centerY) }
+                edge("align.vertical.bottom", "Nederste kanter") { $0.align($1, .bottom) }
+            }
+            HStack(spacing: 8) {
+                edge("distribute.horizontal.center", "Fordel vandret") { $0.distribute($1, vertical: false) }
+                edge("distribute.vertical.center", "Fordel lodret") { $0.distribute($1, vertical: true) }
+                Button { ed.group() } label: {
+                    Label("Gruppér", systemImage: "link").font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.orange))
+                }
+            }
+            Text("På skærmen").font(.subheadline.weight(.semibold)).padding(.top, 4)
+        }
+    }
+
+    private func edge(_ icon: String, _ label: String, _ f: @escaping (inout FaceDesign, Set<String>) -> Void) -> some View {
+        Button {
+            ed.endGesture()
+            let ids = ed.picked
+            ed.edit("ret ind") { f(&$0, ids) }
+            ed.endGesture()
+        } label: {
+            Image(systemName: icon)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.17)))
+        }
+        .accessibilityLabel(label)
     }
 
     private func applyFields() {
@@ -319,8 +467,16 @@ private struct PlacePanel: View {
         set("tal") { n in
             if let x = v[0], x.isFinite { n.x = max(-1000, min(1000, x)) }
             if let y = v[1], y.isFinite { n.y = max(-1000, min(1000, y)) }
-            if let w = v[2], w.isFinite { n.w = max(FaceLayer.minSide, min(2000, w)) }
-            if let h = v[3], h.isFinite { n.h = max(FaceLayer.minSide, min(2000, h)) }
+            let w = v[2].flatMap { $0.isFinite ? max(FaceLayer.minSide, min(1000, $0)) : nil }
+            let h = v[3].flatMap { $0.isFinite ? max(FaceLayer.minSide, min(H, $0)) : nil }
+            if count > 1 {
+                // Forholdet bevares: det tal, der er ændret, bestemmer
+                if let w, abs(w - n.w) >= 0.5 { n.scale(w / max(1, n.w)) } else if let h, abs(h - n.h) >= 0.5 { n.scale(h / max(1, n.h)) }
+            } else {
+                // Uændrede tal er rundet af i felterne og skal ikke skrives tilbage
+                if let w, abs(w - n.w) >= 0.5 { n.w = w }
+                if let h, abs(h - n.h) >= 0.5 { n.h = h }
+            }
         }
     }
 
@@ -362,7 +518,7 @@ private struct PlacePanel: View {
     }
 
     private func alignButton(_ icon: String, _ label: String, _ f: @escaping (inout FaceLayer) -> Void) -> some View {
-        Button { ed.endGesture(); set("stil", f) } label: {
+        Button { ed.endGesture(); set("kant", f); ed.endGesture() } label: {
             Image(systemName: icon)
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.17)))
@@ -414,6 +570,13 @@ private struct ContentPanel: View {
                 }
             case .dial:
                 Section {
+                    Picker("Viser", selection: dialPreset) {
+                        Text("Streger og tal").tag(0)
+                        Text("Kun streger").tag(1)
+                        Text("Kun tal").tag(2)
+                        Text("Kun timestreger").tag(3)
+                        Text("Tilpasset").tag(4)
+                    }
                     Picker("Streger", selection: $l.ticks) {
                         Text("Ingen").tag(0)
                         Text("12").tag(12)
@@ -425,10 +588,24 @@ private struct ContentPanel: View {
                         Text("12, 3, 6, 9").tag(4)
                         Text("Alle").tag(12)
                     }
+                    if l.ticks > 12 { Toggle("Fremhæv timerne", isOn: $l.hourTicks) }
+                    if l.numbers > 0 { Toggle("Romertal", isOn: $l.roman) }
                 }
             case .hands:
-                Section { Toggle("Sekundviser", isOn: $l.seconds) }
+                Section {
+                    Toggle("Timeviser", isOn: $l.hourHand)
+                    Toggle("Minutviser", isOn: $l.minuteHand)
+                    Toggle("Sekundviser", isOn: $l.seconds)
+                    Toggle("Prik i midten", isOn: $l.dot)
+                    Picker("Form", selection: $l.handStyle) {
+                        Text("Som Apples").tag("apple")
+                        Text("Lige").tag("bar")
+                        Text("Spids").tag("pointed")
+                    }
+                    offset
+                }
             }
+            visibility
             Section {
                 FieldRow(title: "Navn i listen", text: $l.name, prompt: autoTitle)
             }
@@ -440,6 +617,59 @@ private struct ContentPanel: View {
             Task {
                 if let d = try? await i.loadTransferable(type: Data.self), let img = ed.store.addImage(d) { l.image = img.name }
             }
+        }
+    }
+
+    /// Hurtigt valg af, hvad skiven viser
+    private var dialPreset: Binding<Int> {
+        Binding(get: {
+            switch (l.ticks, l.numbers) {
+            case (60, 12): return 0
+            case (60, 0): return 1
+            case (0, 12): return 2
+            case (12, 0): return 3
+            default: return 4
+            }
+        }, set: { v in
+            switch v {
+            case 0: l.ticks = 60; l.numbers = 12
+            case 1: l.ticks = 60; l.numbers = 0
+            case 2: l.ticks = 0; l.numbers = 12
+            case 3: l.ticks = 12; l.numbers = 0
+            default: break
+            }
+        })
+    }
+
+    /// Urets tid plus eller minus timer: et ur i en anden by, eller et ur, der går forkert
+    private var offset: some View {
+        Stepper(value: $l.offset, in: -720...840, step: 30) {
+            HStack {
+                Text("Tidsforskel")
+                Spacer()
+                Text(l.offset == 0 ? "ingen" : (l.offset > 0 ? "+" : "−") + "\(abs(l.offset) / 60)" + (l.offset % 60 == 0 ? " t" : " t 30 min"))
+                    .foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+    }
+
+    /// Fx et ikon, der først dukker op, når peeket er kommet
+    private var visibility: some View {
+        Section {
+            Picker("Vis laget", selection: $l.when) {
+                Text("Altid").tag("always")
+                Text("Når der er et peek").tag("has")
+                Text("Når der ikke er et peek").tag("none")
+            }
+            if l.when != "always" {
+                Picker("Peek", selection: $l.whenSource) {
+                    ForEach(FaceSource.peeks, id: \.title) { g in
+                        Section(g.title) { ForEach(g.items, id: \.id) { Text($0.name).tag($0.id) } }
+                    }
+                }
+            }
+        } footer: {
+            if l.when != "always" { Text("Skift øjet øverst til \"Uden peek\" for at se skiven i begge tilstande.") }
         }
     }
 
@@ -462,18 +692,19 @@ private struct ContentPanel: View {
                 }
             }
             .onChange(of: l.source) { _, s in
-                if s == "time", !FaceSource.timeFormats.contains(l.format) { l.format = "H.mm" }
-                if s == "date", !FaceSource.dateFormats.contains(l.format) { l.format = "ddd d" }
+                if s == "time", !FaceSource.timeFormats.contains(where: { $0.id == l.format }) { l.format = "H.mm" }
+                if s == "date", !FaceSource.dateFormats.contains(where: { $0.id == l.format }) { l.format = "ddd d" }
             }
             switch l.source {
             case "static":
                 TextField("Tekst", text: $l.text, axis: .vertical).lineLimit(1...3)
             case "time", "date":
-                Picker("Format", selection: $l.format) {
-                    ForEach(l.source == "time" ? FaceSource.timeFormats : FaceSource.dateFormats, id: \.self) { f in
-                        Text(FaceSource.format(f, Self.exampleDate)).tag(f)
+                Picker("Viser kun", selection: $l.format) {
+                    ForEach(l.source == "time" ? FaceSource.timeFormats : FaceSource.dateFormats, id: \.id) { f in
+                        Text(FaceSource.format(f.id, Self.exampleDate) + "  ·  " + f.name).tag(f.id)
                     }
                 }
+                offset
             case "battery":
                 EmptyView()
             default:
@@ -502,7 +733,14 @@ private struct ContentPanel: View {
                 Text("Del et peek ud på flere felter, fx koden to cifre ad gangen i tre ringe.")
             }
         }
-        Section { Toggle("Store bogstaver", isOn: $l.upper) }
+        Section {
+            Picker("Bogstaver", selection: Binding(get: { l.upper ? 2 : l.capital ? 1 : 0 }, set: { l.upper = $0 == 2; l.capital = $0 == 1 })) {
+                Text("onsdag").tag(0)
+                Text("Onsdag").tag(1)
+                Text("ONSDAG").tag(2)
+            }
+            .pickerStyle(.segmented)
+        }
     }
 
     /// Onsdag 23. december kl. 9.05.07: viser forskellen på formaterne
@@ -511,7 +749,7 @@ private struct ContentPanel: View {
 
     // MARK: Ring
 
-    private var ringContent: some View {
+    @ViewBuilder private var ringContent: some View {
         Section {
             Picker("Viser", selection: $l.value) {
                 Text("Fast").tag("fixed")
@@ -524,6 +762,24 @@ private struct ContentPanel: View {
             if l.value == "fixed" {
                 ValueSlider(title: "Fyldt", value: $l.amount, range: 0...1, text: percent(l.amount))
             }
+        }
+        Section {
+            Picker("Form", selection: Binding(get: { l.arcSpan >= 359 ? 0 : l.arcSpan == 270 && l.arcStart == -135 ? 1 : l.arcSpan == 180 && l.arcStart == -90 ? 2 : 3 }, set: { v in
+                switch v {
+                case 0: l.arcSpan = 360; l.arcStart = 0
+                case 1: l.arcSpan = 270; l.arcStart = -135
+                case 2: l.arcSpan = 180; l.arcStart = -90
+                default: break
+                }
+            })) {
+                Text("Hel").tag(0)
+                Text("Måler").tag(1)
+                Text("Halv").tag(2)
+                Text("Egen").tag(3)
+            }
+            .pickerStyle(.segmented)
+            ValueSlider(title: "Længde", value: $l.arcSpan, range: 20...360, step: 5, text: "\(Int(l.arcSpan))°")
+            ValueSlider(title: "Begynder", value: $l.arcStart, range: -180...180, step: 5, text: "\(Int(l.arcStart))°")
         }
     }
 }
@@ -548,12 +804,108 @@ private struct LookPanel: View {
                     }
                 }
             }
+            presets
+            if ![.image, .dial, .hands].contains(l.kind) { gradient }
             if l.kind == .text || l.kind == .dial && l.numbers > 0 { font }
             if l.kind == .text { layout }
             shapeLook
+            shadow
+            if l.kind != .dial && l.kind != .hands { emboss }
+            edge
             Section {
                 ValueSlider(title: "Synlighed", value: $l.opacity, range: 0.05...1, text: percent(l.opacity))
             }
+        }
+    }
+
+    // MARK: Effekter
+
+    /// Ét tryk: en hel effekt. Kan rettes nedenunder.
+    private var presets: some View {
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    chip("Ingen") { _ in }
+                    chip("Skygge") { $0.shadow = 0.6; $0.shadowBlur = 24; $0.shadowY = 14 }
+                    chip("Glød") { $0.shadow = 0.9; $0.shadowBlur = 50; $0.shadowY = 0; $0.shadowColor = $0.color }
+                    if l.kind != .dial && l.kind != .hands {
+                        chip("Emboss") { $0.emboss = "raised"; $0.shadow = 0.45; $0.shadowBlur = 14; $0.shadowY = 8 }
+                        chip("Præget") { $0.emboss = "sunken" }
+                    }
+                    chip("Kant") { $0.outline = 8; $0.outlineColor = "#000000" }
+                    chip("Hård skygge") { $0.shadow = 1; $0.shadowBlur = 0; $0.shadowX = 8; $0.shadowY = 8 }
+                }
+            }
+        } header: { Text("Hurtige effekter") }
+    }
+
+    private func chip(_ t: String, _ f: @escaping (inout FaceLayer) -> Void) -> some View {
+        Button {
+            let d = FaceLayer()
+            var n = l
+            n.shadow = 0; n.shadowBlur = d.shadowBlur; n.shadowX = d.shadowX; n.shadowY = d.shadowY; n.shadowColor = d.shadowColor
+            n.emboss = "none"; n.embossSize = d.embossSize
+            n.outline = 0
+            f(&n)
+            l = n
+        } label: {
+            Text(t).font(.subheadline.weight(.medium)).foregroundStyle(.white)
+                .padding(.horizontal, 14).frame(minHeight: 36)
+                .background(Capsule().fill(Color(white: 0.24)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var gradient: some View {
+        Section {
+            Picker("Gradient", selection: $l.gradient) {
+                Text("Ingen").tag("none")
+                Text("Lige").tag("linear")
+                Text("Fra midten").tag("radial")
+                Text("Rundt").tag("angular")
+            }
+            if l.gradient != "none" {
+                ColorRow(title: "Til farven", hex: $l.gradientColor)
+                if l.gradient == "linear" {
+                    ValueSlider(title: "Retning", value: $l.gradientAngle, range: 0...360, step: 15, text: "\(Int(l.gradientAngle))°")
+                }
+                Button("Byt farverne") { let c = l.color; var n = l; n.color = n.gradientColor; n.gradientColor = c; l = n }
+            }
+        }
+    }
+
+    private var shadow: some View {
+        Section {
+            Toggle("Skygge", isOn: Binding(get: { l.shadow > 0 }, set: { l.shadow = $0 ? 0.6 : 0 }))
+            if l.shadow > 0 {
+                ColorRow(title: "Skyggens farve", hex: $l.shadowColor)
+                ValueSlider(title: "Styrke", value: $l.shadow, range: 0.05...1, text: percent(l.shadow))
+                ValueSlider(title: "Blødhed", value: $l.shadowBlur, range: 0...150, step: 1, text: "\(Int(l.shadowBlur.rounded()))")
+                ValueSlider(title: "Mod højre", value: $l.shadowX, range: -80...80, step: 1, text: "\(Int(l.shadowX.rounded()))")
+                ValueSlider(title: "Nedad", value: $l.shadowY, range: -80...80, step: 1, text: "\(Int(l.shadowY.rounded()))")
+            }
+        } footer: {
+            if l.shadow > 0 { Text("På sort baggrund ses en mørk skygge ikke. Vælg en lys farve, så bliver den til en glød.") }
+        }
+    }
+
+    private var emboss: some View {
+        Section {
+            Picker("Emboss", selection: $l.emboss) {
+                Text("Ingen").tag("none")
+                Text("Hævet").tag("raised")
+                Text("Trykket ind").tag("sunken")
+            }
+            if l.emboss != "none" {
+                ValueSlider(title: "Dybde", value: $l.embossSize, range: 1...40, step: 1, text: "\(Int(l.embossSize.rounded()))")
+            }
+        }
+    }
+
+    private var edge: some View {
+        Section {
+            ValueSlider(title: "Kant uden om", value: $l.outline, range: 0...60, step: 1, text: l.outline < 1 ? "Ingen" : "\(Int(l.outline.rounded()))")
+            if l.outline > 0 { ColorRow(title: "Kantens farve", hex: $l.outlineColor) }
         }
     }
 
@@ -608,10 +960,21 @@ private struct LookPanel: View {
             Section { ValueSlider(title: "Tykkelse", value: $l.line, range: 6...80, step: 1, text: "\(Int(l.line.rounded()))") }
         case .shape:
             Section {
-                ValueSlider(title: "Omrids", value: $l.line, range: 0...80, step: 1, text: l.line < 1 ? "Udfyldt" : "\(Int(l.line.rounded()))")
+                ValueSlider(title: "Kun omrids", value: $l.line, range: 0...80, step: 1, text: l.line < 1 ? "Udfyldt" : "\(Int(l.line.rounded()))")
                 if l.shape == "rect" { corners }
             }
-        case .image: Section { corners }
+        case .dial where l.ticks > 0:
+            Section {
+                ValueSlider(title: "Stregernes længde", value: $l.tickLength, range: 0.2...3, step: 0.05, text: percent(l.tickLength))
+                ValueSlider(title: "Stregernes tykkelse", value: $l.tickWidth, range: 0.3...5, step: 0.1, text: percent(l.tickWidth))
+            }
+        case .image:
+            Section {
+                corners
+                ValueSlider(title: "Slør", value: $l.blur, range: 0...80, step: 1, text: l.blur < 1 ? "Intet" : "\(Int(l.blur.rounded()))")
+                ValueSlider(title: "Mørkere", value: $l.dim, range: 0...0.9, text: percent(l.dim))
+                ValueSlider(title: "Farvestyrke", value: $l.saturation, range: 0...2, text: percent(l.saturation))
+            }
         default: EmptyView()
         }
     }

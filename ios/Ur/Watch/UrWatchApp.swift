@@ -1,6 +1,5 @@
 import SwiftUI
 import WatchKit
-import WatchConnectivity
 
 /// SecretKeys på uret: viser tilskuerens tekst stort og vibrerer, når de er færdige.
 /// Henter selv fra relæet, så det virker, også når iPhonen er låst op (notifikationer gør ikke).
@@ -13,7 +12,7 @@ struct UrWatchApp: App {
         WindowGroup {
             WatchView()
                 .environmentObject(model)
-                .onChange(of: phase) { _, p in if p == .active { model.becameActive() } }
+                .onChange(of: phase) { _, p in if p == .active { model.becameActive() } else if p == .background { model.sync.stop() } }
         }
     }
 }
@@ -26,11 +25,14 @@ final class WatchModel: NSObject, ObservableObject {
     /// Falsk urskive (Perform): en indbygget (FaceID.builtin) eller id'et på et eget design
     @Published var face: String
     let faces = WatchFaces()
+    let sync = WatchSync()
+    /// Tidspunktet for den sidste besked fra appen: en ældre, der kommer ad en anden vej, må ikke rulle noget tilbage
+    private var contextAt: Double
     /// Hvornår skiven blev valgt (s). Det nyeste valg gælder, uanset om det skete på uret eller i appen.
     private var faceAt: Double
     /// Valgt i appen, men designet er ikke kommet endnu: den gamle skive bliver stående så længe
     private var pendingFace: String?
-    @Published var performing = false
+    @Published var performing = false { didSet { sync.performing = performing } }
 
     private(set) var relay: String
     private let poller = UrPoller()
@@ -39,21 +41,31 @@ final class WatchModel: NSObject, ObservableObject {
     private var runtime: WKExtendedRuntimeSession?
     private let defaults = UserDefaults.standard
 
+    /// Åbn urskiven med det samme, når appen åbnes
+    @Published var startInFace: Bool { didSet { defaults.set(startInFace, forKey: "ur.startInFace") } }
+    /// Vibrationer ved ny tekst, kode og sang
+    @Published var haptics: Bool { didSet { defaults.set(haptics, forKey: "ur.haptics") } }
+    private var clearedAt: Double
+
     override init() {
+        startInFace = defaults.bool(forKey: "ur.startInFace")
+        haptics = defaults.object(forKey: "ur.haptics") as? Bool ?? true
+        clearedAt = defaults.double(forKey: "ur.clearedAt")
         room = defaults.string(forKey: "ur.room") ?? ""
         face = defaults.string(forKey: "ur.face") ?? "activity"
         relay = defaults.string(forKey: "ur.relay") ?? UrPoller.defaultRelay
         faceAt = defaults.double(forKey: "ur.faceAt")
+        contextAt = defaults.double(forKey: "ur.contextAt")
         super.init()
         faces.cleanImages()
         WKInterfaceDevice.current().isBatteryMonitoringEnabled = true
         if !FaceID.isBuiltin(face), faces.design(face) == nil { face = "activity" }
         poller.onOnline = { [weak self] in self?.online = $0 }
         poller.onPeek = { [weak self] in self?.got($0) }
-        if WCSession.isSupported() {
-            WCSession.default.delegate = self
-            WCSession.default.activate()
-        }
+        sync.report = { [weak self] in self?.report ?? FaceReport() }
+        sync.relay = { [weak self] in self?.relay ?? UrPoller.defaultRelay }
+        sync.onContext = { [weak self] in self?.apply($0) }
+        sync.onPack = { [weak self] in self?.install($0) }
         restart()
     }
 
@@ -75,7 +87,7 @@ final class WatchModel: NSObject, ObservableObject {
         faceAt = Date().timeIntervalSince1970
         pendingFace = nil
         show(f)
-        report()
+        sync.tell()
     }
 
     private func show(_ f: String) {
@@ -84,21 +96,16 @@ final class WatchModel: NSObject, ObservableObject {
         defaults.set(faceAt, forKey: "ur.faceAt")
     }
 
-    /// Meld til appen: skærmens mål, hvilke skiver uret har, og hvilken der er valgt
-    private func report(live: Bool = true) {
-        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
-        let r = reportContext
-        try? WCSession.default.updateApplicationContext(r)
-        if live, WCSession.default.isReachable { WCSession.default.sendMessage(r, replyHandler: nil) }
-    }
-
-    private var reportContext: [String: Any] {
+    /// Skærmens mål, hvilke skiver uret har, og hvilken der er valgt
+    private var report: FaceReport {
         let b = WKInterfaceDevice.current().screenBounds.size
-        var r = faces.report
-        r["w"] = Double(b.width)
-        r["h"] = Double(b.height)
-        r["face"] = pendingFace ?? face
-        r["faceAt"] = faceAt
+        var r = FaceReport()
+        r.have = faces.have
+        r.images = faces.savedImages
+        r.w = Double(b.width)
+        r.h = Double(b.height)
+        r.face = pendingFace ?? face
+        r.faceAt = faceAt
         return r
     }
 
@@ -115,6 +122,8 @@ final class WatchModel: NSObject, ObservableObject {
 
     func becameActive() {
         restart()
+        sync.start()
+        if startInFace { performing = true }
         if !showing { startShowing() }
     }
 
@@ -125,15 +134,27 @@ final class WatchModel: NSObject, ObservableObject {
         if UrPeek.isNew(p, lastFinalAt: lastFinalAt, startedAt: startedAt) { buzz() }
         else if UrPeek.isNewCode(p, lastCodeAt: lastCodeAt, startedAt: startedAt) { buzz() }
         // Den nye sang høres nu: én lang vibration, så den kan skelnes fra tekst (to korte)
-        if UrPeek.isNewSong(p, lastSongSince: lastSongSince, startedAt: startedAt) { WKInterfaceDevice.current().play(.success) }
+        if UrPeek.isNewSong(p, lastSongSince: lastSongSince, startedAt: startedAt), haptics { WKInterfaceDevice.current().play(.success) }
         if p.songSince > lastSongSince { lastSongSince = p.songSince }
         if p.finalAt > lastFinalAt { lastFinalAt = p.finalAt }
         if p.codeAt > lastCodeAt { lastCodeAt = p.codeAt }
-        if p != peek { peek = p }
+        let shown = p.cleared(before: clearedAt)
+        if shown != peek { peek = shown }
     }
+
+    /// Fjern den gamle tekst før næste tilskuer (kun på uret, rummet røres ikke)
+    func clear() {
+        clearedAt = UrPoller.nowMs()
+        defaults.set(clearedAt, forKey: "ur.clearedAt")
+        peek = peek.cleared(before: clearedAt)
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    var hasPeek: Bool { !(peek.live + peek.final + peek.codeShown).isEmpty }
 
     /// To tydelige vibrationer: kan mærkes, selvom armen er nede
     private func buzz() {
+        guard haptics else { return }
         WKInterfaceDevice.current().play(.notification)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { WKInterfaceDevice.current().play(.notification) }
     }
@@ -175,36 +196,13 @@ extension WatchModel: WKExtendedRuntimeSessionDelegate {
     }
 }
 
-extension WatchModel: WCSessionDelegate {
-    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
-        let ctx = session.receivedApplicationContext
-        DispatchQueue.main.async { self.apply(ctx); self.report() }
-    }
-
-    func session(_ session: WCSession, didReceiveApplicationContext ctx: [String: Any]) {
-        DispatchQueue.main.async { self.apply(ctx); self.report() }
-    }
-
-    func session(_ session: WCSession, didReceiveMessage msg: [String: Any]) {
-        DispatchQueue.main.async { self.apply(msg); self.report() }
-    }
-
-    /// Et lille design (uden nye billeder) kommer som besked og ses med det samme. Svaret siger, hvad uret nu har.
-    func session(_ session: WCSession, didReceiveMessage msg: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
-        DispatchQueue.main.async {
-            if let d = msg["pack"] as? Data { self.install(d) } else { self.apply(msg) }
-            replyHandler(self.reportContext)
-            self.report(live: false)
-        }
-    }
-
-    /// Et design med billeder kommer som fil. Filen slettes, når denne funktion er færdig, så den læses med det samme.
-    func session(_ session: WCSession, didReceive file: WCSessionFile) {
-        guard let d = try? Data(contentsOf: file.fileURL) else { return }
-        DispatchQueue.main.async { self.install(d); self.report() }
-    }
-
+extension WatchModel {
+    /// Fra appen: rum, relæ, valgt skive og listen over skiver
     private func apply(_ ctx: [String: Any]) {
+        let at = ctx["at"] as? Double ?? 0
+        guard at > contextAt else { return }
+        contextAt = at
+        defaults.set(at, forKey: "ur.contextAt")
         if let ids = ctx["designs"] as? [String] {
             faces.keep(ids)
             if !FaceID.isBuiltin(face), faces.design(face) == nil { face = "activity" }
@@ -299,6 +297,11 @@ struct WatchView: View {
                     Text("Perform").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                 }
                 .tint(.orange)
+                if m.hasPeek {
+                    Button { m.clear() } label: { Image(systemName: "xmark") }
+                        .frame(width: 40)
+                        .accessibilityLabel("Ryd teksten")
+                }
                 Button { picking = true } label: { Image(systemName: "applewatch.watchface") }
                     .frame(width: 46)
                     .accessibilityLabel("Vælg urskive")
@@ -307,7 +310,7 @@ struct WatchView: View {
         .padding(.horizontal, 4)
         .contentShape(Rectangle())
         .onLongPressGesture { settings = true }
-        .sheet(isPresented: $picking) { NavigationStack { FacePicker(faces: m.faces).environmentObject(m) } }
+        .sheet(isPresented: $picking) { NavigationStack { FacePicker(faces: m.faces, sync: m.sync).environmentObject(m) } }
         .sheet(isPresented: $settings) { NavigationStack { WatchSettings().environmentObject(m) } }
     }
 }
@@ -323,8 +326,11 @@ struct WatchSettings: View {
                 .textInputAutocapitalization(.never)
                 .onSubmit { m.setRoom(room) }
             Toggle("Hold i gang", isOn: Binding(get: { m.showing }, set: { _ in m.toggleShowing() }))
-            NavigationLink("Urskive") { FacePicker(faces: m.faces).environmentObject(m) }
-            Text("Rummet sendes selv fra SecretKeys på iPhonen.")
+            Toggle("Vibrér ved ny tekst", isOn: $m.haptics)
+            Toggle("Start i urskiven", isOn: $m.startInFace)
+            NavigationLink("Urskive") { FacePicker(faces: m.faces, sync: m.sync).environmentObject(m) }
+            Section { SyncRow(sync: m.sync) }
+            Text("Rum og skiver kommer selv fra SecretKeys på iPhonen, mens appen er åben.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

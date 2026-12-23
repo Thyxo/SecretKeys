@@ -148,6 +148,17 @@ struct UrPeek: Equatable {
         }
     }
 
+    /// Ryd på uret: alt, der er ældre end trykket, er væk. Sangen, der spiller nu, bliver.
+    func cleared(before t: Double) -> UrPeek {
+        var p = self
+        if p.liveAt <= t { p.live = ""; p.liveAt = 0 }
+        if p.finalAt <= t { p.final = "" }          // finalAt bliver: ellers vibrerer uret for den samme tekst igen
+        if p.codeLiveAt <= t { p.codeLive = ""; p.codeLiveAt = 0 }
+        if p.codeAt <= t { p.code = ""; p.codeText = "" }
+        p.other = p.other.filter { $0.value.at > t }
+        return p
+    }
+
     /// En ny skrevet sang høres nu på siden (standardlyden og pause tæller ikke)
     static func isNewSong(_ p: UrPeek, lastSongSince: Double, startedAt: Double) -> Bool {
         p.songTyped && p.songPlaying && p.songSince > lastSongSince && p.songSince > startedAt

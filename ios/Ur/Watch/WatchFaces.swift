@@ -37,14 +37,14 @@ final class WatchFaces: ObservableObject {
         if let d = try? JSONEncoder().encode(designs) { try? d.write(to: file, options: .atomic) }
     }
 
-    /// Det, appen skal vide for kun at sende det, der mangler. En skive uden alle sine billeder tæller som manglende.
-    var report: [String: Any] {
+    /// Det uret har (id → rev). En skive uden alle sine billeder tæller ikke, så den hentes igen.
+    var have: [String: Double] {
         let saved = FaceImages.shared.names
-        let whole = designs.filter { $0.images.isSubset(of: saved) }
-        return [
-            "have": Dictionary(uniqueKeysWithValues: whole.map { ($0.id, $0.rev) }),
-            "images": designs.reduce(into: Set<String>()) { $0.formUnion($1.images) }.intersection(saved).sorted(),
-        ]
+        return Dictionary(uniqueKeysWithValues: designs.filter { $0.images.isSubset(of: saved) }.map { ($0.id, $0.rev) })
+    }
+
+    var savedImages: [String] {
+        designs.reduce(into: Set<String>()) { $0.formUnion($1.images) }.intersection(FaceImages.shared.names).sorted()
     }
 }
 
@@ -52,6 +52,7 @@ final class WatchFaces: ObservableObject {
 struct FacePicker: View {
     @EnvironmentObject var m: WatchModel
     @ObservedObject var faces: WatchFaces
+    let sync: WatchSync
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -60,6 +61,7 @@ struct FacePicker: View {
         List {
             ForEach(faces.designs) { d in row(d.id, d.name, d, input, screen) }
             ForEach(FaceID.builtin, id: \.id) { f in row(f.id, f.name, nil, input, screen) }
+            SyncRow(sync: sync)
         }
         .navigationTitle("Urskive")
     }
@@ -77,6 +79,43 @@ struct FacePicker: View {
                 Spacer(minLength: 0)
                 if m.face == id { Image(systemName: "checkmark").foregroundStyle(.orange) }
             }
+        }
+    }
+}
+
+/// Status for forbindelsen til iPhonen. Et tryk spørger igen.
+struct SyncRow: View {
+    @ObservedObject var sync: WatchSync
+
+    var body: some View {
+        Button {
+            WKInterfaceDevice.current().play(.click)
+            sync.now()
+        } label: {
+            HStack(spacing: 8) {
+                if sync.state == .asking || sync.state == .loading {
+                    ProgressView().frame(width: 22, height: 22)
+                } else {
+                    Image(systemName: sync.state == .noPhone ? "exclamationmark.triangle.fill" : "arrow.triangle.2.circlepath")
+                        .foregroundStyle(sync.state == .noPhone ? .red : .green)
+                        .frame(width: 22)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Hent fra iPhone")
+                    Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+        }
+    }
+
+    private var detail: String {
+        switch sync.state {
+        case .loading: return "Henter skive"
+        case .asking: return "Spørger"
+        case .noPhone: return "Ingen svar. Åbn SecretKeys på iPhonen"
+        case .ok, .idle:
+            guard let t = sync.lastOK else { return "Ikke hentet endnu" }
+            return "Opdateret kl. " + FaceSource.format("H.mm.ss", t)
         }
     }
 }
