@@ -75,7 +75,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 
 ## Notifikationer og flere låseskærme (2.4)
 
-- `Shared/Model/LockNotes.swift` (testes): `LockNote`, udløsere (`start/delay/typed/code/tap`), fletteord (`{ord}`, `{kode}` …), tidstekster som iOS på dansk. Tilstandsløs: `LockNotes.shown(notes, Context)` regnes hvert sekund. Et fletteord uden værdi holder notifikationen tilbage.
+- `Shared/Model/LockNotes.swift` (testes): `LockNote`, udløsere (`start/delay/typed/code/tap`), fletteord (`{ord}`, `{kode}` …), tidstekster som iOS på dansk. Tilstandsløs: `LockNotes.shown(notes, Context)` regnes hvert sekund. Et fletteord uden værdi holder notifikationen tilbage (undtagen `start`, se 2.5).
 - `Views/LockNotesView.swift`: kort, stak, Notifikationscenter. Målt (pt af 393): kort 364 bredt, radius 23,5, bund 723, afstand 8,7, tekst 15/22, ikon 38. Kortets glas = baggrunden sløret 3,4 pt + 7,5 % hvidt; bag kortene mørkner baggrunden fra 200 til 500 pt (34,5 %), i Notifikationscenter 50 % overalt. Er der ikke plads, bliver uret lavt (95 pt), og motivet foran det skjules.
 - `App/LockScreens.swift`: gemte låseskærme (Application Support/LockScreens). Den valgte lever i `LockModel`; `keep()` gemmer den. `LockSettings.wearing` bestemmer, hvad der skifter: nye felter om showet (kode, oplåsning) skal med dér.
 - Relæ-feltet `lockClock {on, at, t0, offset, behavior, dur}`: låseskærmens tid. Urskiver med `clock.kind == "lock"` (standard på nye) følger det.
