@@ -46,7 +46,7 @@ struct PerformView: View {
             let size = geo.size
             ZStack {
                 Color.black
-                if phase == .home, homeIn >= 1 { LockBackground(lock: lock, size: size, p: p) }
+                LockBackground(lock: lock, size: size, p: p)
 
                 if phase != .home || homeIn < 1 {
                     lockContent(size: size)
