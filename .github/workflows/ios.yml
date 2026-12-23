@@ -41,15 +41,13 @@ jobs:
         timeout-minutes: 3
         run: NAVNE=1 /tmp/quicktest | grep NAVN
 
-      - name: Cache Homebrew
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Caches/Homebrew
-          key: brew-xcodegen-${{ runner.os }}-${{ runner.arch }}
-
+      # Den færdige udgave: Homebrew bygger den selv på Intel, og det tager 8–10 min
       - name: XcodeGen
         run: |
-          brew install xcodegen
+          curl -fsSL --retry 3 -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip \
+            && unzip -q /tmp/xcodegen.zip -d /tmp && /tmp/xcodegen/bin/xcodegen --version \
+            && echo "/tmp/xcodegen/bin" >> "$GITHUB_PATH" && export PATH="/tmp/xcodegen/bin:$PATH" \
+            || brew install xcodegen
           cd ios && xcodegen generate
 
       # Xcode 26 har Metal-oversætteren som et ekstra stykke (Glass/ClockGlass.metal)
