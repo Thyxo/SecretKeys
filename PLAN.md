@@ -3,7 +3,7 @@
 Et hemmeligt dansk iOS 26-tastatur til mentalisme plus en ledsagerapp. Bygget efter https://github.com/Thyxo/Thyxo.
 Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på dig · 💭 = idé, ikke besluttet.
 
-## Status nu: v1.9.0
+## Status nu: v2.0.0
 
 | Version | Indhold |
 |---|---|
@@ -25,6 +25,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 1.5.1 | Uret bygget ind i SecretKeys (`SecretKeys-Watch.ipa`, WatchBridge): iPhonen tillader kun 3 gratis apps i alt, uanset Apple ID, så en separat ur-app kunne ikke være der. Appen sender rummet til uret (Indstillinger → Ur) |
 | 1.5.2 | App Group findes også, når WatchBridge har omdøbt den (navnet læses fra signatur-profilen). Ellers: synk-kode eller tastaturets Rum… |
 | 1.6.0 | **Tastaturet forbinder altid**: standardrum `keys`, så det kun kræver Fuld adgang. Appen lægger indstillingerne i rummet, og tastaturet henter dem via relæet, når det åbnes, eller med Hent i ⓘ-menuen (App Group og synk-kode er ikke længere nødvendige). Gamle automatiske `keys-…`-rum flyttes til `keys` |
+| 2.0.0 | **Urskive-designer**: egne skiver med lag, flere peeks på samme skive, gitter, hjælpelinjer, live-visning, skabeloner og Sync til uret. Ny fane **Perform** til låseskærm, hjemmeskærm, røde tal og ur |
 | 1.9.0 | **Musik-urskive**: lydafspiller med sangen, der høres på Hypnotisk lyd (melder siden selv), "Næste: …" mens den skifter, én vibration når den er inde |
 | 1.7.0 | **Falsk låseskærm (Perform)**: iOS 26-låseskærm med din baggrund og ur-skrifterne, stryg op til kode-skærmen med Liquid Glass-taster. Hvert ciffer går til relæet (uret og Peek). Din kode, tilskuerens tal eller forsøg nr. N låser op til den falske hjemmeskærm. Omregning til dato (110410 = 11. april 2010) eller kort. **3 falske urskiver** på uret med peek: Aktivitet, Orange, Modulær |
 | 1.7.1 | Ægte statuslinje, ud = hold 1 sek. øverst til højre, oplåsning "Samme tal anden gang", ur: hold 1 sek. = tilbage |
@@ -104,4 +105,4 @@ Alt fra punkt 1–3 ovenfor. Altid først.
 | SecretKeys' Peek-fane | Samme rum som tastaturet |
 | Peek-appen (Fake Google) | Samme rum |
 | Web | https://soeg.vercel.app/peek.html?r=DIT-RUM |
-| Ur | ntfy-appen på telefon 2 (Indstillinger → Ur) |
+| Ur | ntfy-appen på telefon 2 (Indstillinger → Notifikation) |

@@ -20,13 +20,22 @@ Alt sendes til `https://relay-production-03f5.up.railway.app/r/<rum>` (rummet vi
 
 Telefonen ligner en låst iPhone (iOS 26) med din egen baggrund. Tilskueren stryger op og taster en kode på Liquid Glass-tasterne. Hvert ciffer går til relæet, så du ser det på uret (eller Peek på en anden telefon).
 
-1. **Klar → Låseskærm**: vælg baggrund, og hent ur-skrifterne (zip-filen "iOS 26.3 Clock Fonts" fra Filer). SF Adaptive er standard.
+1. **Perform → Låseskærm**: vælg baggrund, og hent ur-skrifterne (zip-filen "iOS 26.3 Clock Fonts" fra Filer). SF Adaptive er standard.
 2. Vælg hvad der låser op: din kode, tilskuerens eget tal (skrevet med SecretKeys, i Fake Google eller Noter+), samme tal anden gang (første forsøg er forkert), et bestemt forsøg eller aldrig. 4 cifre er standard, 6 kan vælges.
 3. Omregning: dato (110410 = 11. april 2010) eller kort.
 4. Hjemmeskærm (valgfri): 3 screenshots med ensfarvet baggrund, eller importér filen fra RePhoto/webapps. Efter oplåsning glider den ind og kan swipes.
 5. **Perform**. Hold fingeren øverst til højre i 1 sek. = ud (også fra hjemmeskærmen). 3 tryk på et tomt sted på hjemmeskærmen = lås igen.
 
 **Uret:** tryk Perform i ur-appen. Aktivitet (koden i de tre tal, to cifre pr. ring, ordet nederst), Orange (koden som digitalt ur, ordet nederst til venstre) eller Modulær (ord, kode og live-tekst i midten). **Musik** er en lydafspiller med titel og kunstner på den sang, der lige nu høres på hypnotisk-lyd.vercel.app; uret giver én vibration, når skiftet er helt færdigt. Hold fingeren 1 sek. hvor som helst = tilbage til appen. Skiven vælges på uret eller i appen.
+
+## Egne urskiver
+
+Perform-fanen → **Ny skive**. Start tom eller fra en skabelon, og brug evt. et screenshot af din egen urskive som baggrund.
+
+- Tryk **+** og vælg felter: ord (Keys), kode (låseskærm), sang (Hypnotisk lyd), Noter+, Calc+, kort, tid, dato, ringe, visere, ikoner og billeder. Så mange peeks du vil på samme skive.
+- Træk felterne på plads, eller brug pilene (trin 1, 5, 10, 50). Gitter og gule hjælpelinjer kan slås til og fra. To fingre skalerer og drejer.
+- "Når der intet er" er teksten, der står i feltet, til peeket kommer.
+- **Sync** sender skiven til uret. Kun nye funktioner i ur-appen kræver en ny installation.
 
 ## Installation
 

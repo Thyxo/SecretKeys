@@ -24,7 +24,7 @@ Den bruger **ingen ekstra app-plads** (iPhonen tillader 3 apps med gratis profil
 6. Vælg `SecretKeys-Watch.ipa` → **Signér og installér**. Først kommer iPhone-appen, så ur-appen (et par minutter).
 7. På iPhonen: Indstillinger → Generelt → VPN og enhedsadministration → din Apple ID → **Hav tillid**.
 8. Åbn **SecretKeys**, sæt dit rum ind igen (Peek-fanen: tryk på "rum" øverst), og slå tastaturet til igen (Indstillinger → Generelt → Tastatur → Tastaturer → Dansk (SecretKeys) → Tillad fuld adgang).
-9. SecretKeys → Indstillinger → **Ur**: "App på uret ✓" → tryk **Send rum til uret**.
+9. SecretKeys → **Perform** → tryk **Sync til uret**.
 10. Åbn **SecretKeys** på uret én gang. Øverst står rummet og en grøn prik.
 
 ## Test
