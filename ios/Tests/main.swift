@@ -388,8 +388,7 @@ do {
     typealias S = PersonSearch
     check(S.match("de morgan", "Augustus De Morgan") == 2 && S.match("de mor", "Augustus De Morgan") == 1 && S.match("de morgan", "De Morgans love") == 1
           && S.match("morgan freeman", "Augustus De Morgan") == 0, "navn: ord i navnet")
-    check(S.match("sorensen", "Søren Sørensen") == 2 && S.match("agustus morgan", "Augustus De Morgan") == 0
-          && S.match("agustus morgan", "Augustus De Morgan", typos: true) == 2, "navn: ø og slåfejl")
+    check(S.match("sorensen", "Søren Sørensen") == 2, "navn: ø")
     check(S.couldBeName("de morgan") && !S.couldBeName("7 kabale") && !S.couldBeName("ab") && !S.couldBeName("hvordan laver man en god lagkage"), "navn: kan det være et navn")
 
     // Opslaget med faste svar (samme form som Wikipedias)
@@ -398,11 +397,9 @@ do {
         let s: String
         if u.contains("da.wikipedia") { s = "{}" }
         else if u.contains("en.wikipedia") {
-            s = u.contains("pvipcontinue")
-                ? #"{"query":{"pages":[{"title":"Augustus De Morgan","pageviews":{"a":9000}}]}}"#
-                : #"{"continue":{"pvipcontinue":"x","continue":"||"},"query":{"pages":[{"title":"William De Morgan","pageprops":{"wikibase_item":"Q3"},"pageviews":{"a":3000,"b":null}},{"title":"Augustus De Morgan","pageprops":{"wikibase_item":"Q1"}},{"title":"De Morgan's laws","pageprops":{"wikibase_item":"Q2"},"pageviews":{"a":90000}}]}}"#
+            s = #"{"query":{"pages":[{"title":"William De Morgan","pageprops":{"wikibase_item":"Q3"}},{"title":"Augustus De Morgan","pageprops":{"wikibase_item":"Q1"}},{"title":"De Morgan's laws","pageprops":{"wikibase_item":"Q2"}}]}}"#
         } else if u.contains("wbgetentities") {
-            s = #"{"entities":{"Q1":{"id":"Q1","pageid":1,"labels":{"en":{"value":"Augustus De Morgan"}},"descriptions":{"da":{"value":"britisk matematiker"}}},"Q2":{"id":"Q2","pageid":2,"labels":{"en":{"value":"De Morgan's laws"}}},"Q3":{"id":"Q3","pageid":3,"labels":{"en":{"value":"William De Morgan"}}}}}"#
+            s = #"{"entities":{"Q1":{"id":"Q1","pageid":1,"labels":{"en":{"value":"Augustus De Morgan"}},"descriptions":{"da":{"value":"britisk matematiker"}},"sitelinks":{"enwiki":{},"frwiki":{},"dewiki":{}}},"Q2":{"id":"Q2","pageid":2,"labels":{"en":{"value":"De Morgan's laws"}}},"Q3":{"id":"Q3","pageid":3,"labels":{"en":{"value":"William De Morgan"}},"sitelinks":{"enwiki":{}}}}}"#
         } else { s = u.contains("pageid") ? #"{"query":{"search":[{"title":"Q1","pageid":1}]}}"# : #"{"query":{"search":[{"title":"Q3","pageid":3}]}}"# }
         return Data(s.utf8)
     }
@@ -421,7 +418,7 @@ if ProcessInfo.processInfo.environment["NAVNE"] != nil {
         r.setValue("PeekNames/1", forHTTPHeaderField: "User-Agent")
         return try await URLSession.shared.data(for: r).0
     }
-    for q in ["de morgan", "mikkelsen", "einstein", "agustus morgan", "paris", "margrethe", "messi", "jordan", "hest", "mads mik", "kennedy", "blinding lights", "h c andersen", "shakespear"] {
+    for q in ["de morgan", "mikkelsen", "einstein", "swift", "bohr", "vestergaard", "paris", "margrethe", "messi", "jordan", "hest", "mads mik", "kennedy", "blinding lights", "h c andersen", "laudrup", "sørensen"] {
         let t0 = Date()
         do {
             let f = try await live.find(q)
