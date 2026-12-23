@@ -32,6 +32,8 @@ final class AppModel: ObservableObject {
     let watch = WatchLink()
     /// Den falske låseskærm (Perform)
     let lock = LockModel()
+    /// Urskiverne og synk til uret
+    let faces: FaceStore
     private var watchSub: AnyCancellable?
     private let started = RelayCodec.nowMs()
     private var lastFinalAt: Double = 0
@@ -42,6 +44,7 @@ final class AppModel: ObservableObject {
     init() {
         let c = Store.load()
         cfg = c
+        faces = FaceStore(link: watch, oldFace: lock.s.watchFace)
         syncCode = c.syncCode
         oldRooms = [c.roomClean]
         // 1.6: standardrummet er "keys" (ejerens rum til alle tricks). Et automatisk "keys-…"-rum
@@ -65,12 +68,9 @@ final class AppModel: ObservableObject {
         watchSub = watch.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.objectWillChange.send() }
         }
+        faces.context = { [weak self] in ["room": self?.cfg.roomClean ?? KeysConfig.defaultRoom, "relay": self?.cfg.relay ?? ""] }
         watch.start()
-        watch.send(relay: cfg.relay, room: cfg.room, face: lock.s.watchFace)
-        lock.onFace = { [weak self] f in
-            guard let self else { return }
-            self.watch.send(relay: self.cfg.relay, room: self.cfg.room, face: f)
-        }
+        faces.sendContext()
         publishConfig(after: 0)
     }
 
@@ -107,9 +107,6 @@ final class AppModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: w)
     }
 
-    /// Send rummet til SecretKeys på uret igen (knap i Ur-sektionen)
-    func sendRoomToWatch() { watch.send(relay: cfg.relay, room: cfg.room, face: lock.s.watchFace) }
-
     private var roomKey: String { cfg.relay + "|" + cfg.roomClean }
 
     /// Gem (kaldes ved hver ændring i indstillingerne). Forbindelsen genstartes kun, hvis relæ eller rum ændres.
@@ -119,7 +116,7 @@ final class AppModel: ObservableObject {
         lastSaved = saved
         publishConfig()
         if listening && roomKey != listenKey { listen() }
-        if roomKey != watchKey { watchKey = roomKey; watch.send(relay: cfg.relay, room: cfg.room, face: lock.s.watchFace) }
+        if roomKey != watchKey { watchKey = roomKey; faces.sendContext() }
     }
     private var watchKey = ""
 

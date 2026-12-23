@@ -41,7 +41,7 @@ struct LockSettings: Codable, Equatable {
     var dim = 0.0                // mørkere baggrund (0–0,5)
     var passcodeBlur = 1.0       // sløring bag kode-skærmen (0–1)
 
-    /// Urskiven på Apple Watch under Perform: "activity", "orange", "modular", "music"
+    /// Urskiven før 2.0 (nu i FaceStore). Læses kun for at flytte valget med.
     var watchFace = "activity"
     /// Tekst nederst på låseskærmen (fx dit navn), tom = ingen
     var footer = ""

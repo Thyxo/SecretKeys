@@ -1,4 +1,4 @@
-// Indstillinger for den falske låseskærm: baggrund, ur (skrift og akser), koden, hjemmeskærm og urskive.
+// Indstillinger for den falske låseskærm: baggrund, ur (skrift og akser), koden og oplåsning.
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -115,25 +115,8 @@ struct LockSettingsView: View {
 
             Section {
                 Toggle("Vis hjemmeskærm efter oplåsning", isOn: $lock.s.showHome)
-                NavigationLink { HomeSetupView(home: lock.home) } label: {
-                    RowLabel("Hjemmeskærm", icon: "apps.iphone", color: .blue, detail: lock.home.ready ? "Sat op" : "Ikke sat op")
-                }
-                NavigationLink { BadgeSetupView(lock: lock, home: lock.home) } label: {
-                    RowLabel("Røde tal", icon: "app.badge.fill", color: .red, detail: lock.s.badges ? "Til" : "Fra")
-                }
             } header: { Text("Oplåsning") } footer: {
-                Text("Uden hjemmeskærm går telefonen tilbage til låseskærmen, når den låses op. På hjemmeskærmen: 3 tryk på et tomt sted = lås igen. Røde tal: ikonernes tal, læst fra venstre, er tilskuerens tal.")
-            }
-
-            Section {
-                Picker("Urskive", selection: Binding(get: { lock.s.watchFace }, set: { lock.setWatchFace($0) })) {
-                    Text("Aktivitet").tag("activity")
-                    Text("Orange").tag("orange")
-                    Text("Modulær").tag("modular")
-                    Text("Musik").tag("music")
-                }
-            } header: { Text("Apple Watch") } footer: {
-                Text("Tryk Perform på uret. Aktivitet: koden i de tre tal, ordet nederst. Orange: koden som digitalt ur, ordet nederst til venstre. Modulær: ord, kode og live-tekst i midten. Musik: sangen, der spiller på Hypnotisk lyd.")
+                Text("Hjemmeskærmen og de røde tal sættes op i Perform-fanen. Uden hjemmeskærm går telefonen tilbage til låseskærmen, når den låses op. På hjemmeskærmen: 3 tryk på et tomt sted = lås igen.")
             }
 
             Section {

@@ -27,7 +27,6 @@ final class LockModel: ObservableObject {
     private var prev: (digits: String, text: String, at: Double)?
     /// Koder tastet i denne Perform (til "Samme tal anden gang")
     private var tried: [String] = []
-    var onFace: ((String) -> Void)?
 
     init() {
         if let d = UserDefaults.standard.data(forKey: Self.key), let v = try? JSONDecoder().decode(LockSettings.self, from: d) {
@@ -163,10 +162,5 @@ final class LockModel: ObservableObject {
         let typed = LockLogic.typedNumbers(typedState, since: performStarted - 30 * 60 * 1000)
         let n = LockBadges.number(s, typed: typed, code: lastCode)
         if n != badgeNumber { badgeNumber = n }
-    }
-
-    func setWatchFace(_ f: String) {
-        s.watchFace = f
-        onFace?(f)
     }
 }

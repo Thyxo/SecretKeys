@@ -251,7 +251,7 @@ do {
     check(round == s, "røde tal gemmes")
 }
 
-if failures == 0 { 
+
 // Notifikation (ntfy)
 do {
     var c = KeysConfig()
@@ -348,7 +348,7 @@ do {
 // Ur-peek
 do {
     let live: [String: Any] = ["keys": ["text": "Par", "at": 100.0, "done": false]]
-    check(UrPeek.read(live) == UrPeek(live: "Par", final: "", finalAt: 0), "ur: live")
+    check(UrPeek.read(live) == UrPeek(live: "Par", liveAt: 100, final: "", finalAt: 0), "ur: live")
     let done: [String: Any] = ["keys": ["text": "Paris", "at": 200.0, "done": true],
                                "googleLive": ["q": "Paris", "at": 190.0, "done": false]]
     let d = UrPeek.read(done)
@@ -359,6 +359,98 @@ do {
           && !UrPeek.isNew(d, lastFinalAt: 0, startedAt: 250), "ur: vibrér kun for ny tekst")
     let typing2: [String: Any] = ["keys": ["text": "Paris", "at": 200.0, "done": true], "googleLive": ["q": "Ro", "at": 260.0]]
     check(UrPeek.read(typing2).live == "Ro", "ur: ny live efter færdig")
+}
+
+// Egne urskiver
+do {
+    // Skærme
+    check(WatchScreen.nearest(w: 162, h: 197).id == "40" && WatchScreen.nearest(w: 211, h: 257).id == "49b", "ur: nærmeste skærm")
+    check(FaceTemplates.names.count == 5, "skabeloner")
+    for s in WatchScreen.all {
+        for t in FaceTemplates.names {
+            let d = FaceTemplates.make(t.id, watch: s.id)
+            check(d.watch == s.id && (t.id == "blank") == d.layers.isEmpty, "skabelon \(t.id) til \(s.id)")
+            for l in d.layers {
+                check(l.x + l.w / 2 <= 560 && l.x - l.w / 2 >= -560 && abs(l.y) + l.h / 2 <= s.unitsH / 2 + 60, "\(t.id)/\(l.title) er på skærmen")
+            }
+        }
+    }
+    // Samme plads på et andet ur
+    var d = FaceTemplates.make("activity", watch: "40")
+    let bg = FaceLayer(.image) { $0.w = 1000; $0.h = d.screen.unitsH; $0.image = "a" }
+    d.layers.insert(bg, at: 0)
+    let g46 = FaceGeo(d, w: 208, h: 248)
+    let f = g46.frame(bg)
+    check(abs(f.w - 208) < 0.01 && abs(f.h - 248) < 0.01 && f.cx == 104 && f.cy == 124, "baggrund dækker 46 mm")
+    let back = d.converted(to: "46").converted(to: "40")
+    check(zip(back.layers, d.layers).allSatisfy { abs($0.y - $1.y) < 0.001 && abs($0.h - $1.h) < 0.001 }, "omregning frem og tilbage")
+    let c46 = FaceGeo(d.converted(to: "46"), w: 208, h: 248).frame(d.converted(to: "46").layers[5]), o46 = g46.frame(d.layers[5])
+    check(abs(c46.cy - o46.cy) < 0.001, "omregnet og skaleret giver samme plads")
+
+    // Gem og læs, også fra en anden udgave
+    let pack = FacePack(design: d, images: ["a": Data([1, 2, 3])])
+    check(pack.data().flatMap(FacePack.read) == pack, "pakken kan læses igen")
+    let odd = #"{"design":{"id":"x","layers":[{"kind":"text","text":"hej","nyt":1},{"kind":"hologram"}]},"images":{}}"#
+    let r = FacePack.read(Data(odd.utf8))
+    check(r?.design.layers.count == 1 && r?.design.layers.first?.text == "hej" && r?.design.watch == "40", "ukendt lag springes over")
+    check(d.images == ["a"], "billeder i designet")
+    let cp = d.copy(name: "Kopi")
+    check(cp.id != d.id && Set(cp.layers.map(\.id)).isDisjoint(with: d.layers.map(\.id)), "kopi får nye id'er")
+    d.rev = 5
+    check(FaceID.missing([d, cp], have: [d.id: 5]).map(\.id) == [cp.id], "kun det ændrede sendes")
+
+    // Tekst
+    var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+    let date = utc.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 9, minute: 5, second: 7))!
+    func fm(_ s: String) -> String { FaceSource.format(s, date, calendar: utc) }
+    check(fm("H.mm") == "9.05" && fm("HH:mm:ss") == "09:05:07", "klokkeslæt")
+    check(fm("dddd d. MMMM") == "onsdag 23. december" && fm("ddd d") == "ons 23" && fm("dd.MM") == "23.12" && fm("uge ww") == "uge 52", "dato: \(fm("uge ww"))")
+    let now = date.timeIntervalSince1970 * 1000
+    let st: [String: Any] = [
+        "keys": ["text": "Paris", "at": now - 1000, "done": true],
+        "lock": ["digits": "110410", "text": "11. april 2010", "at": now - 1000, "done": true],
+        "force": ["name": "Freja", "digits": "37", "at": now], "result": ["value": 2415, "at": now],
+        "kort": ["card": "KH", "at": now], "card": ["name": "es", "at": now - 5000], "inject": ["q": "Rom", "id": "1", "at": now],
+    ]
+    let inp = FaceInput(peek: UrPeek.read(st, now: now), date: date, battery: 0.834)
+    func txt(_ e: (inout FaceLayer) -> Void) -> String { inp.text(FaceLayer(.text, e), forget: 60) }
+    check(txt { $0.source = "word"; $0.upper = true } == "PARIS", "felt: ord")
+    check(txt { $0.source = "code"; $0.part = 2; $0.partIndex = 3 } == "10" && txt { $0.source = "code"; $0.part = 2; $0.partIndex = 4; $0.text = "09" } == "09", "felt: del af koden")
+    check(txt { $0.source = "codeClock" } == "11:04:10" && txt { $0.source = "codeText" } == "11. april 2010", "felt: kode")
+    check(txt { $0.source = "noter" } == "Freja" && txt { $0.source = "noterTal"; $0.suffix = " km" } == "37 km" && txt { $0.source = "calc" } == "2415", "felt: andre apps")
+    check(txt { $0.source = "card" } == "KH" && txt { $0.source = "sent" } == "Rom" && txt { $0.source = "battery" } == "83 %", "felt: kort, sendt, batteri")
+    check(txt { $0.source = "song"; $0.text = "Afspiller ikke"; $0.prefix = "♪ " } == "Afspiller ikke", "felt: standardtekst uden pynt")
+    let late = FaceInput(peek: inp.peek, date: date.addingTimeInterval(3700))
+    check(late.value("word", forget: 60).isEmpty && late.value("word") == "Paris" && late.value("calc", forget: 60).isEmpty, "gammelt peek glemmes")
+    let s = FaceInput(peek: FaceInput.sample(now: date), date: date)
+    for i in FaceSource.peeks.flatMap(\.items) { check(!s.value(i.id, forget: 60).isEmpty, "prøvedata: \(i.id)") }
+    check(abs(inp.amount(FaceLayer(.ring) { $0.value = "battery" }) - 0.834) < 0.001, "ring: batteri")
+
+    // Vælg og ryk
+    let a = FaceLayer(.shape) { $0.w = 200; $0.h = 100 }, b = FaceLayer(.shape) { $0.w = 400; $0.h = 400 }
+    var e = FaceDesign(); e.layers = [b, a]
+    check(e.hit(0, 0) == a.id && e.hit(0, 0, selected: a.id) == b.id && e.hit(0, 0, selected: b.id) == a.id && e.hit(0, 150) == b.id, "tryk igen = laget under")
+    check(e.hit(450, 450) == nil, "tomt sted")
+    let turned = FaceLayer(.text) { $0.w = 400; $0.h = 40; $0.rotation = 90 }
+    check(turned.contains(0, 180) && !turned.contains(180, 0), "drejet lag rammes rigtigt")
+    let H = 1216.0
+    let m = FaceSnap.move(a, x: 6, y: 33, others: [], unitsH: H, grid: 0, tol: 10, inside: true)
+    check(m.x == 0 && m.y == 33 && m.guides == [.init(vertical: true, at: 0)], "klik på midten")
+    check(FaceSnap.move(a, x: 412, y: 200, others: [], unitsH: H, grid: 0, tol: 10, inside: true).x == 400, "klik på kanten")
+    let o = FaceLayer(.shape) { $0.x = -300; $0.y = 300; $0.w = 100; $0.h = 100 }
+    check(FaceSnap.move(a, x: -246, y: 100, others: [o], unitsH: H, grid: 0, tol: 10, inside: true).x == -250, "venstre kanter flugter")
+    let gr = FaceSnap.move(a, x: 118, y: 233, others: [], unitsH: H, grid: 50, tol: 5, inside: true)
+    check(gr.x == 100 && gr.y == 250 && gr.guides.isEmpty, "gitter: \(gr)")
+    check(FaceSnap.keepInside(a, x: 900, y: -900, unitsH: H) == (400, -558), "bliver på skærmen")
+    var sc = FaceLayer(.text) { $0.w = 100; $0.h = 50; $0.size = 40 }
+    sc.scale(2); check(sc.w == 200 && sc.size == 80, "skalér")
+    var rz = FaceLayer(.shape) { $0.w = 100; $0.h = 100 }
+    rz.resize(dx: 40, dy: 20, proportional: false)
+    check(rz.w == 140 && rz.h == 120 && rz.left == -50 && rz.top == -50, "hjørnet trækkes, modsatte hjørne står fast")
+    var pr = FaceLayer(.text) { $0.w = 200; $0.h = 100; $0.size = 80 }
+    pr.resize(dx: 200, dy: 100, proportional: true)
+    check(near(pr.w, 400, 0.01) && near(pr.size, 160, 0.01) && near(pr.left, -100, 0.01), "tekst skaleres med rammen")
+    sc.scale(0.0001); check(sc.h >= FaceLayer.minSide - 0.001, "bliver aldrig for lille")
 }
 
 // Hypnotisk lyd: sangen på uret
@@ -453,4 +545,4 @@ do {
     check(EmojiData.search("hjerte").first == "😍" || EmojiData.search("hjerte").contains("❤️"), "søg hjerte")
     check(EmojiData.search("").isEmpty, "tom søgning")
 }
-print("OK: alle tests bestået") } else { print("\(failures) fejl"); exit(1) }
+if failures == 0 { print("OK: alle tests bestået") } else { print("\(failures) fejl"); exit(1) }

@@ -15,6 +15,9 @@ struct SecretKeysApp: App {
                 PeekView()
                     .tabItem { Label("Peek", systemImage: "eye") }
                     .tag(1)
+                StageView()
+                    .tabItem { Label("Perform", systemImage: "applewatch.watchface") }
+                    .tag(3)
                 SettingsView()
                     .tabItem { Label("Indstillinger", systemImage: "gearshape") }
                     .tag(2)

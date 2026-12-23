@@ -1,10 +1,9 @@
-// Falske urskiver til Perform på uret. Peeket ligger i skivens egne felter:
+// De indbyggede falske urskiver (appen viser dem i galleriet, uret under Perform). Peeket ligger i skivens egne felter:
 //   Aktivitet (standard): koden i de tre tal (2 cifre pr. ring: 110410 = 11 · 04 · 10), ordet nederst.
 //   Orange: koden som det digitale ur øverst til højre, ordet nederst til venstre.
 //   Musik: en lydafspiller med sangen, der høres på Hypnotisk lyd (MusicFace).
 //   Modulær: ord (hvid), kode/omregning (orange) og det, der skrives lige nu (hvid), i midten.
 import SwiftUI
-import WatchKit
 
 /// Det skiverne viser, ud fra relæet
 struct FacePeek {
@@ -41,27 +40,28 @@ enum FaceText {
     static func two(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
 }
 
+/// Én skive i en given størrelse: indbygget ("activity" …) eller et eget design.
 struct FaceView: View {
     let face: String
-    let peek: UrPeek
+    var design: FaceDesign? = nil
+    let input: FaceInput
+    let size: CGSize
 
     var body: some View {
-        // Hele skærmen (40 mm: 162 × 197 pt, 44 mm: 184 × 224 pt), ikke kun app-området under systemets ur
-        let size = WKInterfaceDevice.current().screenBounds.size
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            Group {
+        Group {
+            if let design {
+                FaceDesignView(design: design, input: input, size: size)
+            } else {
                 switch face {
-                case "orange": OrangeFace(date: ctx.date, p: FacePeek(peek: peek), size: size)
-                case "modular": ModularFace(date: ctx.date, p: FacePeek(peek: peek), size: size)
-                case "music": MusicFace(date: ctx.date, peek: peek, size: size)
-                default: ActivityFace(date: ctx.date, p: FacePeek(peek: peek), size: size)
+                case "orange": OrangeFace(date: input.date, p: FacePeek(peek: input.peek), size: size)
+                case "modular": ModularFace(date: input.date, p: FacePeek(peek: input.peek), size: size)
+                case "music": MusicFace(date: input.date, peek: input.peek, size: size)
+                default: ActivityFace(date: input.date, p: FacePeek(peek: input.peek), size: size)
                 }
             }
-            .frame(width: size.width, height: size.height)
         }
         .frame(width: size.width, height: size.height)
         .background(Color.black)
-        .ignoresSafeArea()
     }
 }
 

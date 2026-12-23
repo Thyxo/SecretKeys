@@ -9,9 +9,11 @@ import Foundation
 ///   lock       {digits, text, at, done}  koden på den falske låseskærm (Perform i appen)
 ///   slomo      {state, title, artist, typed, since, elapsed, total, at}  sangen, der høres på "Hypnotisk lyd"
 ///   music      {title, artist, ok, at}  sangen, relæet fandt ud fra teksten (på vej, til siden melder den)
+///   inject, force, result, kort, card   fra de andre apps (kun til egne urskiver, se `other`)
 struct UrPeek: Equatable {
     /// Det tilskueren er i gang med at skrive ("" når de er færdige)
     var live = ""
+    var liveAt = 0.0
     /// Seneste færdige tekst
     var final = ""
     /// Hvornår den færdige tekst kom (ms, relæets tid). 0 = ingen.
@@ -19,6 +21,7 @@ struct UrPeek: Equatable {
 
     /// Låseskærmen: cifrene mens de tastes ("" når der ikke tastes)
     var codeLive = ""
+    var codeLiveAt = 0.0
     /// Seneste færdige kode og dens omregning (fx "11. april 2010")
     var code = ""
     var codeText = ""
@@ -38,6 +41,10 @@ struct UrPeek: Equatable {
     var songAt = 0.0
     /// Sangen er fundet, men høres ikke endnu ("" når den gør)
     var songNext = ""
+
+    /// Fra de andre apps: sent (inject.q), noter/noterTal (force.name/digits), calc (result.value), card (kort/card)
+    struct Other: Equatable { var text: String, at: Double }
+    var other: [String: Other] = [:]
 
     /// Hvor langt afspilleren er (0–1) kl. now (ms). Uret på siden går i almindelige sekunder ved alle hastigheder.
     func songProgress(now: Double) -> Double {
@@ -76,6 +83,7 @@ struct UrPeek: Equatable {
         }
         // Live-tekst, der er ældre end den færdige, er forbi
         if liveAt <= p.finalAt { p.live = "" }
+        p.liveAt = p.live.isEmpty ? 0 : liveAt
         if let l = st["lock"] as? [String: Any] {
             let digits = (l["digits"] as? String ?? "").filter(\.isNumber)
             let at = RelayCodec.num(l["at"]) ?? 0
@@ -87,6 +95,7 @@ struct UrPeek: Equatable {
                 }
             } else {
                 p.codeLive = digits
+                p.codeLiveAt = digits.isEmpty ? 0 : at
                 if let pr = l["prev"] as? [String: Any] {
                     p.code = (pr["digits"] as? String ?? "").filter(\.isNumber)
                     p.codeText = (pr["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -95,7 +104,29 @@ struct UrPeek: Equatable {
             }
         }
         readSong(st, into: &p, now: now)
+        readOther(st, into: &p)
         return p
+    }
+
+    private static func readOther(_ st: [String: Any], into p: inout UrPeek) {
+        func add(_ id: String, _ field: String, _ keys: [String]) {
+            guard let o = st[field] as? [String: Any] else { return }
+            let at = RelayCodec.num(o["at"]) ?? 0
+            for k in keys {
+                let raw: String
+                if let s = o[k] as? String { raw = s }
+                else if let n = RelayCodec.num(o[k]), n.isFinite { raw = n == n.rounded() && abs(n) < 1e15 ? String(Int(n)) : String(n).replacingOccurrences(of: ".", with: ",") }
+                else { continue }
+                let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !t.isEmpty, at >= (p.other[id]?.at ?? 0) { p.other[id] = Other(text: t, at: at); return }
+            }
+        }
+        add("sent", "inject", ["q"])
+        add("noter", "force", ["name"])
+        add("noterTal", "force", ["digits"])
+        add("calc", "result", ["value"])
+        add("card", "card", ["name"])
+        add("card", "kort", ["card", "q"])
     }
 
     private static func readSong(_ st: [String: Any], into p: inout UrPeek, now: Double) {

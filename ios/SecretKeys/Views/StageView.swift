@@ -1,0 +1,184 @@
+// Fanen "Perform": den falske låseskærm på telefonen og urskiverne på uret.
+import SwiftUI
+import UIKit
+
+struct StageView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        StageList(faces: model.faces, lock: model.lock, home: model.lock.home, watch: model.watch)
+    }
+}
+
+private struct StageList: View {
+    @EnvironmentObject var model: AppModel
+    @ObservedObject var faces: FaceStore
+    @ObservedObject var lock: LockModel
+    @ObservedObject var home: HomeStore
+    @ObservedObject var watch: WatchLink
+    @State private var path: [String] = []
+    @State private var naming = false
+    @State private var name = ""
+    @State private var deleting = false
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            List {
+                Section {
+                    Button { model.startPerform() } label: {
+                        RowLabel("Perform", icon: "play.fill", color: .orange, detail: "Hold øverst til højre = ud")
+                    }
+                    NavigationLink { LockSettingsView(lock: lock) } label: {
+                        RowLabel("Låseskærm", icon: "lock.iphone", color: .gray, detail: lockStatus)
+                    }
+                    NavigationLink { HomeSetupView(home: home) } label: {
+                        RowLabel("Hjemmeskærm", icon: "apps.iphone", color: .blue, detail: home.ready ? "Sat op" : "Ikke sat op")
+                    }
+                    NavigationLink { BadgeSetupView(lock: lock, home: home) } label: {
+                        RowLabel("Røde tal", icon: "app.badge.fill", color: .red, detail: lock.s.badges ? "Til" : "Fra")
+                    }
+                } header: { Text("iPhone") }
+
+                Section {
+                    gallery
+                        .listRowInsets(EdgeInsets())
+                    if faces.design(faces.current) != nil {
+                        Button { path = [faces.current] } label: { RowLabel("Redigér", icon: "paintbrush.fill", color: .purple, detail: faces.name(faces.current)) }
+                    } else {
+                        Button { path = [faces.create(faces.current).id] } label: {
+                            RowLabel("Redigér en kopi", icon: "paintbrush.fill", color: .purple, detail: faces.name(faces.current) + " er indbygget")
+                        }
+                    }
+                    Button { faces.sync() } label: {
+                        HStack {
+                            RowLabel("Sync til uret", icon: "arrow.triangle.2.circlepath", color: .green, detail: syncStatus)
+                            Spacer()
+                            if watch.sending > 0 { ProgressView() }
+                            else if watch.installed {
+                                Image(systemName: faces.missing.isEmpty ? "checkmark.circle.fill" : "exclamationmark.circle")
+                                    .foregroundStyle(faces.missing.isEmpty ? .green : .orange)
+                            }
+                        }
+                    }
+                } header: { Text("Apple Watch") } footer: {
+                    Text(watch.installed
+                         ? "Tryk på en skive for at vælge den. Tryk Perform på uret for at vise den, og hold 1 sek. på skiven for at gå tilbage."
+                         : "Du kan tegne skiver nu og synke, når SecretKeys er på uret.")
+                }
+
+                Section {
+                    Picker(selection: $faces.watch) {
+                        ForEach(WatchScreen.all) { Text($0.name).tag($0.id) }
+                    } label: {
+                        RowLabel("Dit ur", icon: "applewatch", color: .gray, detail: faces.watchKnown ? "Fundet automatisk" : "Bruges til nye skiver")
+                    }
+                    .disabled(faces.watchKnown)
+                }
+            }
+            .navigationTitle("Perform")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: String.self) { id in FaceEditorView(store: faces, id: id).id(id) }
+            .alert("Navn", isPresented: $naming) {
+                TextField("Navn", text: $name)
+                Button("Gem") {
+                    let n = name.trimmingCharacters(in: .whitespaces)
+                    if !n.isEmpty, var d = faces.design(faces.current) { d.name = n; faces.update(d) }
+                }
+                Button("Annullér", role: .cancel) {}
+            }
+            .confirmationDialog("Slet \(faces.name(faces.current))?", isPresented: $deleting, titleVisibility: .visible) {
+                Button("Slet", role: .destructive) { faces.delete(faces.current) }
+            }
+        }
+    }
+
+    // MARK: Galleri
+
+    private var gallery: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    let input = FaceInput(peek: FaceInput.sample(now: ctx.date), date: ctx.date, battery: 0.82)
+                    HStack(alignment: .top, spacing: 14) {
+                        newFace
+                        ForEach(faces.designs) { d in card(d.id, d, input).contextMenu { menu(d.id) } }
+                        ForEach(FaceID.builtin, id: \.id) { f in card(f.id, nil, input) }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                }
+            }
+            .onAppear { proxy.scrollTo(faces.current, anchor: .center) }
+        }
+    }
+
+    private let cardWidth: CGFloat = 92
+
+    private var newFace: some View {
+        let s = WatchScreen.by(faces.watch)
+        return Menu {
+            ForEach(FaceTemplates.names, id: \.id) { t in
+                Button(t.id == "blank" ? "Tom skive" : "Fra " + t.name) { path = [faces.create(t.id).id] }
+            }
+        } label: {
+            VStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: CGFloat(s.corner) * cardWidth, style: .continuous)
+                    .stroke(Color(white: 0.4), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .overlay { Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(.orange) }
+                    .frame(width: cardWidth, height: cardWidth * s.h / s.w)
+                    .padding(4)
+                Text("Ny skive").font(.caption).foregroundStyle(.primary)
+            }
+            .contentShape(Rectangle())
+        }
+    }
+
+    private func card(_ id: String, _ d: FaceDesign?, _ input: FaceInput) -> some View {
+        let on = faces.current == id
+        return Button {
+            faces.select(id)
+            if let d, faces.have[d.id] != d.rev { faces.push(d) }
+            UISelectionFeedbackGenerator().selectionChanged()
+        } label: {
+            VStack(spacing: 6) {
+                FaceThumb(face: id, design: d, input: input, screen: WatchScreen.by(faces.watch), width: cardWidth)
+                HStack(spacing: 3) {
+                    if on { Image(systemName: "checkmark").font(.caption2.weight(.bold)) }
+                    Text(faces.name(id)).lineLimit(1)
+                }
+                .font(.caption.weight(on ? .semibold : .regular))
+                .foregroundStyle(on ? Color.orange : .primary)
+                .frame(width: cardWidth + 8)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .id(id)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    @ViewBuilder private func menu(_ id: String) -> some View {
+        Button("Redigér", systemImage: "paintbrush") { faces.select(id); path = [id] }
+        Button("Duplikér", systemImage: "plus.square.on.square") { faces.duplicate(id) }
+        Button("Omdøb", systemImage: "pencil") { faces.select(id); name = faces.name(id); naming = true }
+        Button("Slet", systemImage: "trash", role: .destructive) { faces.select(id); deleting = true }
+    }
+
+    // MARK: Status
+
+    private var syncStatus: String {
+        if !watch.paired { return "Intet ur parret" }
+        if !watch.installed { return "SecretKeys er ikke på uret" }
+        if watch.sending > 0 { return "Sender. Åbn SecretKeys på uret" }
+        let n = faces.missing.count
+        return n == 0 ? "Alt er på uret" : n == 1 ? "1 skive er ændret" : "\(n) skiver er ændret"
+    }
+
+    /// Det første, der mangler til låseskærmen
+    private var lockStatus: String {
+        if lock.wallpaper == nil { return "Vælg baggrund" }
+        if !lock.fontReady { return "Hent ur-skrifterne" }
+        if lock.s.showHome && !home.ready { return "Hjemmeskærm ikke sat op" }
+        return "Klar"
+    }
+}

@@ -47,7 +47,7 @@ struct GuideView: View {
 
             Section {
                 RowLabel("Start", icon: "lock.iphone", color: .orange,
-                         detail: "Indstillinger → Låseskærm → Perform. Giv telefonen til tilskueren.")
+                         detail: "Perform-fanen → Perform. Giv telefonen til tilskueren.")
                 RowLabel("Koden", icon: "circle.grid.3x3.fill", color: .gray,
                          detail: "Stryg op og tast. Hvert ciffer går live til uret og Peek.")
                 RowLabel("Oplåsning", icon: "lock.open.fill", color: .green,
@@ -67,14 +67,22 @@ struct GuideView: View {
             Section {
                 RowLabel("Peek på uret", icon: "applewatch", color: .red,
                          detail: "Teksten vises stort, og uret vibrerer 2 gange, når tilskueren er færdig.")
-                RowLabel("Falske urskiver", icon: "applewatch.watchface", color: .orange,
-                         detail: "Tryk Perform på uret: Aktivitet, Orange eller Modulær. Peeket står i skivens egne tal.")
+                RowLabel("Urskiver", icon: "applewatch.watchface", color: .orange,
+                         detail: "Tryk Perform på uret. Peeket står i skivens egne felter. Uret-ikonet ved siden af vælger skive.")
+                RowLabel("Tegn din egen", icon: "paintbrush.fill", color: .purple,
+                         detail: "Perform-fanen → Ny skive. Start tom, fra en skabelon eller med et screenshot som baggrund.")
+                RowLabel("Flere peeks", icon: "eye.fill", color: .blue,
+                         detail: "Tryk + og vælg ord, kode, sang, Noter+ og mere. Så mange du vil på samme skive.")
+                RowLabel("Placér", icon: "arrow.up.and.down.and.arrow.left.and.right", color: .gray,
+                         detail: "Træk på skiven, eller brug pilene. Gitteret og de gule linjer hjælper. Tryk igen = laget under.")
+                RowLabel("Sync", icon: "arrow.triangle.2.circlepath", color: .green,
+                         detail: "Tryk Sync, så er skiven på uret. Åbn SecretKeys på uret, hvis den ikke kommer frem.")
                 RowLabel("Tilbage", icon: "hand.tap.fill", color: .purple,
                          detail: "Hold 1 sek. hvor som helst på skiven.")
             } header: {
                 Text("Apple Watch")
             } footer: {
-                Text("Uret får rummet fra appen: Indstillinger → Ur.")
+                Text("Uret får rummet og skiverne fra appen med Sync i Perform-fanen.")
             }
 
             Section {
@@ -111,7 +119,7 @@ struct GuideView: View {
                 Text("Ingen peek: tjek Klar-fanen og samme rum på begge telefoner.")
                 Text("Ændringer når ikke tastaturet: luk og åbn tastaturet, eller tryk ⓘ → Hent i tastaturet.")
                 Text("Låseskærmen låser ikke op med tilskuerens tal: tjek at tallet blev skrevet i rummet keys.")
-                Text("De røde tal står forkert: Låseskærm → Røde tal, træk i et tal eller tryk Nulstil placering.")
+                Text("De røde tal står forkert: Perform → Røde tal, træk i et tal eller tryk Nulstil placering.")
                 Text("Bjælken flugter ikke: justér Topafstand under Indstillinger → Tastatur.")
                 Text("Vibrerer når den ikke skal: slå Hemmelig vibration fra under Indstillinger → Tastatur.")
             } header: {

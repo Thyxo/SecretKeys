@@ -5,7 +5,6 @@ import UIKit
 /// Alt gemmes straks og når tastaturet via App Group eller synk-koden.
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
-    private var watch: WatchLink { model.watch }
     @AppStorage("secretkeys.settings.open") private var openRaw = "force"
     @State private var newWord = ""
     @State private var letterWord = ""
@@ -19,17 +18,12 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    NavigationLink { LockSettingsView(lock: model.lock) } label: {
-                        RowLabel("Låseskærm", icon: "lock.iphone", color: .orange, detail: "Perform, baggrund, ur, kode og urskive")
-                    }
-                }
                 forceSection
                 lettersSection
                 gestureSection
                 peekSection
                 noteSection
-                watchSection
+                notifySection
                 ghostSection
                 shortcutSection
                 keyboardSection
@@ -212,22 +206,11 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Ur
+    // MARK: Notifikation
 
-    private var watchSection: some View {
-        FoldSection("Ur", icon: "applewatch", color: .red, id: "watch",
-                    detail: watch.installed ? "App på uret" : (model.cfg.notify ? "Notifikation" : "Fra"), open: openSet) {
-            if watch.paired {
-                HStack {
-                    Text("App på uret")
-                    Spacer()
-                    Image(systemName: watch.installed ? "checkmark.circle.fill" : "xmark.circle")
-                        .foregroundStyle(watch.installed ? .green : .secondary)
-                }
-                if watch.installed {
-                    Button(watch.sent ? "Rum sendt ✓ · send igen" : "Send rum til uret") { model.sendRoomToWatch() }
-                }
-            }
+    private var notifySection: some View {
+        FoldSection("Notifikation", icon: "bell.fill", color: .red, id: "watch",
+                    detail: model.cfg.notify ? "Til" : "Fra", open: openSet) {
             Toggle("Notifikation (ntfy)", isOn: $model.cfg.notify)
             if model.cfg.notify {
                 HStack {
@@ -245,7 +228,7 @@ struct SettingsView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if !model.notifyResult.isEmpty { Text(model.notifyResult).fontWeight(.semibold) }
-                Text(watch.installed ? "Uret henter selv tilskuerens tekst og vibrerer, når de er færdige." : "Abonnér på emnet i ntfy på din anden telefon. Uret viser det, når den er låst.")
+                Text("Abonnér på emnet i ntfy på din anden telefon. Uret viser det, når den er låst.")
             }
         }
     }

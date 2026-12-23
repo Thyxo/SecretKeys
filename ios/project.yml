@@ -1,4 +1,5 @@
 # XcodeGen-projekt (der committes ingen .xcodeproj): `xcodegen` i ios/ laver SecretKeys.xcodeproj.
+# Face/ = tegning af urskiver, fælles for appen og uret.
 # Mål: appen (opsætning, effekter, peek) og tastatur-udvidelsen (Shared/ i begge).
 # KeysWatch = ur-appen (CI lægger den i SecretKeys.app/Watch/ → SecretKeys-Watch.ipa til WatchBridge).
 name: SecretKeys
@@ -10,7 +11,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "1.9.0"
+    MARKETING_VERSION: "2.0.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
@@ -26,6 +27,7 @@ targets:
     sources:
       - path: SecretKeys
       - path: Shared
+      - path: Face
     dependencies:
       - target: Keyboard
     info:
@@ -85,6 +87,7 @@ targets:
     sources:
       - path: Ur/Watch
       - path: Ur/Common
+      - path: Face
       - path: Shared/Model
     info:
       path: Ur/Watch/Info.plist
