@@ -63,6 +63,15 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Relæ: skriver `lock {digits, text, at, done, attempt, unlocked, prev?}` (hvert ciffer med done=false, når "Send hvert ciffer live" er til). Læser `keys`/`google`/`googleLive`/`force.digits`/`result.value` til "Tilskuerens tal".
 - Uret: `Ur/Watch/Faces.swift` (Aktivitet, Orange, Modulær, Musik). Musik = lydafspiller med sangen, siden Hypnotisk lyd (Slomo) selv melder i relæfeltet `slomo`; `music` ses kun som "Næste: …", til siden har skiftet. Én `.success`-vibration, når en skrevet sang høres. Perform-knap på uret, hold 1 sek. hvor som helst = tilbage (overlay over skiven). Målene på Aktivitet er målt på 40 mm-screenshots (324 × 394 px). `UrPeek` læser `lock`.
 
+## Låseskærm-editor og ClockPlus (2.3)
+
+- `Views/LockFace.swift`: lagene (baggrund, ur, motiv, dato/knapper, statuslinje) deles af Perform, editoren og forhåndsvisningen. Ret udseendet dér, ikke tre steder. `ClockShape` = cifrene som `CGPath` (højden måles på "0"), så de både kan fyldes, maskere og være form for `glassEffect(_:in:)`. Ingen `compositingGroup` om det ægte glas. `clockLiquid` fra = tegnet glas (også før iOS 26 og i den lille forhåndsvisning).
+- `Views/LockEditor.swift`: editoren. Ændringer skrives direkte i `lock.s`; Annuller lægger `before` tilbage. Hjørnet kalder `LockModel.reshape`: uret holder 335 pt i bredden og strækkes med HGHT-aksen (`ClockFit`), som på iOS 26.
+- `Shared/Model/ClockPlan.swift` (testes; samme regler som ClockPlus/src/clock.js): `ClockPlan` (valg) + `ClockRun` (start, tilskuerens tid, `override` fra rul/tastatur) → vist tid. Uden tilstand, så app og ur regner ens. Minutterne må aldrig gå baglæns undtagen ved "roll" og "jump". Står klokken stille, går sekunderne stadig.
+- Med ClockPlus skjules iPhonens statuslinje (den viser den rigtige tid), og `FakeStatusBar` tegnes, også på hjemmeskærmen.
+- På uret: `FaceLayer.clock` (kontakten pr. lag) + `FaceDesign.clock` (planen, fælles for skiven). De 4 indbyggede skiver har det ikke; brug en kopi.
+- Relæ-feltet `lock` har fået `own: true`, når koden er performerens egen faste kode: den må ikke blive til et klokkeslæt.
+
 ## Urskive-designeren (2.0, 2.1)
 
 - `Shared/Model/FaceDesign.swift` (testes): `FaceDesign` + `FaceLayer` (7 slags lag; alle felter har standard ved læsning, ukendte lag springes over), `WatchScreen` (urenes mål), `FaceGeo` (plads på en rigtig skærm), `FaceSource`/`FaceInput` (peek-felter, tid, dato, del af et peek, `forget`), `FaceSnap` (gitter, hjælpelinjer), `FacePack` (design + billeder som JSON), `FaceTemplates`.

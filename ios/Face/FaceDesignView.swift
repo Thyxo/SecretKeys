@@ -62,6 +62,8 @@ struct FaceDesignView: View {
 
     var body: some View {
         let geo = FaceGeo(design, w: size.width, h: size.height)
+        var input = input
+        let _ = (input.clock = design.clock)
         ZStack {
             Color(hex: design.background)
             ForEach(design.layers) { l in
@@ -138,7 +140,7 @@ private struct LayerView: View {
                 .frame(width: w, height: h)
         case .image: image
         case .dial: DialView(l: l, k: k, tint: tint)
-        case .hands: HandsView(l: l, date: input.date.addingTimeInterval(Double(l.offset) * 60), k: k, tint: tint)
+        case .hands: HandsView(l: l, date: input.date(l), k: k, tint: tint)
         }
     }
 

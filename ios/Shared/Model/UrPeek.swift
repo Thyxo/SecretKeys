@@ -31,6 +31,8 @@ struct UrPeek: Equatable {
     var code = ""
     var codeText = ""
     var codeAt = 0.0
+    /// Koden er performerens egen faste kode
+    var codeOwn = false
 
     /// Hypnotisk lyd: det, der høres lige nu (meldt af siden selv, når overgangen er færdig)
     var song = ""
@@ -98,6 +100,7 @@ struct UrPeek: Equatable {
                     p.code = digits
                     p.codeText = (l["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                     p.codeAt = at
+                    p.codeOwn = l["own"] as? Bool ?? false
                 }
             } else {
                 p.codeLive = digits

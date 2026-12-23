@@ -707,6 +707,127 @@ do {
     check(Swipe.resample([.init(x: 0, y: 0), .init(x: 10, y: 0)], 11)[5] == .init(x: 5, y: 0), "jævn fordeling")
 }
 
+// --- ClockPlus ---
+do {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Europe/Copenhagen")!
+    let min = ClockAnchor.minute
+    func ms(_ h: Int, _ m: Int, _ s: Int = 0, day: Int = 23) -> Double {
+        cal.date(from: DateComponents(year: 2026, month: 12, day: day, hour: h, minute: m, second: s))!.timeIntervalSince1970 * 1000
+    }
+    func clock(_ t: Double) -> String { FaceSource.format("HH.mm.ss", Date(timeIntervalSince1970: t / 1000), calendar: cal) }
+    let now = ms(16, 39, 20)
+    var r = ClockRun()
+    r.start = now
+    func at(_ t: Double) -> String { clock(r.shown(t, calendar: cal)) }
+    check(r.shown(now, calendar: cal) == now, "slået fra")
+    r.plan.on = true
+    check(at(now) == "16.44.20" && at(now + 10 * min) == "16.54.20", "+5 går videre \(at(now))")
+    r.plan.behavior = "freeze"
+    check(at(now + 30_000) == "16.44.50" && at(now + 50_000) == "16.44.10", "står stille, men sekunderne går")
+    r.plan.behavior = "wait"
+    check(at(now + 3 * min) == "16.44.20" && at(now + 5 * min) == "16.44.20" && at(now + 7 * min) == "16.46.20", "venter på rigtig tid")
+    r.plan.behavior = "glide"; r.plan.durMin = 10
+    check(at(now + 5 * min) == "16.46.50" && at(now + 10 * min) == "16.49.20", "glider \(at(now + 5 * min))")
+    r.plan.durMin = 1
+    for b in ["glide", "wait", "keep"] {
+        r.plan.behavior = b
+        var last = 0.0, ok = true
+        for i in 0..<900 { let t = (r.shown(now + Double(i) * 1000, calendar: cal) / min).rounded(.down); if t < last { ok = false }; last = t }
+        check(ok, "minutterne går aldrig baglæns: \(b)")
+    }
+    r.plan.behavior = "jump"; r.plan.durMin = 2
+    check(at(now + min) == "16.45.20" && at(now + 2 * min) == "16.41.20", "springer")
+    r.plan.offsetMin = -5; r.plan.behavior = "wait"; r.plan.durMin = 5
+    check(r.plan.needsDuration && at(now) == "16.34.20" && at(now + 5 * min) == "16.44.20", "bagud: glider op")
+
+    // Et bestemt klokkeslæt
+    var p = ClockPlan(); p.on = true
+    p.setKind("fixed")
+    check(p.behavior == "freeze", "et klokkeslæt står stille")
+    p.fixed = 9 * 60 + 5
+    r = ClockRun(plan: p, start: now)
+    check(at(now).hasPrefix("09.05") && at(now + 90 * min).hasPrefix("09.05"), "bliver stående")
+    r.start = nil
+    check(at(now + 3 * min).hasPrefix("09.05"), "forhåndsvisning")
+    r.plan.behavior = "keep"; r.start = now
+    check(at(now + min) == "09.06.00", "går videre fra 9.05")
+    p.setKind("offset")
+    check(p.behavior == "keep" && p.summary == "+5 min", "tilbage til forskudt")
+
+    // Rul til rigtig tid
+    r = ClockRun(plan: p, start: now)
+    let t1 = now + min
+    check(r.rollBack(t1) && r.rolling(t1 + 1000) && !r.rolling(t1 + 5000), "ruller")
+    check(at(t1) == "16.45.20" && at(t1 + 2000) == "16.42.52" && at(t1 + 4000) == "16.40.24" && at(t1 + 60_000) == "16.41.20", "rul \(at(t1 + 2000))")
+    check(!r.rollBack(t1 + 60_000), "allerede rigtig")
+    r = ClockRun(plan: ClockPlan(), start: now)
+    check(!r.rollBack(now), "fra: intet rul")
+
+    // Tekst → klokkeslæt
+    for (s, m) in [("14.37", 877), ("kl. 9:05", 545), ("Klokken 7", 420), ("1437", 877), ("905", 545), ("23", 1380), ("mødes kl 14.37 ved Nørreport", 877), ("0000", 0)] {
+        check(ClockTime.parse(s) == m, "klokkeslæt \(s) \(String(describing: ClockTime.parse(s)))")
+    }
+    for s in ["Paris", "2460", "24", "110410", "11.04.2010", "24.12.99", "7 eleven", "", "3,14", "1.234"] { check(ClockTime.parse(s) == nil, "ikke et klokkeslæt: \(s)") }
+    check(ClockTime.text(545) == "9.05", "tekst")
+
+    // Fra tilskueren
+    p.setKind("typed")
+    r = ClockRun(plan: p, start: now)
+    check(at(now) == "16.39.20", "rigtig tid, til der er skrevet noget")
+    var peek = UrPeek()
+    peek.final = "Paris"; peek.finalAt = now + 9
+    peek.code = "1437"; peek.codeAt = now + 5000
+    peek.other["calc"] = .init(text: "812", at: now + 1)
+    check(ClockTyped.find(peek, source: "any") == ClockTyped(minutes: 877, at: now + 5000), "nyeste klokkeslæt")
+    check(ClockTyped.find(peek, source: "word") == nil && ClockTyped.find(peek, source: "calc")?.minutes == 492, "kilde")
+    r.typed = ClockTyped.find(peek, source: "any")
+    let own = UrPeek.read(LockLogic.patch(digits: "1234", text: "", done: true, attempt: 1, unlocked: true, now: 9, own: true))
+    check(own.code == "1234" && ClockTyped.find(own, source: "any") == nil, "din egen kode er ikke et klokkeslæt")
+    check(at(now + 60 * min).hasPrefix("14.37"), "tilskuerens tid")
+    check(r.rollBack(now + 60 * min), "kan rulles")
+    r.typed = ClockTyped(minutes: 60, at: now + 70 * min)
+    check(at(now + 71 * min).hasPrefix("01.00"), "et nyt klokkeslæt gælder efter rullet")
+    r = ClockRun(plan: p, start: now, typed: ClockTyped(minutes: 877, at: now - 31 * min))
+    check(at(now) == "16.39.20", "for gammelt")
+    r.typed?.at = now - 20 * min
+    r.plan.behavior = "keep"
+    check(at(now) == "14.37.00", "skrevet før Perform: begynder ved Perform")
+    r.set(60, now: now + min)
+    check(r.anchor(now + 2 * min)?.t0 == now + min, "usynligt tastatur")
+
+    // Urskiven: kun lag med ClockPlus
+    var d = FaceDesign()
+    d.clock = ClockPlan()
+    d.layers = [FaceLayer(.text) { $0.source = "time"; $0.format = "HH.mm"; $0.clock = true }, FaceLayer(.text) { $0.source = "time"; $0.format = "HH.mm" }]
+    var i = FaceInput(date: Date(timeIntervalSince1970: now / 1000))
+    i.clock = d.clock
+    check(i.date(d.layers[0]).timeIntervalSince(i.date) == 300 && i.date(d.layers[1]) == i.date && d.usesClock, "kun det ene lag")
+    d.layers[0].source = "battery"
+    check(!d.usesClock, "batteri har ingen tid")
+    let back = try! JSONDecoder().decode(FaceDesign.self, from: JSONEncoder().encode(d))
+    check(back == d, "gemmes")
+    let old = try! JSONDecoder().decode(FaceDesign.self, from: Data("{\"id\":\"a\"}".utf8))
+    check(!old.clock.on && !old.usesClock, "gammel skive")
+}
+
+// --- Låseskærm-editoren ---
+do {
+    var s = try! JSONDecoder().decode(LockSettings.self, from: Data("{\"layout\":2,\"clockSize\":200,\"island\":false}".utf8))
+    check(s.clockSize == 200 && !s.island && s.padlock && s.grabber && s.leftButton == LockButtons.torch && !s.clock.on && s.wallZoom == 1, "gamle indstillinger bevares")
+    s.clock.on = true; s.clockColor = "#FF0000"; s.clockLiquid = false; s.depth = true; s.wallZoom = 1.5; s.wallX = 0.1; s.wallY = -0.2; s.dateMode = "text"
+    s.dateText = "Hej"; s.leftButton = ""; s.rightButton = "timer"; s.padlock = false; s.grabber = false; s.batteryNumber = false
+    check(try! JSONDecoder().decode(LockSettings.self, from: JSONEncoder().encode(s)) == s, "alt gemmes")
+    s.wallZoom = 0.5; s.wallX = 0.4; s.wallY = 0.4
+    s.clampWall(slackX: 0.2, slackY: 0)
+    check(s.wallZoom == 1 && near(s.wallX, 0.1, 1e-9) && s.wallY == 0, "baggrunden dækker altid")
+    // Bredden er 1000 / strækning gange højden
+    let h = ClockFit.stretch(300) { 60_000 / $0 }
+    check(h == 200, "strækning \(h)")
+    check(ClockFit.stretch(900) { 60_000 / $0 } == 100 && ClockFit.stretch(10) { 60_000 / $0 } == 500, "strækningens grænser")
+    check(ClockFit.stretch(300) { _ in 400 } == 500, "skrift uden strækning")
+}
+
 // Emoji
 do {
     check(EmojiData.categories.count == 8 && EmojiData.categories.allSatisfy { $0.emojis.count > 20 }, "emoji-kategorier")

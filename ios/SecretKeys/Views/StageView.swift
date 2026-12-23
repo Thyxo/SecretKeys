@@ -208,6 +208,6 @@ private struct StageList: View {
         if lock.wallpaper == nil { return "Vælg baggrund" }
         if !lock.fontReady { return "Hent ur-skrifterne" }
         if lock.s.showHome && !home.ready { return "Hjemmeskærm ikke sat op" }
-        return "Klar"
+        return lock.s.clock.on ? "ClockPlus: " + lock.s.clock.summary : "Klar"
     }
 }

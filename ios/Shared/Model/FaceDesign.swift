@@ -104,6 +104,8 @@ struct FaceLayer: Codable, Equatable, Identifiable {
     var capital = false
     /// Forskydning i minutter (et ur i en anden by)
     var offset = 0
+    /// ClockPlus: laget viser den hemmelige tid (planen er fælles for skiven, `FaceDesign.clock`)
+    var clock = false
 
     // Ring som måler: hvor den begynder (0 = øverst), og hvor meget af cirklen den fylder (grader)
     var arcStart = 0.0, arcSpan = 360.0
@@ -140,7 +142,7 @@ struct FaceLayer: Codable, Equatable, Identifiable {
         case id, kind, name, x, y, w, h, rotation, opacity, color, color2, hidden, locked
         case source, text, format, prefix, suffix, part, partIndex, size, weight, design, width, align, lines, fit, upper, monoDigits, kerning
         case value, amount, track, round, line, shape, radius, symbol, image, ticks, numbers, seconds
-        case roman, hourTicks, tickLength, tickWidth, hourHand, minuteHand, dot, handStyle, capital, offset, arcStart, arcSpan
+        case roman, hourTicks, tickLength, tickWidth, hourHand, minuteHand, dot, handStyle, capital, offset, clock, arcStart, arcSpan
         case gradient, gradientColor, gradientAngle, outline, outlineColor, shadow, shadowBlur, shadowX, shadowY, shadowColor
         case emboss, embossSize, blur, dim, saturation, group, when, whenSource
     }
@@ -168,13 +170,23 @@ struct FaceLayer: Codable, Equatable, Identifiable {
         roman = v(.roman, d.roman); hourTicks = v(.hourTicks, d.hourTicks); tickLength = v(.tickLength, d.tickLength)
         tickWidth = v(.tickWidth, d.tickWidth); hourHand = v(.hourHand, d.hourHand); minuteHand = v(.minuteHand, d.minuteHand)
         dot = v(.dot, d.dot); handStyle = v(.handStyle, d.handStyle); capital = v(.capital, d.capital)
-        offset = v(.offset, d.offset); arcStart = v(.arcStart, d.arcStart); arcSpan = v(.arcSpan, d.arcSpan)
+        offset = v(.offset, d.offset); clock = v(.clock, d.clock); arcStart = v(.arcStart, d.arcStart); arcSpan = v(.arcSpan, d.arcSpan)
         gradient = v(.gradient, d.gradient); gradientColor = v(.gradientColor, d.gradientColor); gradientAngle = v(.gradientAngle, d.gradientAngle)
         outline = v(.outline, d.outline); outlineColor = v(.outlineColor, d.outlineColor); shadow = v(.shadow, d.shadow)
         shadowBlur = v(.shadowBlur, d.shadowBlur); shadowX = v(.shadowX, d.shadowX); shadowY = v(.shadowY, d.shadowY)
         shadowColor = v(.shadowColor, d.shadowColor); emboss = v(.emboss, d.emboss); embossSize = v(.embossSize, d.embossSize)
         blur = v(.blur, d.blur); dim = v(.dim, d.dim); saturation = v(.saturation, d.saturation)
         group = v(.group, d.group); when = v(.when, d.when); whenSource = v(.whenSource, d.whenSource)
+    }
+
+    /// Viser laget tid, så ClockPlus giver mening?
+    var showsTime: Bool {
+        switch kind {
+        case .text: return source == "time" || source == "date"
+        case .ring: return ["second", "minute", "hour"].contains(value)
+        case .hands: return true
+        default: return false
+        }
     }
 
     var isPeek: Bool { kind == .text && FaceSource.isPeek(source) || kind == .ring && value == "song" }
@@ -288,12 +300,14 @@ struct FaceDesign: Codable, Equatable, Identifiable {
     var background = "#000000"
     /// Peeks ældre end dette (minutter) vises ikke, så teksten fra sidste show ikke står der. 0 = glem aldrig.
     var forget = 60
+    /// ClockPlus for de lag, der har det slået til
+    var clock = ClockPlan()
     /// Nederst først
     var layers: [FaceLayer] = []
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case id, name, rev, watch, background, forget, layers }
+    enum CodingKeys: String, CodingKey { case id, name, rev, watch, background, forget, clock, layers }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -302,6 +316,7 @@ struct FaceDesign: Codable, Equatable, Identifiable {
         id = try c.decode(String.self, forKey: .id)
         name = v(.name, d.name); rev = v(.rev, d.rev); watch = v(.watch, d.watch)
         background = v(.background, d.background); forget = v(.forget, d.forget)
+        clock = v(.clock, d.clock)
         // Et lag af en type, denne udgave ikke kender, springes over i stedet for at ødelægge hele skiven
         layers = v(.layers, [Lenient<FaceLayer>]()).compactMap(\.value)
     }
@@ -339,6 +354,9 @@ struct FaceDesign: Codable, Equatable, Identifiable {
         for i in d.layers.indices { d.layers[i].id = Self.newID() }     // grupper må gerne hedde det samme i to skiver
         return d
     }
+
+    /// Har skiven et lag med ClockPlus?
+    var usesClock: Bool { layers.contains { $0.clock && $0.showsTime } }
 
     // MARK: Grupper
 
@@ -594,6 +612,30 @@ struct FaceInput {
     var date = Date()
     /// 0–1
     var battery = 1.0
+    /// ClockPlus: hvornår Perform begyndte (ms, nil = forhåndsvisning), og hvad der er gjort undervejs
+    var clockStart: Double?
+    var clockOverride: ClockAnchor?
+    /// Tilskuerens seneste klokkeslæt, husket af uret (peeket kan have skiftet til noget andet siden)
+    var clockTyped: ClockTyped?
+    /// Skivens ClockPlus-plan (FaceDesignView sætter den)
+    var clock = ClockPlan()
+
+    /// Tiden, laget viser
+    func date(_ l: FaceLayer) -> Date {
+        let d = l.clock && l.showsTime ? run.shown(date) : date
+        return l.offset == 0 ? d : d.addingTimeInterval(Double(l.offset) * 60)
+    }
+
+    var run: ClockRun {
+        // Kontakten sidder på laget, så planen er altid til her
+        var p = clock
+        p.on = true
+        return ClockRun(plan: p, start: clockStart, typed: p.kind == "typed" ? newestTyped(p.source) : nil, override: clockOverride)
+    }
+
+    private func newestTyped(_ source: String) -> ClockTyped? {
+        [ClockTyped.find(peek, source: source), clockTyped].compactMap { $0 }.max { $0.at < $1.at }
+    }
 
     private var nowMs: Double { date.timeIntervalSince1970 * 1000 }
 
@@ -634,7 +676,7 @@ struct FaceInput {
         var s: String
         switch l.source {
         case "static": s = l.text
-        case "time", "date": s = FaceSource.format(l.format, date.addingTimeInterval(Double(l.offset) * 60))
+        case "time", "date": s = FaceSource.format(l.format, date(l))
         case "battery": s = l.prefix + "\(Int((battery * 100).rounded()))" + (l.suffix.isEmpty ? " %" : l.suffix)
         default:
             var v = value(l.source, forget: forget)
@@ -661,7 +703,7 @@ struct FaceInput {
 
     /// Hvor fuld en ring er (0–1)
     func amount(_ l: FaceLayer) -> Double {
-        let c = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        let c = Calendar.current.dateComponents([.hour, .minute, .second], from: date(l))
         let h = Double(c.hour ?? 0), m = Double(c.minute ?? 0), s = Double(c.second ?? 0)
         switch l.value {
         case "second": return s / 60

@@ -605,6 +605,7 @@ private struct ContentPanel: View {
                     offset
                 }
             }
+            if l.showsTime { clockPlus }
             visibility
             Section {
                 FieldRow(title: "Navn i listen", text: $l.name, prompt: autoTitle)
@@ -650,6 +651,18 @@ private struct ContentPanel: View {
                 Text(l.offset == 0 ? "ingen" : (l.offset > 0 ? "+" : "−") + "\(abs(l.offset) / 60)" + (l.offset % 60 == 0 ? " t" : " t 30 min"))
                     .foregroundStyle(.secondary).monospacedDigit()
             }
+        }
+    }
+
+    /// Den hemmelige tid. Kontakten er lagets, resten gælder hele skiven, så timer og minutter i hvert sit lag følges ad.
+    @ViewBuilder private var clockPlus: some View {
+        Section {
+            Toggle(isOn: $l.clock) { RowLabel("ClockPlus", icon: "clock.arrow.2.circlepath", color: .orange, detail: "Forskudt tid eller en forudsigelse") }
+        } footer: {
+            if l.clock { Text("Indstillingerne herunder gælder alle lag på skiven, der har ClockPlus slået til.") }
+        }
+        if l.clock {
+            ClockPlanSections(plan: Binding(get: { ed.d.clock }, set: { p in ed.edit("clockplus") { $0.clock = p } }), place: .watch)
         }
     }
 

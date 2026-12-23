@@ -50,6 +50,12 @@ struct GuideView: View {
             Section {
                 RowLabel("Start", icon: "lock.iphone", color: .orange,
                          detail: "Perform-fanen → Perform. Giv telefonen til tilskueren.")
+                RowLabel("Redigér", icon: "paintbrush.fill", color: .purple,
+                         detail: "Låseskærm → Redigér. Tryk på uret for skrift og farve, træk i hjørnet for højde. Tryk på dato, top og knapper for at rette dem.")
+                RowLabel("ClockPlus", icon: "clock.arrow.2.circlepath", color: .orange,
+                         detail: "Klokken går forud, viser din forudsigelse eller det klokkeslæt, tilskueren skriver.")
+                RowLabel("Tilbage til rigtig tid", icon: "clock.fill", color: .blue,
+                         detail: "Dobbelttryk på uret: det tæller synligt på plads. Hold på uret = usynligt tastatur (1437 = 14.37).")
                 RowLabel("Koden", icon: "circle.grid.3x3.fill", color: .gray,
                          detail: "Stryg op og tast. Hvert ciffer går live til uret og Peek.")
                 RowLabel("Oplåsning", icon: "lock.open.fill", color: .green,
@@ -75,6 +81,8 @@ struct GuideView: View {
                          detail: "Perform-fanen → Ny skive. Start tom, fra en skabelon eller med et screenshot som baggrund.")
                 RowLabel("Flere peeks", icon: "eye.fill", color: .blue,
                          detail: "Tryk + og vælg ord, kode, sang, Noter+ og mere. Så mange du vil på samme skive.")
+                RowLabel("ClockPlus på uret", icon: "clock.arrow.2.circlepath", color: .orange,
+                         detail: "Egen skive → tryk på klokkeslættet → Indhold → ClockPlus. Dobbelttryk på skiven ruller til rigtig tid.")
                 RowLabel("Placér", icon: "arrow.up.and.down.and.arrow.left.and.right", color: .gray,
                          detail: "Træk på skiven, eller brug pilene. Pilene kan stoppe ved linjerne. Tryk igen = laget under.")
                 RowLabel("Grupper", icon: "link", color: .teal,

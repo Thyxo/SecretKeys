@@ -21,11 +21,13 @@ Alt sendes til `https://relay-production-03f5.up.railway.app/r/<rum>` (rummet vi
 
 Telefonen ligner en låst iPhone (iOS 26) med din egen baggrund. Tilskueren stryger op og taster en kode på Liquid Glass-tasterne. Hvert ciffer går til relæet, så du ser det på uret (eller Peek på en anden telefon).
 
-1. **Perform → Låseskærm**: vælg baggrund, og hent ur-skrifterne (zip-filen "iOS 26.3 Clock Fonts" fra Filer). SF Adaptive er standard.
+1. **Perform → Låseskærm → Redigér**: hele låseskærmen er live, som i Apples egen editor. Vælg baggrund (knib og træk = udsnit), tryk på uret for skrift, tykkelse, farve og glas (hent først zip-filen "iOS 26.3 Clock Fonts" fra Filer), træk i urets hjørne for højden og i uret for at flytte det. Tryk på dato, top (Dynamic Island, hængelås), de runde knapper eller teksten nederst for at rette dem. Dybde lægger motivet foran uret. Finmål ligger under ….
 2. Vælg hvad der låser op: din kode, tilskuerens eget tal (skrevet med SecretKeys, i Fake Google eller Noter+), samme tal anden gang (første forsøg er forkert), et bestemt forsøg eller aldrig. 4 cifre er standard, 6 kan vælges.
 3. Omregning: dato (110410 = 11. april 2010) eller kort.
 4. Hjemmeskærm (valgfri): 3 screenshots med ensfarvet baggrund, eller importér filen fra RePhoto/webapps. Efter oplåsning glider den ind og kan swipes.
 5. **Perform**. Hold fingeren øverst til højre i 1 sek. = ud (også fra hjemmeskærmen). 3 tryk på et tomt sted på hjemmeskærmen = lås igen.
+
+**ClockPlus** (samme idé som clockplus.vercel.app): klokken går forud eller bagud, viser et bestemt klokkeslæt (forudsigelse) eller det klokkeslæt, tilskueren skriver. Bagefter kan den stå stille, gå videre, vente på, glide til eller springe til rigtig tid. Dobbelttryk på uret = rul synligt til rigtig tid. Hold på uret = usynligt tastatur i 8 sek. (1437 = 14.37). Statuslinjen tegnes så, for iPhonens egen viser den rigtige tid. På egne urskiver slås det til på klokkeslættet (Indhold → ClockPlus).
 
 **Uret:** tryk Perform i ur-appen. Aktivitet (koden i de tre tal, to cifre pr. ring, ordet nederst), Orange (koden som digitalt ur, ordet nederst til venstre) eller Modulær (ord, kode og live-tekst i midten). **Musik** er en lydafspiller med titel og kunstner på den sang, der lige nu høres på hypnotisk-lyd.vercel.app; uret giver én vibration, når skiftet er helt færdigt. Hold fingeren 1 sek. hvor som helst = tilbage til appen. Skiven vælges på uret eller i appen.
 

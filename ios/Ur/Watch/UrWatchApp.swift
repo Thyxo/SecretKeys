@@ -32,7 +32,15 @@ final class WatchModel: NSObject, ObservableObject {
     private var faceAt: Double
     /// Valgt i appen, men designet er ikke kommet endnu: den gamle skive bliver stående så længe
     private var pendingFace: String?
-    @Published var performing = false { didSet { sync.performing = performing } }
+    @Published var performing = false { didSet {
+        sync.performing = performing
+        if performing != oldValue { clockStart = UrPoller.nowMs(); clockOverride = nil; rolling = false }
+    } }
+    // ClockPlus på egne skiver: hvornår Perform begyndte, rul til rigtig tid, og tilskuerens klokkeslæt
+    private(set) var clockStart = 0.0
+    @Published private(set) var clockOverride: ClockAnchor?
+    @Published private(set) var rolling = false
+    @Published private(set) var clockTyped: ClockTyped?
 
     private(set) var relay: String
     private let poller = UrPoller()
@@ -92,6 +100,7 @@ final class WatchModel: NSObject, ObservableObject {
     }
 
     private func show(_ f: String) {
+        if f != face { clockTyped = nil }        // en anden skive kan have en anden kilde
         face = f
         defaults.set(f, forKey: "ur.face")
         defaults.set(faceAt, forKey: "ur.faceAt")
@@ -113,6 +122,7 @@ final class WatchModel: NSObject, ObservableObject {
     private func install(_ data: Data) {
         guard let p = FacePack.read(data) else { return }
         faces.install(p)
+        if p.design.id == face { clockTyped = nil }
         if pendingFace == p.design.id { pendingFace = nil; show(p.design.id) }
     }
 
@@ -148,12 +158,40 @@ final class WatchModel: NSObject, ObservableObject {
         if p.codeAt > lastCodeAt { lastCodeAt = p.codeAt }
         let shown = p.cleared(before: clearedAt)
         if shown != peek { peek = shown }
+        findClock()
+    }
+
+    /// Det nyeste klokkeslæt fra tilskueren. Huskes, selvom de skriver noget andet bagefter.
+    private func findClock() {
+        guard let d = faces.design(face), d.usesClock, d.clock.kind == "typed" else { return }
+        if let t = ClockTyped.find(peek, source: d.clock.source), t.at > (clockTyped?.at ?? 0) { clockTyped = t }
+    }
+
+    func faceInput(_ date: Date, battery: Double) -> FaceInput {
+        var i = FaceInput(peek: peek, date: date, battery: battery)
+        i.clockStart = clockStart
+        i.clockOverride = clockOverride
+        i.clockTyped = clockTyped
+        return i
+    }
+
+    /// Dobbelttryk på skiven: klokken tæller synligt hen til den rigtige tid
+    func rollClock() {
+        guard performing, let d = faces.design(face), d.usesClock else { return }
+        var i = faceInput(Date(), battery: 1)
+        i.clock = d.clock
+        var r = i.run
+        guard r.rollBack(UrPoller.nowMs()) else { return }
+        clockOverride = r.override
+        rolling = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + d.clock.rollSecs + 0.15) { self.rolling = false }
     }
 
     /// Fjern den gamle tekst før næste tilskuer (kun på uret, rummet røres ikke)
     func clear() {
         clearedAt = UrPoller.nowMs()
         defaults.set(clearedAt, forKey: "ur.clearedAt")
+        clockTyped = nil
         peek = peek.cleared(before: clearedAt)
         WKInterfaceDevice.current().play(.click)
     }
@@ -232,10 +270,10 @@ struct PerformFace: View {
 
     var body: some View {
         let size = WKInterfaceDevice.current().screenBounds.size
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+        TimelineView(.periodic(from: .now, by: m.rolling ? 0.1 : 1)) { ctx in
             let b = Double(WKInterfaceDevice.current().batteryLevel)
             FaceView(face: m.face, design: faces.design(m.face),
-                     input: FaceInput(peek: m.peek, date: ctx.date, battery: b < 0 ? 1 : b), size: size)
+                     input: m.faceInput(ctx.date, battery: b < 0 ? 1 : b), size: size)
         }
         .frame(width: size.width, height: size.height)
         .background(Color.black)
@@ -255,6 +293,7 @@ struct WatchView: View {
                 .overlay {
                     Color.black.opacity(0.001)
                         .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { m.rollClock() }
                         .onLongPressGesture(minimumDuration: 1) {
                             WKInterfaceDevice.current().play(.click)
                             m.performing = false

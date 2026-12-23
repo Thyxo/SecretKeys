@@ -63,6 +63,31 @@ struct LockSettings: Codable, Equatable {
     var badgeDY = 0.0
     var badgeScale = 1.0
 
+    // Editoren (2.3)
+    /// ClockPlus: klokken viser noget andet end den rigtige tid
+    var clock = ClockPlan()
+    /// Urets farve, "" = automatisk (hvid)
+    var clockColor = ""
+    /// Glasset er iOS 26's eget Liquid Glass (fra = tegnet glas)
+    var clockLiquid = true
+    /// Motivet i billedet står foran uret
+    var depth = false
+    /// Baggrundens udsnit: zoom (1 = fylder skærmen) og flytning som del af skærmens bredde og højde
+    var wallZoom = 1.0
+    var wallX = 0.0
+    var wallY = 0.0
+    /// Linjen over uret: "date", "text" (egen tekst) eller "none"
+    var dateMode = "date"
+    var dateText = ""
+    /// Runde knapper (SF Symbol), "" = ingen
+    var leftButton = LockButtons.torch
+    var rightButton = LockButtons.camera
+    /// Hængelåsen og stregen under batteriet
+    var padlock = true
+    var grabber = true
+    /// Batteriet i den tegnede statuslinje viser tallet
+    var batteryNumber = true
+
     init() {}
 
     enum K: String, CodingKey {
@@ -70,6 +95,7 @@ struct LockSettings: Codable, Equatable {
         case font, clockSize, clockWeight, clockHeight, clockWidth, clockY, clockSep, clockGlass, clockOpacity
         case dim, passcodeBlur, watchFace, footer, layout
         case island, badges, badgeSource, badgeFixed, badgeCells, badgeDX, badgeDY, badgeScale
+        case clock, clockColor, clockLiquid, depth, wallZoom, wallX, wallY, dateMode, dateText, leftButton, rightButton, padlock, grabber, batteryNumber
     }
 
     init(from decoder: Decoder) throws {
@@ -108,6 +134,20 @@ struct LockSettings: Codable, Equatable {
         badgeDX = v(.badgeDX, d.badgeDX)
         badgeDY = v(.badgeDY, d.badgeDY)
         badgeScale = v(.badgeScale, d.badgeScale)
+        clock = v(.clock, d.clock)
+        clockColor = v(.clockColor, d.clockColor)
+        clockLiquid = v(.clockLiquid, d.clockLiquid)
+        depth = v(.depth, d.depth)
+        wallZoom = v(.wallZoom, d.wallZoom)
+        wallX = v(.wallX, d.wallX)
+        wallY = v(.wallY, d.wallY)
+        dateMode = v(.dateMode, d.dateMode)
+        dateText = v(.dateText, d.dateText)
+        leftButton = v(.leftButton, d.leftButton)
+        rightButton = v(.rightButton, d.rightButton)
+        padlock = v(.padlock, d.padlock)
+        grabber = v(.grabber, d.grabber)
+        batteryNumber = v(.batteryNumber, d.batteryNumber)
         if layout < 2 {
             // 1.7.0 havde forkerte mål: ur og overskrift følger nu den ægte låseskærm
             clockSize = d.clockSize; clockWeight = d.clockWeight; clockHeight = d.clockHeight
@@ -151,12 +191,63 @@ struct LockSettings: Codable, Equatable {
         try c.encode(badgeDX, forKey: .badgeDX)
         try c.encode(badgeDY, forKey: .badgeDY)
         try c.encode(badgeScale, forKey: .badgeScale)
+        try c.encode(clock, forKey: .clock)
+        try c.encode(clockColor, forKey: .clockColor)
+        try c.encode(clockLiquid, forKey: .clockLiquid)
+        try c.encode(depth, forKey: .depth)
+        try c.encode(wallZoom, forKey: .wallZoom)
+        try c.encode(wallX, forKey: .wallX)
+        try c.encode(wallY, forKey: .wallY)
+        try c.encode(dateMode, forKey: .dateMode)
+        try c.encode(dateText, forKey: .dateText)
+        try c.encode(leftButton, forKey: .leftButton)
+        try c.encode(rightButton, forKey: .rightButton)
+        try c.encode(padlock, forKey: .padlock)
+        try c.encode(grabber, forKey: .grabber)
+        try c.encode(batteryNumber, forKey: .batteryNumber)
+    }
+
+    /// Med ClockPlus tegnes statuslinjen, for iPhonens egen viser den rigtige tid
+    var drawsStatus: Bool { clock.on }
+
+    /// Baggrunden må aldrig slippe skærmens kanter: hold flytningen inden for det, zoomet giver plads til.
+    /// `slackX/Y` = hvor meget billedet i forvejen er større end skærmen (del af skærmen, 0 = passer præcis).
+    mutating func clampWall(slackX: Double, slackY: Double) {
+        wallZoom = max(1, min(5, wallZoom))
+        let x = max(0, (1 + slackX) * wallZoom - 1) / 2, y = max(0, (1 + slackY) * wallZoom - 1) / 2
+        wallX = max(-x, min(x, wallX))
+        wallY = max(-y, min(y, wallY))
     }
 
     var length: Int { codeLength == 6 ? 6 : 4 }
 
     /// Din faste kode, kun cifre og i den valgte længde
     var cleanFixed: String { String(fixedCode.filter(\.isNumber).prefix(length)) }
+}
+
+/// De runde knapper nederst på låseskærmen
+enum LockButtons {
+    static let torch = "flashlight.off.fill", camera = "camera.fill"
+    static let all: [(id: String, name: String)] = [
+        (torch, "Lommelygte"), (camera, "Kamera"), ("calculator.fill", "Lommeregner"), ("timer", "Timer"),
+        ("alarm.fill", "Alarm"), ("qrcode.viewfinder", "Kodescanner"), ("moon.fill", "Fokus"), ("airplane", "Flyfunktion"),
+        ("shazam.logo.fill", "Shazam"), ("house.fill", "Hjem"), ("wallet.bifold.fill", "Wallet"), ("square.and.pencil", "Ny note"),
+    ]
+}
+
+/// Uret holder bredden, når det trækkes højere (som iOS 26): find den strækning, der giver den ønskede bredde.
+enum ClockFit {
+    /// `width(h)` = cifrenes bredde ved strækning `h`, når de er skaleret til den ønskede højde. Falder, når `h` stiger.
+    static func stretch(_ want: Double, range: ClosedRange<Double> = 100...500, width: (Double) -> Double) -> Double {
+        var lo = range.lowerBound, hi = range.upperBound
+        if width(lo) <= want { return lo }
+        if width(hi) >= want { return hi }
+        for _ in 0..<11 {
+            let m = (lo + hi) / 2
+            if width(m) > want { lo = m } else { hi = m }
+        }
+        return ((lo + hi) / 2).rounded()
+    }
 }
 
 /// Skrifterne fra iOS 26.3 (Ur-skrifter). Filerne vælges i appen (de må ikke ligge i repoet).
@@ -312,11 +403,13 @@ enum LockLogic {
         return found.sorted { $0.at > $1.at }.map(\.n)
     }
 
-    /// Relæ-feltet `lock`: {digits, text, at, done, attempt, unlocked, prev?}
+    /// Relæ-feltet `lock`: {digits, text, at, done, attempt, unlocked, own?, prev?}
+    /// `own` = performerens egen faste kode (ikke noget, tilskueren har valgt).
     /// `prev` = den sidste færdige kode {digits, text, at}, så den ikke forsvinder, mens næste kode tastes.
-    static func patch(digits: String, text: String, done: Bool, attempt: Int, unlocked: Bool, now: Double,
+    static func patch(digits: String, text: String, done: Bool, attempt: Int, unlocked: Bool, now: Double, own: Bool = false,
                       prev: (digits: String, text: String, at: Double)? = nil) -> [String: Any] {
         var l: [String: Any] = ["digits": digits, "text": text, "at": now, "done": done, "attempt": attempt, "unlocked": unlocked]
+        if own { l["own"] = true }
         if let prev { l["prev"] = ["digits": prev.digits, "text": prev.text, "at": prev.at] as [String: Any] }
         return ["lock": l]
     }

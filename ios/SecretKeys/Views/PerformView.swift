@@ -5,6 +5,9 @@
 // Hemmeligt:
 //   Hold øverst til højre 1 sek.   → ud af Perform (også fra hjemmeskærmen). Zonen = et app-ikon i hjørnet.
 //   3 tryk på et tomt sted på hjemmeskærmen → lås igen
+// Med ClockPlus slået til (LockSettings.clock):
+//   Dobbelttryk på uret            → det ruller synligt til den rigtige tid
+//   Hold på uret ½ sek.            → skærmen er et usynligt tastatur i 8 sek. (TTMM)
 import SwiftUI
 import UIKit
 
@@ -23,20 +26,21 @@ struct PerformView: View {
     @State private var shakes: CGFloat = 0
     @State private var busy = false
     @State private var homeIn: CGFloat = 0
+    /// Cifre på det usynlige tastatur (nil = lukket)
+    @State private var padDigits: String?
+    @State private var padRound = 0
 
     private var s: LockSettings { lock.s }
 
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let ins = geo.safeAreaInsets
             ZStack {
                 Color.black
-                background(size)
+                LockBackground(lock: lock, size: size, p: p)
 
                 if phase != .home || homeIn < 1 {
-                    lockContent(size: size, ins: ins)
-                        .offset(y: -p * 70)
+                    lockContent(size: size)
                         .opacity(Double(max(0, 1 - p * 1.6)))
                         .allowsHitTesting(phase == .lock)
 
@@ -58,109 +62,92 @@ struct PerformView: View {
                 }
 
                 if phase != .home {
-                    IslandOverlay(p: p, size: size, pill: s.island)
+                    IslandOverlay(p: p, size: size, pill: s.island, padlock: s.padlock)
                         .allowsHitTesting(false)
                 }
+
+                if s.drawsStatus { status(size) }
+
+                if padDigits != nil { hiddenPad(size) }
 
                 zones(size: size)
             }
             .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
-            .gesture(swipeUp(size), including: phase == .lock ? .all : .subviews)
+            .gesture(swipeUp(size), including: phase == .lock && padDigits == nil ? .all : .subviews)
         }
         .ignoresSafeArea()
-        .statusBarHidden(false)
+        .statusBarHidden(s.drawsStatus)
         .preferredColorScheme(.dark)
     }
 
-    // MARK: Baggrund
+    // MARK: Låseskærmen
 
-    @ViewBuilder
-    private func background(_ size: CGSize) -> some View {
-        ZStack {
-            if let w = lock.wallpaper {
-                Image(uiImage: w).resizable().scaledToFill()
-                    .frame(width: size.width, height: size.height).clipped()
-                if let b = lock.blurred {
-                    Image(uiImage: b).resizable().scaledToFill()
-                        .frame(width: size.width, height: size.height).clipped()
-                        .opacity(Double(p) * s.passcodeBlur)
-                }
-            } else {
-                LinearGradient(colors: [Color(red: 0.05, green: 0.10, blue: 0.28), Color(red: 0.30, green: 0.16, blue: 0.45),
-                                        Color(red: 0.80, green: 0.38, blue: 0.36)], startPoint: .top, endPoint: .bottom)
+    /// Uret og resten glider op og forsvinder, når der stryges. Motivet bliver liggende på baggrunden.
+    private func lockContent(size: CGSize) -> some View {
+        TimelineView(.periodic(from: .now, by: lock.rolling ? 0.04 : 1)) { ctx in
+            let shown = lock.clockDate(ctx.date)
+            ZStack {
+                LockClock(lock: lock, time: lock.timeText(shown), size: size)
+                    .offset(y: -p * 70)
+                LockSubject(lock: lock, size: size)
+                LockExtras(s: s, size: size, date: shown)
+                    .offset(y: -p * 70)
             }
-            Color.black.opacity(s.dim + Double(p) * 0.28)
         }
+        .overlay(alignment: .top) { clockZone(size) }
         .frame(width: size.width, height: size.height)
     }
 
-    // MARK: Låseskærmen
-    // Målt på ægte iOS 26 (iPhone 15 Pro, 393 × 852 pt) og skaleret til skærmen. Statuslinjen er iOS' egen.
-
-    private func lockContent(size: CGSize, ins: EdgeInsets) -> some View {
-        let sx = size.width / 393, sy = size.height / 852
-        return ZStack(alignment: .topLeading) {
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                let c = Calendar.current.dateComponents([.hour, .minute, .weekday, .day, .month], from: ctx.date)
-                let time = LockLogic.time(hour: c.hour ?? 0, minute: c.minute ?? 0, sep: s.clockSep)
-                ZStack(alignment: .topLeading) {
-                    clock(time, size: size, top: (114 + CGFloat(s.clockY)) * sy, height: CGFloat(s.clockSize) * sy)
-                    Text(LockLogic.dateLine(weekday: c.weekday ?? 1, day: c.day ?? 1, month: c.month ?? 1))
-                        .font(.system(size: 22 * sx, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.95))
-                        .shadow(color: .black.opacity(0.12), radius: 6, y: 1)
-                        .fixedSize()
-                        .position(x: size.width / 2, y: 93 * sy)
-                }
-                .frame(width: size.width, height: size.height, alignment: .topLeading)
-            }
-
-            // Kontrolcenter-håndtaget under batteriet
-            Capsule().fill(.white.opacity(0.42))
-                .frame(width: 55 * sx, height: 2.4 * sx)
-                .position(x: 321.5 * sx, y: 45 * sy)
-
-            QuickButton(symbol: "flashlight.off.fill", d: 56 * sx, icon: 25 * sx)
-                .position(x: 75 * sx, y: 773 * sy)
-            QuickButton(symbol: "camera.fill", d: 56 * sx, icon: 23 * sx)
-                .position(x: 318 * sx, y: 773 * sy)
-
-            if !s.footer.isEmpty {
-                Text(s.footer)
-                    .font(.system(size: 13 * sx, weight: .regular))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .fixedSize()
-                    .position(x: size.width / 2, y: 819 * sy)
-            }
+    /// iPhonens egen statuslinje viser den rigtige tid, så med ClockPlus tegnes den
+    private func status(_ size: CGSize) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            FakeStatusBar(left: phase == .home ? lock.timeText(lock.clockDate(ctx.date), sep: ".") : s.carrier,
+                          clock: phase == .home, s: s, size: size)
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
-    /// Uret: glas (sløret, lysnet baggrund i cifrenes form) eller ensfarvet hvid. Højden er cifrenes højde.
+    // MARK: ClockPlus
+
+    /// Usynligt felt over uret: dobbelttryk = rul til rigtig tid, hold = usynligt tastatur
     @ViewBuilder
-    private func clock(_ time: String, size: CGSize, top: CGFloat, height: CGFloat) -> some View {
-        let shape = ClockGlyphs(text: time, font: lock.clockFont(size: 200), color: .white, height: height, rev: lock.fontRev)
-            .frame(height: height)
-            .frame(width: size.width)
-            .padding(.top, top)
-            .frame(width: size.width, height: size.height, alignment: .top)
-        if s.clockGlass, let b = lock.blurred ?? lock.wallpaper {
-            ZStack {
-                Image(uiImage: b).resizable().scaledToFill()
-                    .frame(width: size.width, height: size.height).clipped()
-                    .brightness(0.10)
-                    .saturation(1.2)
-                    .overlay(Color.white.opacity(0.34 * s.clockOpacity))
-                    .mask(shape)
-                shape.opacity(0.08)
-                    .blendMode(.plusLighter)
-            }
-            .shadow(color: .black.opacity(0.12), radius: 10, y: 2)
-        } else {
-            shape.opacity(s.clockOpacity)
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+    private func clockZone(_ size: CGSize) -> some View {
+        if s.clock.on, padDigits == nil {
+            let sy = size.height / 852
+            Color.clear
+                .frame(width: size.width, height: max(80, s.clockSize + 20) * sy)
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture(count: 2).onEnded { lock.rollBack() })
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in if s.clock.pad { openPad() } })
+                .padding(.top, (LockClock.top + s.clockY - 10) * sy)
         }
+    }
+
+    private func openPad() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        padDigits = ""
+        padRound += 1
+        let round = padRound
+        after(8) { if padRound == round { padDigits = nil } }
+    }
+
+    /// Hele skærmen som et 3 × 4-tastatur: 1 2 3 / 4 5 6 / 7 8 9 / fortryd 0 færdig
+    private func hiddenPad(_ size: CGSize) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(SpatialTapGesture().onEnded { v in
+                let col = min(2, max(0, Int(v.location.x / size.width * 3))), row = min(3, max(0, Int(v.location.y / size.height * 4)))
+                guard let d = padDigits else { return }
+                if row == 3, col == 0 { padDigits = nil; return }
+                if row == 3, col == 2 { closePad(d); return }
+                let n = d + (row == 3 ? "0" : String(row * 3 + col + 1))
+                if n.count == 4 { closePad(n) } else { padDigits = n }
+            })
+    }
+
+    private func closePad(_ d: String) {
+        padDigits = nil
+        if lock.setClock(d) { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     }
 
     // MARK: Stryg op
@@ -290,6 +277,8 @@ struct IslandOverlay: View {
     let size: CGSize
     /// Tegn den sorte pille (fra = kun iPhonens egen island; låsen står under den)
     var pill = true
+    /// Vis hængelåsen på låseskærmen
+    var padlock = true
 
     static var hasIsland: Bool {
         let w = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first
@@ -305,7 +294,7 @@ struct IslandOverlay: View {
                 .font(.system(size: 15 * sx, weight: .semibold))
                 .foregroundStyle(.white)
                 .position(x: size.width / 2, y: 66 * sy)
-                .opacity(Double(1 - p))
+                .opacity(padlock ? Double(1 - p) : 0)
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
         } else if Self.hasIsland {
             let x0 = mix(110, 93), x1 = mix(278, 280), y0 = mix(11, 10), y1 = mix(48, 62)
@@ -317,6 +306,7 @@ struct IslandOverlay: View {
                     .resizable().scaledToFit()
                     .frame(width: mix(12, 18) * sx, height: mix(16, 23) * sx)
                     .foregroundStyle(.white.opacity(0.92))
+                    .opacity(padlock ? 1 : Double(p))
                     .position(x: mix(128, 120) * sx, y: mix(30, 36) * sy)
                 Image(systemName: "faceid")
                     .resizable().scaledToFit()
@@ -331,7 +321,7 @@ struct IslandOverlay: View {
                 .font(.system(size: 19 * sx, weight: .semibold))
                 .foregroundStyle(.white)
                 .position(x: size.width / 2, y: 34 * sy)
-                .opacity(Double(1 - p))
+                .opacity(padlock ? Double(1 - p) : 0)
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
         }
     }
@@ -480,77 +470,5 @@ struct QuickButton: View {
             .frame(width: d, height: d)
             .background(Circle().fill(.black.opacity(0.18)))
             .glassCircle()
-    }
-}
-
-// MARK: - Uret (Core Text, så variable akser og den præcise højde virker)
-
-/// Teksten skaleres, så cifrene er præcis `height` høje (glyffernes egne kanter), og centreres vandret.
-struct ClockGlyphs: UIViewRepresentable {
-    let text: String
-    let font: CTFont
-    let color: UIColor
-    var height: CGFloat = 0
-    var rev = 0
-
-    func makeUIView(context: Context) -> GlyphView { GlyphView() }
-
-    func updateUIView(_ v: GlyphView, context: Context) { v.set(text, font, color, height) }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: GlyphView, context: Context) -> CGSize? {
-        uiView.set(text, font, color, height)
-        return uiView.intrinsicContentSize
-    }
-}
-
-final class GlyphView: UIView {
-    private var line: CTLine?
-    private var box: CGRect = .zero
-    private var key = ""
-    private var target: CGFloat = 0
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isOpaque = false
-        backgroundColor = .clear
-        contentMode = .redraw
-        isUserInteractionEnabled = false
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    func set(_ text: String, _ font: CTFont, _ color: UIColor, _ height: CGFloat) {
-        let k = text + "|" + (CTFontCopyPostScriptName(font) as String) + "|\(CTFontGetSize(font))|\(ObjectIdentifier(font).hashValue)|\(color)|\(height)"
-        guard k != key else { return }
-        key = k
-        target = height
-        let attrs: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color.cgColor,
-        ]
-        let l = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs))
-        line = l
-        box = CTLineGetBoundsWithOptions(l, .useGlyphPathBounds)
-        invalidateIntrinsicContentSize()
-        setNeedsDisplay()
-    }
-
-    private var scale: CGFloat { target > 0 && box.height > 0 ? target / box.height : 1 }
-
-    override var intrinsicContentSize: CGSize {
-        CGSize(width: ceil(box.width * scale) + 4, height: ceil(box.height * scale) + (target > 0 ? 0 : 4))
-    }
-
-    override func draw(_ rect: CGRect) {
-        guard let line, let ctx = UIGraphicsGetCurrentContext() else { return }
-        let k = scale
-        ctx.textMatrix = .identity
-        ctx.translateBy(x: 0, y: bounds.height)
-        ctx.scaleBy(x: 1, y: -1)
-        // glyfferne midt i visningen, skaleret til højden
-        ctx.translateBy(x: (bounds.width - box.width * k) / 2, y: (bounds.height - box.height * k) / 2)
-        ctx.scaleBy(x: k, y: k)
-        ctx.textPosition = CGPoint(x: -box.minX, y: -box.minY)
-        CTLineDraw(line, ctx)
     }
 }
