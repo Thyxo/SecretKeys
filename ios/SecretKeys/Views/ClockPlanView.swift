@@ -64,7 +64,7 @@ struct ClockPlanSections: View {
         Section {
             Toggle("Rul til rigtig tid", isOn: $plan.roll)
             if plan.roll {
-                ValueSlider(title: "Ruller på", value: $plan.rollSecs, range: 1...10, step: 0.5, text: String(format: "%.1f sek.", plan.rollSecs).replacingOccurrences(of: ".0 ", with: " ").replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: "sek,", with: "sek."))
+                ValueSlider(title: "Ruller på", value: $plan.rollSecs, range: 1...10, step: 0.5, text: plan.rollSecs.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "da_DK"))) + " sek.")
             }
             if place == .lock { Toggle("Usynligt tastatur", isOn: $plan.pad) }
         } footer: {

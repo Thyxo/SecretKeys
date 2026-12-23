@@ -351,7 +351,7 @@ struct LockEditor: View {
                 if startY == nil { startY = lock.s.clockY }
                 var y = (startY ?? 0) + Double(v.translation.height / sy)
                 if abs(y) < 5 { y = 0 }         // klikker på plads, hvor iOS har det
-                y = max(0, min(Self.lowest - LockClock.top - lock.s.clockSize, y))
+                y = max(min(0, startY ?? 0), min(Self.lowest - LockClock.top - lock.s.clockSize, y))
                 if y == 0, lock.s.clockY != 0 { UISelectionFeedbackGenerator().selectionChanged() }
                 lock.s.clockY = y.rounded()
             }
