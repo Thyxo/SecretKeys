@@ -16,8 +16,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
-    timeout-minutes: 30
+    # Intel: arm-maskinerne (macos-latest) havde timelang kø 23-12-2026. Bygger de samme arm64-apps.
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
@@ -44,7 +45,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/Homebrew
-          key: brew-xcodegen-${{ runner.os }}
+          key: brew-xcodegen-${{ runner.os }}-${{ runner.arch }}
 
       - name: XcodeGen
         run: |
