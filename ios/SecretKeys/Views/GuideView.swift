@@ -56,6 +56,10 @@ struct GuideView: View {
                          detail: "Klokken går forud, viser din forudsigelse eller det klokkeslæt, tilskueren skriver.")
                 RowLabel("Tilbage til rigtig tid", icon: "clock.fill", color: .blue,
                          detail: "Dobbelttryk på uret: det tæller synligt på plads. Hold på uret = usynligt tastatur (1437 = 14.37).")
+                RowLabel("Notifikationer", icon: "bell.badge.fill", color: .red,
+                         detail: "Klokke-knappen i editoren. Flet ordet, koden eller sangen ind, så er notifikationen afsløringen.")
+                RowLabel("Flere låseskærme", icon: "square.on.square", color: .blue,
+                         detail: "Låseskærm → Ny. Tryk på en for at bruge den, hold på den for at omdøbe eller slette.")
                 RowLabel("Koden", icon: "circle.grid.3x3.fill", color: .gray,
                          detail: "Stryg op og tast. Hvert ciffer går live til uret og Peek.")
                 RowLabel("Oplåsning", icon: "lock.open.fill", color: .green,
@@ -82,7 +86,7 @@ struct GuideView: View {
                 RowLabel("Flere peeks", icon: "eye.fill", color: .blue,
                          detail: "Tryk + og vælg ord, kode, sang, Noter+ og mere. Så mange du vil på samme skive.")
                 RowLabel("ClockPlus på uret", icon: "clock.arrow.2.circlepath", color: .orange,
-                         detail: "Egen skive → tryk på klokkeslættet → Indhold → ClockPlus. Dobbelttryk på skiven ruller til rigtig tid.")
+                         detail: "Egen skive → tryk på klokkeslættet → Indhold → ClockPlus. \"Som telefon\" viser låseskærmens tid. Dobbelttryk på skiven ruller til rigtig tid.")
                 RowLabel("Placér", icon: "arrow.up.and.down.and.arrow.left.and.right", color: .gray,
                          detail: "Træk på skiven, eller brug pilene. Pilene kan stoppe ved linjerne. Tryk igen = laget under.")
                 RowLabel("Grupper", icon: "link", color: .teal,
