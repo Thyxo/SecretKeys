@@ -11,15 +11,15 @@ struct LockEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     enum Panel: String, Identifiable {
-        case font, date, top, footer, clock, tune
+        case font, date, top, footer, clock, tune, notes
         var id: String { rawValue }
         var height: CGFloat {
             switch self {
             case .font: return 390
             case .top: return 400
-            case .clock, .tune: return 480
+            case .clock, .tune, .notes: return 480
             case .date: return 250
-            case .footer: return 180
+            case .footer: return 230
             }
         }
     }
@@ -42,19 +42,24 @@ struct LockEditor: View {
             let size = g.size
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 let shown = lock.clockDate(ctx.date)
+                let notes = lock.previewNotes(ctx.date).filter { !$0.note.old }
+                let cards = !notes.isEmpty && lock.s.noteStyle != "count"
                 ZStack(alignment: .topLeading) {
-                    LockBackground(lock: lock, size: size)
+                    LockBackground(lock: lock, size: size, shade: cards ? 1 : 0)
                         .contentShape(Rectangle())
                         .gesture(pan(size))
                         .simultaneousGesture(zoom(size))
-                    LockClock(lock: lock, time: lock.timeText(shown), size: size).allowsHitTesting(false)
-                    LockSubject(lock: lock, size: size)
-                    LockExtras(s: lock.s, size: size, date: shown, buttons: false).allowsHitTesting(false)
+                    LockClock(lock: lock, time: lock.timeText(shown), size: size, shade: cards ? 1 : 0).allowsHitTesting(false)
+                    LockSubject(lock: lock, size: size, shade: cards ? 1 : 0)
+                    LockExtras(s: lock.s, size: size, date: shown, buttons: false, count: notes.isEmpty || cards ? "" : LockNotes.countText(notes))
+                        .allowsHitTesting(false)
                     IslandOverlay(p: 0, size: size, pill: lock.s.island, padlock: lock.s.padlock).allowsHitTesting(false)
                     frames(size)
+                    if cards { noteCards(notes, size) }
                     tools(size)
                 }
                 .frame(width: size.width, height: size.height)
+                .coordinateSpace(name: NoteLayout.space)
             }
         }
         .ignoresSafeArea()
@@ -89,7 +94,10 @@ struct LockEditor: View {
         // Et åbent ark skal være væk først, ellers er det kun arket, der lukker
         let wait = panel != nil
         panel = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + (wait ? 0.45 : 0)) { dismiss() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (wait ? 0.45 : 0)) {
+            lock.screens.keep()
+            dismiss()
+        }
     }
 
     private func cancel() {
@@ -185,6 +193,23 @@ struct LockEditor: View {
         .accessibilityLabel("Tekst nederst")
     }
 
+    /// Kortene står over værktøjerne, mens der redigeres. På låseskærmen står de 68 pt længere nede.
+    private func noteCards(_ notes: [ShownNote], _ size: CGSize) -> some View {
+        NoteStack(lock: lock, notes: notes, size: size, stacked: lock.s.noteStyle == "stack", bottom: 655)
+            .allowsHitTesting(false)
+            .overlay(alignment: .top) {
+                let sy = size.height / 852
+                let h = min(NoteLayout.most, lock.s.noteStyle == "stack" ? NoteLayout.height(notes[0]) + 16 : notes.reduce(-NoteLayout.gap) { $0 + NoteLayout.height($1) + NoteLayout.gap }) * sy
+                Button { panel = .notes } label: {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(line, lineWidth: 3).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(width: size.width - 20, height: h + 10)
+                .padding(.top, 655 * sy - h - 5)
+                .accessibilityLabel("Notifikationer")
+            }
+    }
+
     /// Håndtaget i urets nederste højre hjørne
     private func handle(_ k: CGFloat) -> some View {
         let arc = Path { p in
@@ -247,7 +272,7 @@ struct LockEditor: View {
         pill("Annuller", action: cancel).position(x: 68 * sx, y: 30 * sy)
         pill("OK", action: close).position(x: 325 * sx, y: 30 * sy)
 
-        HStack(spacing: 14) {
+        HStack(spacing: 11) {
             PhotosPicker(selection: $photo, matching: .images, photoLibrary: .shared()) {
                 Group {
                     if let w = lock.wallpaper { Image(uiImage: w).resizable().scaledToFill() } else { Image(systemName: "photo.badge.plus").font(.title2) }
@@ -272,6 +297,15 @@ struct LockEditor: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("ClockPlus, " + lock.s.clock.summary)
+            Button { panel = .notes } label: {
+                Image(systemName: lock.s.notesOn ? "bell.badge.fill" : "bell")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(lock.s.notesOn ? Color.black : .white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(lock.s.notesOn ? Color.white : Color.black.opacity(0.4)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Notifikationer")
             if lock.wallpaper != nil {
                 Button(action: toggleDepth) {
                     Group {
@@ -398,6 +432,7 @@ struct LockEditor: View {
         switch p {
         case .font: FontPanel(lock: lock)
         case .clock: NavigationStack { LockClockPlusForm(lock: lock) }
+        case .notes: NavigationStack { LockNotesForm(lock: lock) }
         case .date:
             page("Dato") {
                 Section {
@@ -412,7 +447,10 @@ struct LockEditor: View {
             }
         case .footer:
             page("Tekst nederst") {
-                Section { TextField("Fx dit navn", text: $lock.s.footer) }
+                Section { 
+                    TextField("Fx dit navn", text: $lock.s.footer)
+                    Toggle("Hjemmestreg", isOn: $lock.s.homeBar)
+                }
             }
         case .top:
             page("Øverst") {
@@ -597,7 +635,11 @@ private struct TunePanel: View {
                         Text("10:47").tag(":")
                     }
                     .pickerStyle(.segmented)
-                    if LockClock.hasLiquid, lock.s.clockGlass { Toggle("Ægte Liquid Glass", isOn: $lock.s.clockLiquid) }
+                    if lock.s.clockGlass {
+                        Toggle("Lyset følger telefonen", isOn: $lock.s.clockShine)
+                        ValueSlider(title: "Runde hjørner", value: $lock.s.clockRound, range: 0...8, step: 0.2,
+                                    text: lock.s.clockRound.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "da_DK"))) + " pt")
+                    }
                     ValueSlider(title: "Højde", value: $lock.s.clockSize, range: 70...360, step: 1, text: "\(Int(lock.s.clockSize)) pt")
                     ValueSlider(title: "Strækning", value: $lock.s.clockHeight, range: 100...500, step: 5, text: "\(Int(lock.s.clockHeight))")
                     ValueSlider(title: "Bredde", value: $lock.s.clockWidth, range: 30...150, step: 1, text: "\(Int(lock.s.clockWidth))")

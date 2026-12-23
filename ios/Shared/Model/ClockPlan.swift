@@ -7,7 +7,8 @@ import Foundation
 /// Hvad performeren har valgt
 struct ClockPlan: Codable, Equatable {
     var on = false
-    /// "offset" = minutter frem eller tilbage, "fixed" = et bestemt klokkeslæt, "typed" = det, tilskueren skriver
+    /// "offset" = minutter frem eller tilbage, "fixed" = et bestemt klokkeslæt, "typed" = det, tilskueren skriver,
+    /// "lock" = det samme som den falske låseskærm (kun urskiver)
     var kind = "offset"
     var offsetMin = 5
     /// Minutter efter midnat
@@ -53,8 +54,9 @@ struct ClockPlan: Codable, Equatable {
     /// Skift slags. Et bestemt klokkeslæt står stille, et forskudt ur går videre, til du vælger andet.
     mutating func setKind(_ k: String) {
         guard k != kind else { return }
-        if k == "offset", behavior == "freeze" { behavior = "keep" }
-        if k != "offset", kind == "offset" { behavior = "freeze" }
+        let still = ["fixed", "typed"]
+        if !still.contains(k), behavior == "freeze" { behavior = "keep" }
+        if still.contains(k), !still.contains(kind) { behavior = "freeze" }
         kind = k
     }
 
@@ -67,6 +69,7 @@ struct ClockPlan: Codable, Equatable {
         switch kind {
         case "fixed": return "Viser " + ClockTime.text(fixed)
         case "typed": return "Fra tilskueren"
+        case "lock": return "Følger låseskærmen"
         default: return offsetMin == 0 ? "Rigtig tid" : (offsetMin > 0 ? "+" : "−") + "\(abs(offsetMin)) min"
         }
     }
@@ -131,6 +134,22 @@ struct ClockAnchor: Equatable {
 
     static let minute = 60_000.0
 
+    /// Relæ-feltet `lockClock`: {on, at, t0, offset, behavior, dur}. Uret regner selv tiden ud af det.
+    static func patch(_ a: ClockAnchor?, now: Double) -> [String: Any] {
+        var o: [String: Any] = ["on": a != nil, "at": now]
+        if let a { o["t0"] = a.t0; o["offset"] = a.offset; o["behavior"] = a.behavior; o["dur"] = a.dur }
+        return ["lockClock": o]
+    }
+
+    /// Så længe gælder låseskærmens tid, hvis appen er lukket uden at sige farvel
+    static let lockMaxAge = 3 * 60 * minute
+
+    static func read(_ st: [String: Any], now: Double) -> ClockAnchor? {
+        guard let o = st["lockClock"] as? [String: Any], o["on"] as? Bool ?? false, let at = RelayCodec.num(o["at"]), now - at < lockMaxAge,
+              let t0 = RelayCodec.num(o["t0"]), let offset = RelayCodec.num(o["offset"]) else { return nil }
+        return ClockAnchor(t0: t0, offset: offset, behavior: o["behavior"] as? String ?? "keep", dur: RelayCodec.num(o["dur"]) ?? 0)
+    }
+
     private static func floorMinute(_ t: Double) -> Double { (t / minute).rounded(.down) * minute }
 
     /// Det viste klokkeslæt
@@ -159,6 +178,8 @@ struct ClockRun: Equatable {
     var typed: ClockTyped?
     /// Sat undervejs: rul til rigtig tid eller det usynlige tastatur. Gælder, til tilskueren skriver noget nyere.
     var override: ClockAnchor?
+    /// Låseskærmens tid fra relæet (plan.kind == "lock")
+    var follow: ClockAnchor?
 
     /// Så gammelt må tilskuerens klokkeslæt være, når Perform begynder
     static let typedBefore = 30 * ClockAnchor.minute
@@ -175,6 +196,8 @@ struct ClockRun: Equatable {
             if let t = typed, t.at >= begin - Self.typedBefore {
                 base = ClockRun.fixed(t.minutes, at: max(begin, t.at), behavior: plan.behavior, dur: dur, calendar: calendar)
             }
+        case "lock":
+            base = follow
         default:
             base = ClockAnchor(t0: begin, offset: Double(plan.offsetMin) * ClockAnchor.minute, behavior: plan.behavior, dur: dur)
         }

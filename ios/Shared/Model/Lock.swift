@@ -68,7 +68,7 @@ struct LockSettings: Codable, Equatable {
     var clock = ClockPlan()
     /// Urets farve, "" = automatisk (hvid)
     var clockColor = ""
-    /// Glasset er iOS 26's eget Liquid Glass (fra = tegnet glas)
+    /// Bruges ikke mere (2.3: valg mellem to slags glas). Læses kun, så gamle filer passer.
     var clockLiquid = true
     /// Motivet i billedet står foran uret
     var depth = false
@@ -88,6 +88,20 @@ struct LockSettings: Codable, Equatable {
     /// Batteriet i den tegnede statuslinje viser tallet
     var batteryNumber = true
 
+    // Glasset i uret, notifikationer og stregen nederst (2.4)
+    /// Så meget runder glasset cifrenes hjørner (pt). Målt på iOS 26: 2,8.
+    var clockRound = 2.8
+    /// Lysstriben i glasset følger, hvordan telefonen holdes
+    var clockShine = true
+    /// Hjemmestregen nederst
+    var homeBar = true
+    var notesOn = false
+    var notes: [LockNote] = []
+    /// "list", "stack" eller "count" (iPhonens Vis som)
+    var noteStyle = "list"
+    /// Telefonen vibrerer, når en notifikation kommer
+    var noteBuzz = true
+
     init() {}
 
     enum K: String, CodingKey {
@@ -96,6 +110,7 @@ struct LockSettings: Codable, Equatable {
         case dim, passcodeBlur, watchFace, footer, layout
         case island, badges, badgeSource, badgeFixed, badgeCells, badgeDX, badgeDY, badgeScale
         case clock, clockColor, clockLiquid, depth, wallZoom, wallX, wallY, dateMode, dateText, leftButton, rightButton, padlock, grabber, batteryNumber
+        case clockRound, clockShine, homeBar, notesOn, notes, noteStyle, noteBuzz
     }
 
     init(from decoder: Decoder) throws {
@@ -148,6 +163,13 @@ struct LockSettings: Codable, Equatable {
         padlock = v(.padlock, d.padlock)
         grabber = v(.grabber, d.grabber)
         batteryNumber = v(.batteryNumber, d.batteryNumber)
+        clockRound = v(.clockRound, d.clockRound)
+        clockShine = v(.clockShine, d.clockShine)
+        homeBar = v(.homeBar, d.homeBar)
+        notesOn = v(.notesOn, d.notesOn)
+        notes = v(.notes, d.notes)
+        noteStyle = v(.noteStyle, d.noteStyle)
+        noteBuzz = v(.noteBuzz, d.noteBuzz)
         if layout < 2 {
             // 1.7.0 havde forkerte mål: ur og overskrift følger nu den ægte låseskærm
             clockSize = d.clockSize; clockWeight = d.clockWeight; clockHeight = d.clockHeight
@@ -205,6 +227,25 @@ struct LockSettings: Codable, Equatable {
         try c.encode(padlock, forKey: .padlock)
         try c.encode(grabber, forKey: .grabber)
         try c.encode(batteryNumber, forKey: .batteryNumber)
+        try c.encode(clockRound, forKey: .clockRound)
+        try c.encode(clockShine, forKey: .clockShine)
+        try c.encode(homeBar, forKey: .homeBar)
+        try c.encode(notesOn, forKey: .notesOn)
+        try c.encode(notes, forKey: .notes)
+        try c.encode(noteStyle, forKey: .noteStyle)
+        try c.encode(noteBuzz, forKey: .noteBuzz)
+    }
+
+    /// En anden gemt låseskærm: udseende, ClockPlus og notifikationer skifter.
+    /// Koden, oplåsningen og de røde tal hører til showet og bliver.
+    func wearing(_ look: LockSettings) -> LockSettings {
+        var n = look
+        n.codeLength = codeLength; n.unlock = unlock; n.fixedCode = fixedCode; n.unlockAttempt = unlockAttempt
+        n.convert = convert; n.sendLive = sendLive; n.showHome = showHome; n.title = title; n.faceIDText = faceIDText
+        n.watchFace = watchFace; n.carrier = carrier; n.batteryNumber = batteryNumber
+        n.badges = badges; n.badgeSource = badgeSource; n.badgeFixed = badgeFixed; n.badgeCells = badgeCells
+        n.badgeDX = badgeDX; n.badgeDY = badgeDY; n.badgeScale = badgeScale
+        return n
     }
 
     /// Med ClockPlus tegnes statuslinjen, for iPhonens egen viser den rigtige tid

@@ -7,13 +7,16 @@ import Vision
 @MainActor
 final class LockModel: ObservableObject {
     @Published var s: LockSettings { didSet { if s != oldValue { save(); refreshBadges() } } }
-    @Published private(set) var wallpaper: UIImage? { didSet { blurred = wallpaper.flatMap(Self.blur); cutout = nil } }
+    @Published private(set) var wallpaper: UIImage? { didSet { makeBlurs(); cutout = nil } }
     /// Baggrunden sløret (bag kode-skærmen), regnet én gang
     @Published private(set) var blurred: UIImage?
     /// Motivet fritlagt (Dybde)
     @Published private(set) var cutout: UIImage?
+    /// Baggrunden (eller farverne uden baggrund), som glasset ser den, og en let sløret kopi til notifikationernes glas
+    private(set) var backdrop = LockModel.plain
+    private(set) var noteBackdrop = LockModel.plain
     /// ClockPlus i denne Perform
-    @Published private(set) var run = ClockRun()
+    @Published private(set) var run = ClockRun() { didSet { if run != oldValue { tellClock() } } }
     /// Uret ruller synligt lige nu
     @Published private(set) var rolling = false
     @Published private(set) var fonts: Set<String> = LockFonts.installed()
@@ -22,9 +25,15 @@ final class LockModel: ObservableObject {
     @Published private(set) var badgeNumber = ""
     /// Sidste kode tastet på låseskærmen i denne Perform
     private var lastCode: String?
+    private var lastCodeAt = 0.0
+    private var lastCodeOwn = false
+    /// Dobbelttryk på datoen (notifikationer, der kommer "Når du trykker")
+    @Published private var tapAt = 0.0
+    private var toldClock: ClockAnchor?
     /// Ændres når skrifterne er hentet ind (uret tegnes igen)
     @Published private(set) var fontRev = 0
     let home = HomeStore()
+    private(set) lazy var screens = LockScreens(self)
 
     private static let key = "secretkeys.lock.v1"
     private let relay = KeysRelay()
@@ -42,14 +51,37 @@ final class LockModel: ObservableObject {
             s = LockSettings()
         }
         wallpaper = UIImage(contentsOfFile: Self.wallpaperURL.path)
-        blurred = wallpaper.flatMap(Self.blur)
+        makeBlurs()
+        cleanNoteImages()
         if s.depth { Task { await makeCutout() } }
     }
 
+    private func makeBlurs() {
+        blurred = wallpaper.flatMap { Self.blur($0) }
+        backdrop = wallpaper ?? Self.plain
+        // 3,4 pt på skærmen
+        noteBackdrop = wallpaper.flatMap { w in
+            let k = max(393 / w.size.width, 852 / w.size.height)
+            return Self.blur(w, radius: 3.4 / k * w.scale)
+        } ?? backdrop
+    }
+
+    /// Farverne, når der ikke er valgt en baggrund (samme som LockBackground)
+    static let plain: UIImage = {
+        let f = UIGraphicsImageRendererFormat.default()
+        f.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 393, height: 852), format: f).image { c in
+            let colors = [UIColor(red: 0.05, green: 0.10, blue: 0.28, alpha: 1), UIColor(red: 0.30, green: 0.16, blue: 0.45, alpha: 1), UIColor(red: 0.80, green: 0.38, blue: 0.36, alpha: 1)]
+            if let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors.map(\.cgColor) as CFArray, locations: [0, 0.5, 1]) {
+                c.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 852), options: [])
+            }
+        }
+    }()
+
     /// Sløring som iOS bag kode-skærmen (radius efter billedets størrelse)
-    static func blur(_ img: UIImage) -> UIImage? {
+    static func blur(_ img: UIImage, radius: CGFloat? = nil) -> UIImage? {
         guard let ci = CIImage(image: img) else { return nil }
-        let r = max(img.size.width, img.size.height) * img.scale / 45
+        let r = radius ?? max(img.size.width, img.size.height) * img.scale / 45
         guard let f = CIFilter(name: "CIGaussianBlur") else { return nil }
         f.setValue(ci.clampedToExtent(), forKey: kCIInputImageKey)
         f.setValue(r, forKey: kCIInputRadiusKey)
@@ -164,6 +196,21 @@ final class LockModel: ObservableObject {
         path(text, font: s.font, weight: s.clockWeight, stretch: s.clockHeight, width: s.clockWidth)
     }
 
+    /// Det lave ur over mange notifikationer: 95 pt højt og højst 308 pt bredt (målt)
+    private static let compactHeight = 95.0, compactWidth = 308.0
+
+    /// Cifrene, og hvor de står (målte pt)
+    func clockFace(_ text: String, compact: Bool = false) -> (path: CGPath, key: String, top: Double, height: Double) {
+        let y = LockClock.top + s.clockY
+        guard compact, s.clockSize > Self.compactHeight else {
+            return (clockPath(text), "\(text)|\(s.font)|\(s.clockWeight)|\(s.clockHeight)|\(s.clockWidth)|\(fontRev)", y, s.clockSize)
+        }
+        let p = path(text, font: s.font, weight: s.clockWeight, stretch: 100, width: s.clockWidth)
+        let one = Double(path("16.39", font: s.font, weight: s.clockWeight, stretch: 100, width: s.clockWidth).boundingBoxOfPath.width)
+        let h = one > 0 ? min(Self.compactHeight, Self.compactWidth / one) : Self.compactHeight
+        return (p, "\(text)|\(s.font)|\(s.clockWeight)|100|\(s.clockWidth)|\(fontRev)", LockClock.top, h)
+    }
+
     /// Prøven i skriftvælgeren
     func samplePath(_ font: String) -> CGPath { path("12", font: font, weight: 600, stretch: 100, width: 100) }
 
@@ -204,6 +251,7 @@ final class LockModel: ObservableObject {
         let d = LockSettings()
         var n = s
         n.clockSize = d.clockSize; n.clockWeight = d.clockWeight; n.clockHeight = d.clockHeight; n.clockWidth = d.clockWidth
+        n.clockRound = d.clockRound; n.clockShine = d.clockShine
         n.clockY = d.clockY; n.clockOpacity = d.clockOpacity; n.clockColor = d.clockColor; n.clockGlass = d.clockGlass
         s = n
     }
@@ -247,6 +295,103 @@ final class LockModel: ObservableObject {
         if let t = ClockTyped.find(UrPeek.read(st), source: s.clock.source), t.at > (run.typed?.at ?? 0) { run.typed = t }
     }
 
+    /// Fortæl uret, hvad klokken er på låseskærmen (relæ-feltet `lockClock`)
+    private func tellClock(force: Bool = false) {
+        guard performing || force else { return }
+        let a = performing ? run.anchor(RelayCodec.nowMs()) : nil
+        guard force || a != toldClock else { return }
+        toldClock = a
+        relay.send(ClockAnchor.patch(a, now: RelayCodec.nowMs()))
+    }
+
+    // MARK: Notifikationer
+
+    /// Notifikationerne på låseskærmen lige nu (Perform)
+    func shownNotes(_ now: Date) -> [ShownNote] {
+        guard s.notesOn, !s.notes.isEmpty else { return [] }
+        let ms = now.timeIntervalSince1970 * 1000
+        var p = UrPeek.read(typedState, now: ms)
+        // Koden kommer direkte, også uden net. En kode fra et tidligere show i rummet tæller ikke.
+        p.code = lastCode ?? ""
+        p.codeText = LockConvert.text(p.code, mode: s.convert)
+        p.codeAt = lastCodeAt
+        p.codeOwn = lastCodeOwn
+        return LockNotes.shown(s.notes, LockNotes.Context(start: performStarted, now: ms, shown: clockDate(now).timeIntervalSince1970 * 1000, peek: p,
+                                                          codeAt: lastCodeAt, tapAt: tapAt))
+    }
+
+    /// Alle notifikationer med prøveord (editor og forhåndsvisning)
+    func previewNotes(_ now: Date) -> [ShownNote] {
+        guard s.notesOn, !s.notes.isEmpty else { return [] }
+        let ms = now.timeIntervalSince1970 * 1000
+        return LockNotes.shown(s.notes, LockNotes.Context(start: ms, now: ms, shown: clockDate(now).timeIntervalSince1970 * 1000, peek: FaceInput.sample(now: now), preview: true))
+    }
+
+    /// Én notifikation med prøveord
+    func preview(_ n: LockNote, _ now: Date) -> ShownNote {
+        let ms = now.timeIntervalSince1970 * 1000
+        return LockNotes.shown([n], LockNotes.Context(start: ms, now: ms, shown: ms, peek: FaceInput.sample(now: now), preview: true)).first
+            ?? ShownNote(note: n, title: n.title, subtitle: n.subtitle, text: n.text, time: n.time, at: ms)
+    }
+
+    /// Dobbelttryk på datoen. true = der ligger noget og venter på trykket.
+    func tapNotes() -> Bool {
+        guard s.notesOn, s.notes.contains(where: { $0.when == "tap" }) else { return false }
+        tapAt = RelayCodec.nowMs()
+        return true
+    }
+
+    static var noteDir: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LockNotes", isDirectory: true)
+    }
+
+    private static let noteCache = NSCache<NSString, UIImage>()
+
+    /// Et billede til en notifikation ("img:navn" eller "navn")
+    func noteImage(_ name: String) -> UIImage? {
+        let n = name.hasPrefix("img:") ? String(name.dropFirst(4)) : name
+        guard !n.isEmpty, !n.contains("/"), !n.hasPrefix("app:") else { return nil }
+        if let i = Self.noteCache.object(forKey: n as NSString) { return i }
+        guard let i = UIImage(contentsOfFile: Self.noteDir.appendingPathComponent(n + ".png").path) else { return nil }
+        Self.noteCache.setObject(i, forKey: n as NSString)
+        return i
+    }
+
+    /// Gem et billede beskåret til et kvadrat. Svaret er navnet.
+    func saveNoteImage(_ img: UIImage) -> String? {
+        let f = UIGraphicsImageRendererFormat.default()
+        f.scale = 1
+        let side = 180.0, k = side / max(1, min(img.size.width, img.size.height)), w = img.size.width * k, h = img.size.height * k
+        let png = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: f).pngData { _ in
+            img.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
+        }
+        try? FileManager.default.createDirectory(at: Self.noteDir, withIntermediateDirectories: true)
+        let name = LockNote.newID()
+        guard (try? png.write(to: Self.noteDir.appendingPathComponent(name + ".png"))) != nil else { return nil }
+        return name
+    }
+
+    /// Slet billeder, ingen gemt låseskærm bruger mere (ved start, så Fortryd stadig virker)
+    private func cleanNoteImages() {
+        let used = Set((s.notes + LockScreens.load().items.flatMap(\.s.notes)).flatMap(\.images))
+        for u in (try? FileManager.default.contentsOfDirectory(at: Self.noteDir, includingPropertiesForKeys: nil)) ?? []
+            where !used.contains(u.deletingPathExtension().lastPathComponent) { try? FileManager.default.removeItem(at: u) }
+    }
+
+    // MARK: Flere låseskærme
+
+    /// Læg en gemt låseskærm på. Koden, oplåsningen og de røde tal bliver, som de er.
+    func wear(_ look: LockSettings, wallpaper img: UIImage?) {
+        if let img {
+            if let jpg = img.jpegData(compressionQuality: 0.95) { try? jpg.write(to: Self.wallpaperURL) }
+            wallpaper = img
+        } else {
+            removeWallpaper()
+        }
+        s = s.wearing(look)
+        if s.depth { Task { await makeCutout() } }
+    }
+
     // MARK: Perform
 
     func startPerform(relay r: String, room: String) {
@@ -259,8 +404,12 @@ final class LockModel: ObservableObject {
         prev = nil
         tried = []
         lastCode = nil
+        lastCodeAt = 0
+        lastCodeOwn = false
+        tapAt = 0
         if s.unlock == "typed" || (s.badges && s.badgeSource == "typed")
-            || (s.clock.on && s.clock.kind == "typed" && s.clock.source != "code") {
+            || (s.clock.on && s.clock.kind == "typed" && s.clock.source != "code")
+            || (s.notesOn && s.notes.contains { $0.when == "typed" || !LockNotes.used($0).isEmpty }) {
             relay.onState = { [weak self] st in MainActor.assumeIsolated { self?.typedState = st; self?.refreshBadges(); self?.refreshTyped() } }
             relay.fetchState { [weak self] st in
                 MainActor.assumeIsolated {
@@ -271,6 +420,7 @@ final class LockModel: ObservableObject {
         }
         refreshBadges()
         performing = true
+        tellClock(force: true)
         UIApplication.shared.isIdleTimerDisabled = true
     }
 
@@ -278,6 +428,7 @@ final class LockModel: ObservableObject {
         relay.stop()
         relay.onState = nil
         performing = false
+        tellClock(force: true)
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -298,6 +449,8 @@ final class LockModel: ObservableObject {
         refreshBadges()
         // Din egen kode er ikke et klokkeslæt fra tilskueren
         let own = ok && s.unlock == "fixed"
+        lastCodeAt = RelayCodec.nowMs()
+        lastCodeOwn = own
         if !own, s.clock.on, s.clock.kind == "typed", ["any", "code"].contains(s.clock.source), let m = ClockTime.digits(code) {
             run.typed = ClockTyped(minutes: m, at: RelayCodec.nowMs())
         }

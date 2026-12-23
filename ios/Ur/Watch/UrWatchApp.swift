@@ -159,6 +159,16 @@ final class WatchModel: NSObject, ObservableObject {
         let shown = p.cleared(before: clearedAt)
         if shown != peek { peek = shown }
         findClock()
+        followRoll(p.lockClock)
+    }
+
+    /// Ruller klokken på telefonen, skal skiven tegnes lige så tit
+    private func followRoll(_ a: ClockAnchor?) {
+        guard let a, a.behavior == "roll", !rolling, performing, let d = faces.design(face), d.usesClock, d.clock.kind == "lock" else { return }
+        let left = (a.t0 + a.dur - UrPoller.nowMs()) / 1000
+        guard left > 0, left < 60 else { return }
+        rolling = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + left + 0.15) { self.rolling = false }
     }
 
     /// Det nyeste klokkeslæt fra tilskueren. Huskes, selvom de skriver noget andet bagefter.

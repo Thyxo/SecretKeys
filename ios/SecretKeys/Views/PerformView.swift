@@ -5,9 +5,11 @@
 // Hemmeligt:
 //   Hold øverst til højre 1 sek.   → ud af Perform (også fra hjemmeskærmen). Zonen = et app-ikon i hjørnet.
 //   3 tryk på et tomt sted på hjemmeskærmen → lås igen
+//   Dobbelttryk på datoen          → notifikationen, der venter på trykket, kommer
 // Med ClockPlus slået til (LockSettings.clock):
 //   Dobbelttryk på uret            → det ruller synligt til den rigtige tid
 //   Hold på uret ½ sek.            → skærmen er et usynligt tastatur i 8 sek. (TTMM)
+import AudioToolbox
 import SwiftUI
 import UIKit
 
@@ -20,7 +22,6 @@ struct PerformView: View {
     @State private var phase: Phase = .lock
     /// 0 = låseskærm, 1 = kode-skærm (følger fingeren)
     @State private var p: CGFloat = 0
-    @State private var dragging = false
     @State private var code = ""
     @State private var attempt = 1
     @State private var shakes: CGFloat = 0
@@ -30,6 +31,14 @@ struct PerformView: View {
     @State private var padDigits: String?
     @State private var padRound = 0
 
+    /// Fingeren er på vej op. Falder tilbage til false, også når iOS afbryder grebet (man går ud af appen).
+    @GestureState private var pulling = false
+    // Notifikationer
+    /// Notifikationscenter er åbent (0–1, animeres)
+    @State private var open: CGFloat = 0
+    /// Stakken eller antallet er foldet ud
+    @State private var unfolded = false
+
     private var s: LockSettings { lock.s }
 
     var body: some View {
@@ -37,11 +46,10 @@ struct PerformView: View {
             let size = geo.size
             ZStack {
                 Color.black
-                LockBackground(lock: lock, size: size, p: p)
+                if phase == .home, homeIn >= 1 { LockBackground(lock: lock, size: size, p: p) }
 
                 if phase != .home || homeIn < 1 {
                     lockContent(size: size)
-                        .opacity(Double(max(0, 1 - p * 1.6)))
                         .allowsHitTesting(phase == .lock)
 
                     if p > 0.01 {
@@ -74,29 +82,122 @@ struct PerformView: View {
             }
             .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
+            .coordinateSpace(name: NoteLayout.space)
             .gesture(swipeUp(size), including: phase == .lock && padDigits == nil ? .all : .subviews)
         }
         .ignoresSafeArea()
         .statusBarHidden(s.drawsStatus)
+        // Stryg op nederst går til koden, ikke ud af appen. iPhonens egen streg skjules, vores er tegnet.
+        .defersSystemGestures(on: .bottom)
+        .persistentSystemOverlays(.hidden)
+        .onChange(of: pulling) { _, on in
+            guard !on else { return }
+            // `onEnded` kommer ikke, når iOS afbryder: så ville låseskærmen blive hængende halvvejs
+            DispatchQueue.main.async {
+                if phase == .lock, p > 0 { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { p = 0 } }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            // Ud af appen og ind igen = en frisk låseskærm
+            if phase != .home { relock() }
+        }
         .preferredColorScheme(.dark)
     }
 
     // MARK: Låseskærmen
 
-    /// Uret og resten glider op og forsvinder, når der stryges. Motivet bliver liggende på baggrunden.
+    /// Uret og resten glider op og forsvinder, når der stryges. Motivet bliver stående foran uret, til det er væk.
     private func lockContent(size: CGSize) -> some View {
         TimelineView(.periodic(from: .now, by: lock.rolling ? 0.04 : 1)) { ctx in
             let shown = lock.clockDate(ctx.date)
+            let all = lock.shownNotes(ctx.date), front = all.filter { !$0.note.old }
+            let cards = !front.isEmpty && (s.noteStyle != "count" || unfolded)
+            let small = cards && (NoteLayout.needsRoom(front, s) || unfolded && front.count > 1 && tooTall(front))
+            let shade = cards ? 1.0 : 0
+            let fade = Double(max(0, 1 - p * 1.6))
             ZStack {
-                LockClock(lock: lock, time: lock.timeText(shown), size: size)
+                LockBackground(lock: lock, size: size, p: p, shade: shade, open: Double(open))
+                ZStack {
+                    LockClock(lock: lock, time: lock.timeText(shown), size: size, shade: shade)
+                        .opacity(small ? 0 : 1 - Double(open))
+                    if small || open > 0 {
+                        LockClock(lock: lock, time: lock.timeText(shown), size: size, compact: true, shade: open > 0 ? 0 : shade, open: open > 0 ? 1 : 0)
+                            .opacity(small ? 1 : Double(open))
+                            .transition(.opacity)
+                    }
+                }
+                .opacity(fade)
+                .offset(y: -p * 70)
+                if !small {
+                    // Uret er væk ved p = 0,62. Først derefter viger motivet for sløringen.
+                    LockSubject(lock: lock, size: size, shade: shade)
+                        .opacity((1 - Double(open)) * Double(max(0, min(1, (1 - p) / 0.38))))
+                }
+                LockExtras(s: s, size: size, date: shown, count: front.isEmpty || cards || open > 0 ? "" : LockNotes.countText(front))
+                    .opacity(fade)
                     .offset(y: -p * 70)
-                LockSubject(lock: lock, size: size)
-                LockExtras(s: s, size: size, date: shown)
+                    .allowsHitTesting(false)
+                noteLayer(all, front, cards: cards, size: size)
+                    .opacity(fade)
                     .offset(y: -p * 70)
             }
+            .animation(.spring(response: 0.5, dampingFraction: 0.86), value: front.map(\.id))
+            .animation(.spring(response: 0.45, dampingFraction: 0.88), value: unfolded)
+            .onChange(of: front.map(\.id)) { old, new in arrived(old, new) }
         }
-        .overlay(alignment: .top) { clockZone(size) }
+        .overlay(alignment: .top) { if open == 0 { clockZone(size) } }
+        .overlay(alignment: .top) { if open == 0 { dateZone(size) } }
         .frame(width: size.width, height: size.height)
+    }
+
+    // MARK: Notifikationer
+
+    private func tooTall(_ notes: [ShownNote]) -> Bool {
+        var list = s
+        list.noteStyle = "list"
+        return NoteLayout.needsRoom(notes, list)
+    }
+
+    @ViewBuilder
+    private func noteLayer(_ all: [ShownNote], _ front: [ShownNote], cards: Bool, size: CGSize) -> some View {
+        if open > 0 {
+            NoteCenter(lock: lock, notes: all, size: size) { center(false) }
+                .opacity(Double(open))
+                .offset(y: (1 - open) * 120)
+        } else if cards {
+            let stacked = s.noteStyle == "stack" && !unfolded
+            NoteStack(lock: lock, notes: front, size: size, stacked: stacked)
+                .onTapGesture { if stacked, front.count > 1 { unfolded = true } }
+        } else if !front.isEmpty {
+            Color.clear
+                .frame(width: 180, height: 56)
+                .contentShape(Rectangle())
+                .onTapGesture { unfolded = true }
+                .position(x: size.width / 2, y: 772.7 / 852 * size.height)
+        }
+    }
+
+    private func center(_ on: Bool) {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { open = on ? 1 : 0 }
+    }
+
+    /// En ny notifikation: telefonen vibrerer, som når en besked kommer
+    private func arrived(_ old: [String], _ new: [String]) {
+        guard phase == .lock, s.noteBuzz, new.contains(where: { !old.contains($0) }) else { return }
+        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+    }
+
+    /// Usynligt felt over datoen: dobbelttryk = notifikationen, der venter på trykket
+    @ViewBuilder
+    private func dateZone(_ size: CGSize) -> some View {
+        if s.notesOn, s.notes.contains(where: { $0.when == "tap" }) {
+            let sy = size.height / 852
+            Color.clear
+                .frame(width: size.width * 0.5, height: 38 * sy)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { _ = lock.tapNotes() }
+                .padding(.top, 72 * sy)
+        }
     }
 
     /// iPhonens egen statuslinje viser den rigtige tid, så med ClockPlus tegnes den
@@ -152,20 +253,29 @@ struct PerformView: View {
 
     // MARK: Stryg op
 
+    /// Nederst (eller overalt, når Notifikationscenter er tomt) = koden. Midt på skærmen = Notifikationscenter.
     private func swipeUp(_ size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 12)
+            .updating($pulling) { _, on, _ in on = true }
             .onChanged { v in
-                guard phase == .lock else { return }
-                dragging = true
+                guard phase == .lock, toCode(v, size) else { return }
                 p = max(0, min(1, -v.translation.height / 320))
             }
             .onEnded { v in
                 guard phase == .lock else { return }
-                dragging = false
                 let up = v.translation.height < -70 || v.predictedEndTranslation.height < -220
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { p = up ? 1 : 0 }
+                guard toCode(v, size) else {
+                    if up { center(true) }
+                    return
+                }
                 if up { phase = .code; code = "" }
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { p = up ? 1 : 0 }
             }
+    }
+
+    private func toCode(_ v: DragGesture.Value, _ size: CGSize) -> Bool {
+        if v.startLocation.y > size.height * 0.84 { return true }
+        return open == 0 && !(s.notesOn && s.notes.contains(where: \.old))
     }
 
     // MARK: Koden
@@ -205,7 +315,7 @@ struct PerformView: View {
         guard s.showHome, home.ready else {
             // Ingen hjemmeskærm: tilbage til låseskærmen, som når iPhonen låses igen
             withAnimation(.easeInOut(duration: 0.35)) { p = 0 }
-            after(0.35) { phase = .lock; code = ""; busy = false }
+            after(0.35) { phase = .lock; code = ""; busy = false; open = 0; unfolded = false }
             return
         }
         homeIn = 0
@@ -230,6 +340,8 @@ struct PerformView: View {
         t.disablesAnimations = true
         withTransaction(t) {
             phase = .lock
+            open = 0
+            unfolded = false
             p = 0
             homeIn = 0
             code = ""

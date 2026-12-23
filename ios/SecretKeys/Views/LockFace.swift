@@ -26,6 +26,9 @@ struct LockBackground: View {
     let size: CGSize
     /// 0 = låseskærm, 1 = kode-skærm
     var p: CGFloat = 0
+    /// Mørket bag notifikationerne nederst, og hele skærmen mørk (Notifikationscenter)
+    var shade = 0.0
+    var open = 0.0
 
     var body: some View {
         ZStack {
@@ -39,8 +42,24 @@ struct LockBackground: View {
                                         Color(red: 0.80, green: 0.38, blue: 0.36)], startPoint: .top, endPoint: .bottom)
             }
             Color.black.opacity(lock.s.dim + Double(p) * 0.28)
+            NoteShade(size: size).opacity(shade * (1 - open))
+            Color.black.opacity(0.5 * open)
         }
         .frame(width: size.width, height: size.height)
+    }
+}
+
+/// Mørket bag notifikationerne: 0 % ved 200 pt, 34,5 % fra 500 pt og ned (målt på iOS 26)
+struct NoteShade: View {
+    let size: CGSize
+
+    var body: some View {
+        let a = 200.0 / 852, b = 500.0 / 852
+        LinearGradient(stops: [(0, 0), (0.25, 0.156), (0.5, 0.5), (0.75, 0.844), (1, 1)].map { (t, v) in
+            Gradient.Stop(color: .black.opacity(0.345 * v), location: a + (b - a) * t)
+        }, startPoint: .top, endPoint: .bottom)
+        .frame(width: size.width, height: size.height)
+        .allowsHitTesting(false)
     }
 }
 
@@ -48,10 +67,13 @@ struct LockBackground: View {
 struct LockSubject: View {
     @ObservedObject var lock: LockModel
     let size: CGSize
+    var shade = 0.0
 
     var body: some View {
         if lock.s.depth, let c = lock.cutout {
-            LockWallpaper(image: c, s: lock.s, size: size)
+            let subject = LockWallpaper(image: c, s: lock.s, size: size)
+            subject
+                .overlay { NoteShade(size: size).mask(subject).opacity(shade) }
                 // Samme mørke som baggrunden, men kun på motivet
                 .colorMultiply(Color(white: 1 - lock.s.dim))
                 .allowsHitTesting(false)
@@ -101,46 +123,46 @@ struct ClockShape: Shape {
     }
 }
 
-/// Uret: ægte Liquid Glass (iOS 26), tegnet glas (sløret, lysnet baggrund i cifrenes form med en lys kant) eller dækkende farve
+/// Uret: glas som på iPhonens egen låseskærm (Glass/ClockGlass) eller dækkende farve
 struct LockClock: View {
     @ObservedObject var lock: LockModel
     let time: String
     let size: CGSize
-    /// Ægte Liquid Glass bryder lyset i faste mål, så i den lille forhåndsvisning tegnes det
+    /// false = et stillbillede (forhåndsvisning og miniaturer)
     var real = true
+    /// Det lave ur, når notifikationerne skal have pladsen
+    var compact = false
+    var shade = 0.0
+    var open = 0.0
 
     static let top = 114.0
-    static var hasLiquid: Bool { if #available(iOS 26.0, *) { return true } else { return false } }
 
     var body: some View {
         let s = lock.s, sy = size.height / 852
-        let shape = ClockShape(path: lock.clockPath(time), top: (Self.top + s.clockY) * sy, height: s.clockSize * sy)
+        let f = lock.clockFace(time, compact: compact)
+        let shape = ClockShape(path: f.path, top: f.top * sy, height: f.height * sy)
         let color = s.clockColor.isEmpty ? Color.white : Color(hex: s.clockColor)
-        if s.clockGlass, s.clockLiquid, real, #available(iOS 26.0, *) {
-            // Cifrenes egne kanter er glassets form. Ingen compositingGroup her: glasset skal kunne se baggrunden.
-            let tint = max(0, (s.clockOpacity - 0.3) / 0.7) * (s.clockColor.isEmpty ? 0.45 : 0.75)
-            Color.clear
-                .frame(width: size.width, height: size.height)
-                .glassEffect(.clear.tint(color.opacity(tint)), in: shape)
-        } else if s.clockGlass, let b = lock.blurred ?? lock.wallpaper {
-            ZStack {
-                LockWallpaper(image: b, s: s, size: size)
-                    .brightness(0.10)
-                    .saturation(1.2)
-                    .overlay(color.opacity((s.clockColor.isEmpty ? 0.34 : 0.6) * s.clockOpacity))
-                    .mask(shape)
-                shape.fill(.white.opacity(0.08)).blendMode(.plusLighter)
-                // Lyset fanger glassets kant: mest foroven, lidt forneden
-                shape.stroke(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.12), .white.opacity(0.4)], startPoint: .top, endPoint: .bottom),
-                             lineWidth: 1.6 * sy)
-                    .mask(shape)
+        if s.clockGlass, let glass = ClockGlass.shared {
+            let look = GlassLook(key: f.key, path: f.path, top: f.top * sy, height: f.height * sy, round: s.clockRound, color: rgb(color), strength: s.clockOpacity,
+                                 tinted: !s.clockColor.isEmpty, wallpaper: lock.backdrop, zoom: s.wallZoom, pan: CGPoint(x: s.wallX, y: s.wallY),
+                                 dim: 1 - (1 - s.dim) * (1 - 0.5 * open), noteShade: shade)
+            if real {
+                GlassClockView(glass: glass, look: look, size: size, moves: s.clockShine)
+                    .frame(width: size.width, height: min(size.height, (f.top + f.height + 30) * sy))
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .allowsHitTesting(false)
+            } else if let img = glass.image(look, size: size) {
+                Image(uiImage: img).resizable().frame(width: size.width, height: size.height)
             }
-            .compositingGroup()
-            .shadow(color: .black.opacity(0.12), radius: 10 * sy, y: 2 * sy)
         } else {
             shape.fill(color.opacity(s.clockOpacity))
                 .shadow(color: .black.opacity(0.12), radius: 8 * sy, y: 2 * sy)
         }
+    }
+
+    private func rgb(_ c: Color) -> SIMD3<Float> {
+        let r = c.resolve(in: EnvironmentValues())
+        return SIMD3(r.red, r.green, r.blue)
     }
 }
 
@@ -151,6 +173,8 @@ struct LockExtras: View {
     let date: Date
     /// Editoren tegner selv knapperne (de kan trykkes på)
     var buttons = true
+    /// "2 notifikationer" mellem knapperne (Vis som: Antal)
+    var count = ""
 
     static func dateLine(_ s: LockSettings, _ d: Date) -> String {
         switch s.dateMode {
@@ -179,8 +203,22 @@ struct LockExtras: View {
                     .position(x: 321.5 * sx, y: 45 * sy)
             }
             if buttons {
-                if !s.leftButton.isEmpty { QuickButton(symbol: s.leftButton, d: 56 * sx, icon: 24 * sx).position(x: 75 * sx, y: 773 * sy) }
-                if !s.rightButton.isEmpty { QuickButton(symbol: s.rightButton, d: 56 * sx, icon: 23 * sx).position(x: 318 * sx, y: 773 * sy) }
+                if !s.leftButton.isEmpty { QuickButton(symbol: s.leftButton, d: 57.7 * sx, icon: 24 * sx).position(x: 75 * sx, y: 773 * sy) }
+                if !s.rightButton.isEmpty { QuickButton(symbol: s.rightButton, d: 57.7 * sx, icon: 23 * sx).position(x: 318 * sx, y: 773 * sy) }
+            }
+            if !count.isEmpty {
+                HStack(spacing: 6.3 * sx) {
+                    Circle().fill(.white).frame(width: 11.3 * sx, height: 11.3 * sx)
+                    Text(count).font(.system(size: 15 * sx))
+                }
+                .foregroundStyle(.white)
+                .fixedSize()
+                .position(x: size.width / 2, y: 772.7 * sy)
+            }
+            if s.homeBar {
+                Capsule().fill(.white)
+                    .frame(width: 140 * sx, height: 5 * sx)
+                    .position(x: size.width / 2, y: 841.6 * sy)
             }
             if !s.footer.isEmpty {
                 Text(s.footer)
@@ -258,21 +296,30 @@ struct FakeStatusBar: View {
 struct LockPreview: View {
     @ObservedObject var lock: LockModel
     let height: CGFloat
+    /// Et bestemt tidspunkt (miniaturen), ellers går uret
+    var still: Date?
 
     var body: some View {
+        if let still { face(still) } else { TimelineView(.periodic(from: .now, by: 1)) { ctx in face(ctx.date) } }
+    }
+
+    private func face(_ now: Date) -> some View {
         let screen = UIScreen.main.bounds.size
         let size = CGSize(width: screen.width * height / screen.height, height: height)
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let shown = lock.clockDate(ctx.date)
-            ZStack {
-                LockBackground(lock: lock, size: size)
-                LockClock(lock: lock, time: lock.timeText(shown), size: size, real: false)
-                LockSubject(lock: lock, size: size)
-                LockExtras(s: lock.s, size: size, date: shown)
-            }
-            .frame(width: size.width, height: size.height)
-            .clipShape(RoundedRectangle(cornerRadius: 0.13 * size.width, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 0.13 * size.width, style: .continuous).stroke(Color(white: 0.3), lineWidth: 1.5) }
+        let shown = lock.clockDate(now)
+        let notes = lock.previewNotes(now).filter { !$0.note.old }
+        let cards = !notes.isEmpty && lock.s.noteStyle != "count"
+        let compact = cards && NoteLayout.needsRoom(notes, lock.s)
+        return ZStack {
+            LockBackground(lock: lock, size: size, shade: cards ? 1 : 0)
+            LockClock(lock: lock, time: lock.timeText(shown), size: size, real: false, compact: compact, shade: cards ? 1 : 0)
+            if !compact { LockSubject(lock: lock, size: size, shade: cards ? 1 : 0) }
+            LockExtras(s: lock.s, size: size, date: shown, count: notes.isEmpty || cards ? "" : LockNotes.countText(notes))
+            if cards { NoteStack(lock: lock, notes: notes, size: size, stacked: lock.s.noteStyle == "stack") }
         }
+        .frame(width: size.width, height: size.height)
+        .coordinateSpace(name: NoteLayout.space)
+        .clipShape(RoundedRectangle(cornerRadius: 0.13 * size.width, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 0.13 * size.width, style: .continuous).stroke(Color(white: 0.3), lineWidth: 1.5) }
     }
 }

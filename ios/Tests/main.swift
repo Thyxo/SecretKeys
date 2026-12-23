@@ -828,6 +828,93 @@ do {
     check(ClockFit.stretch(300) { _ in 400 } == 500, "skrift uden strækning")
 }
 
+// Glasset: afstanden til kanten
+do {
+    let w = 60, h = 40
+    var m = [UInt8](repeating: 0, count: w * h)
+    for y in 10..<30 { for x in 10..<50 { m[y * w + x] = 255 } }
+    let d = DistanceField.make(m, width: w, height: h)
+    check(abs(d[20 * w + 10] - 0.5) < 0.6 && abs(d[20 * w + 30] - 9.5) < 1.1 && abs(d[20 * w + 5] + 5) < 1.1, "afstande \(d[20 * w + 10]) \(d[20 * w + 30]) \(d[20 * w + 5])")
+    let r = DistanceField.make(m, width: w, height: h, round: 5)
+    check(d[10 * w + 10] > 0 && r[10 * w + 10] < 0, "hjørnet rundes")
+    check(abs(r[10 * w + 30] - d[10 * w + 30]) < 0.7 && abs(r[20 * w + 30] - d[20 * w + 30]) < 0.7, "siderne bliver")
+    // En tynd streg må ikke forsvinde
+    var t = [UInt8](repeating: 0, count: w * h)
+    for y in 5..<35 { for x in 29..<32 { t[y * w + x] = 255 } }
+    check(DistanceField.make(t, width: w, height: h, round: 5)[20 * w + 30] > 0, "tynd streg overlever")
+    check(DistanceField.make([UInt8](repeating: 0, count: 100), width: 10, height: 10, round: 3).allSatisfy { $0 < 0 }, "tomt billede")
+    if ProcessInfo.processInfo.environment["TID"] != nil {
+        let W = 560, H = 420
+        var b = [UInt8](repeating: 0, count: W * H)
+        for y in 30..<390 { for x in 30..<530 where (x / 40) % 2 == 0 { b[y * W + x] = 255 } }
+        let t0 = Date(); for _ in 0..<5 { _ = DistanceField.make(b, width: W, height: H, round: 4) }
+        print("TID", Date().timeIntervalSince(t0) / 5 * 1000, "ms")
+    }
+}
+
+// Notifikationer
+do {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Europe/Copenhagen")!
+    let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 20, minute: 39))!.timeIntervalSince1970 * 1000, min = 60_000.0
+    func t(_ m: Double) -> String { LockNotes.timeText(at: now - m * min, now: now, calendar: cal) }
+    check(t(0) == "nu" && t(12) == "12 min siden" && t(130) == "2 t. siden" && t(248) == "16.31", "tider: \(t(130)) \(t(248))")
+    check(t(23 * 60) == "i går, 21.39" && t(47 * 60) == "man. 21.39", "i går: \(t(23 * 60)) \(t(47 * 60))")
+
+    var c = LockNotes.Context(start: now, now: now, shown: now)
+    var a = LockNote(); a.title = "Mor"; a.text = "Hej"; a.minutes = 12
+    var b = LockNote(); b.title = "Far"; b.text = "Tænker på {ord}"; b.when = "typed"; b.delay = 5
+    check(LockNotes.shown([b, a], c, calendar: cal).map(\.title) == ["Mor"], "ordet mangler")
+    check(LockNotes.shown([a], c, calendar: cal)[0].time == "12 min siden", "alder")
+    c.shown = now - 5 * 60 * min
+    check(LockNotes.shown([a], c, calendar: cal)[0].time == "12 min siden", "alderen følger den falske tid")
+    c.shown = now
+    c.peek.final = "gammel"; c.peek.finalAt = now - min; c.now = now + 9000
+    check(LockNotes.shown([b], c, calendar: cal).isEmpty, "et ord fra før Perform tæller ikke")
+    c.peek.final = "Elefant"; c.peek.finalAt = now + 10_000; c.now = now + 12_000
+    check(LockNotes.shown([b], c, calendar: cal).isEmpty, "venter 5 sek.")
+    c.now = now + 15_000
+    let s = LockNotes.shown([a, b], c, calendar: cal)
+    check(s.map(\.title) == ["Far", "Mor"] && s[0].text == "Tænker på Elefant" && s[0].time == "nu", "nyeste øverst")
+    var k = LockNote(); k.when = "code"; k.text = "{kode}"
+    c.peek.code = "1234"; c.peek.codeAt = now + 11_000; c.codeAt = now + 11_000
+    check(LockNotes.shown([k], c, calendar: cal).first?.text == "1234", "koden")
+    c.peek.codeOwn = true
+    check(LockNotes.shown([k], c, calendar: cal).isEmpty, "performerens egen kode vises ikke")
+    var tap = LockNote(); tap.when = "tap"
+    check(LockNotes.shown([tap], c, calendar: cal).isEmpty, "intet tryk"); c.tapAt = now + 14_000
+    check(LockNotes.shown([tap], c, calendar: cal).count == 1, "tryk")
+    a.count = 3
+    check(LockNotes.countText(LockNotes.shown([a], c)) == "3 notifikationer" && LockNotes.countText(LockNotes.shown([tap], c)) == "1 notifikation", "antal")
+    c = LockNotes.Context(start: 0, now: now, shown: now, preview: true)
+    check(LockNotes.shown([a, b, k, tap], c).count == 4, "editoren viser alle")
+    check(Set(NoteApp.all.map(\.id)).count == NoteApp.all.count && NoteApp.by("app:mail")?.name == "Mail", "ikoner")
+    a.icon = "img:x"; a.thumb = "y"
+    check(a.images == ["x", "y"], "billeder i brug")
+
+    // Flere låseskærme: udseendet skifter, showets valg bliver
+    var one = LockSettings(), two = LockSettings()
+    one.fixedCode = "2700"; one.badges = true; one.footer = "A"; two.footer = "B"; two.notes = [a]; two.notesOn = true; two.fixedCode = "9999"
+    let w = one.wearing(two)
+    check(w.footer == "B" && w.fixedCode == "2700" && w.badges && w.notes == [a] && w.notesOn, "skift af låseskærm")
+    check(try! JSONDecoder().decode(LockSettings.self, from: JSONEncoder().encode(w)) == w, "gemmes med notifikationer")
+
+    // Uret følger låseskærmens tid
+    var plan = ClockPlan(); plan.on = true; plan.kind = "fixed"; plan.fixed = 9 * 60; plan.behavior = "freeze"
+    let phone = ClockRun(plan: plan, start: now)
+    let st = ClockAnchor.patch(phone.anchor(now), now: now)
+    let data = try! JSONSerialization.data(withJSONObject: st), back = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+    var face = FaceDesign()
+    let l = FaceLayer(.text) { $0.source = "time"; $0.clock = true }; face.layers = [l]
+    check(face.clock.kind == "lock", "nye skiver følger låseskærmen")
+    let later = now + 7 * min
+    var i = FaceInput(peek: UrPeek.read(back, now: later), date: Date(timeIntervalSince1970: later / 1000)); i.clock = face.clock
+    check(abs(i.date(l).timeIntervalSince1970 * 1000 - phone.shown(later)) < 1, "uret viser det samme som telefonen")
+    i.peek = UrPeek.read(ClockAnchor.patch(nil, now: later), now: later)
+    check(i.date(l) == i.date, "rigtig tid, når Perform er slut")
+    check(UrPeek.read(back, now: now + 4 * 60 * min).lockClock == nil, "for gammel")
+    var sk = ClockPlan(); sk.setKind("lock"); check(sk.behavior == "keep", "følger"); sk.setKind("fixed"); check(sk.behavior == "freeze", "fra følger til tidspunkt")
+}
+
 // Emoji
 do {
     check(EmojiData.categories.count == 8 && EmojiData.categories.allSatisfy { $0.emojis.count > 20 }, "emoji-kategorier")

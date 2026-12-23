@@ -52,6 +52,10 @@ jobs:
           brew install xcodegen
           cd ios && xcodegen generate
 
+      # Xcode 26 har Metal-oversætteren som et ekstra stykke (Glass/ClockGlass.metal)
+      - name: Metal
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
       - name: Version
         id: v
         run: |

@@ -18,12 +18,14 @@ struct ClockPlanSections: View {
     var body: some View {
         Section {
             Picker("Klokken", selection: Binding(get: { plan.kind }, set: { plan.setKind($0) })) {
+                if place == .watch { Text("Som telefon").tag("lock") }
                 Text("Forskudt").tag("offset")
                 Text("Tidspunkt").tag("fixed")
                 Text("Tilskueren").tag("typed")
             }
             .pickerStyle(.segmented)
             switch plan.kind {
+            case "lock": EmptyView()
             case "fixed":
                 DatePicker("Viser", selection: time, displayedComponents: .hourAndMinute)
                     .environment(\.locale, Locale(identifier: "da_DK"))
@@ -52,10 +54,12 @@ struct ClockPlanSections: View {
                     }
                 }
             }
-            Picker("Bagefter", selection: $plan.behavior) {
-                ForEach(ClockPlan.behaviors, id: \.id) { Text($0.name).tag($0.id) }
+            if plan.kind != "lock" {
+                Picker("Bagefter", selection: $plan.behavior) {
+                    ForEach(ClockPlan.behaviors, id: \.id) { Text($0.name).tag($0.id) }
+                }
             }
-            if plan.needsDuration {
+            if plan.kind != "lock", plan.needsDuration {
                 Stepper("Over \(plan.durMin) min", value: $plan.durMin, in: 1...120)
             }
         } footer: {
@@ -77,6 +81,7 @@ struct ClockPlanSections: View {
     private var help: String {
         let b = ClockPlan.behaviors.first { $0.id == plan.behavior }?.help ?? ""
         switch plan.kind {
+        case "lock": return "Uret viser samme tid som låseskærmen, så længe Perform kører på telefonen. Ellers rigtig tid."
         case "typed": return "Viser rigtig tid, til tilskueren har skrevet et klokkeslæt, fx 14.37 eller 1437. " + b
         case "fixed": return "Din forudsigelse. " + b
         default: return "Begynder, når du trykker Perform. " + b

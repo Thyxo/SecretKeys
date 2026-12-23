@@ -7,6 +7,7 @@ import Foundation
 ///   googleLive {q, at, done?}     mens der skrives (tastaturet og Fake Google)
 ///   google     {q, at}            færdig søgning (tastaturet og Fake Google)
 ///   lock       {digits, text, at, done}  koden på den falske låseskærm (Perform i appen)
+///   lockClock {on, t0, offset, behavior, dur, at}  låseskærmens hemmelige tid (ClockPlus)
 ///   slomo      {state, title, artist, typed, since, elapsed, total, at}  sangen, der høres på "Hypnotisk lyd"
 ///   music      {title, artist, ok, at}  sangen, relæet fandt ud fra teksten (på vej, til siden melder den)
 ///   person     {q, name, ok, full, weak}  det fulde navn, Peek i appen fandt ud fra en del af det (se `PersonGuess`)
@@ -33,6 +34,8 @@ struct UrPeek: Equatable {
     var codeAt = 0.0
     /// Koden er performerens egen faste kode
     var codeOwn = false
+    /// Låseskærmens hemmelige tid (ClockPlus), mens Perform kører på telefonen
+    var lockClock: ClockAnchor?
 
     /// Hypnotisk lyd: det, der høres lige nu (meldt af siden selv, når overgangen er færdig)
     var song = ""
@@ -112,6 +115,7 @@ struct UrPeek: Equatable {
                 }
             }
         }
+        p.lockClock = ClockAnchor.read(st, now: now)
         readSong(st, into: &p, now: now)
         readOther(st, into: &p)
         return p

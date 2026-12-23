@@ -300,8 +300,8 @@ struct FaceDesign: Codable, Equatable, Identifiable {
     var background = "#000000"
     /// Peeks ældre end dette (minutter) vises ikke, så teksten fra sidste show ikke står der. 0 = glem aldrig.
     var forget = 60
-    /// ClockPlus for de lag, der har det slået til
-    var clock = ClockPlan()
+    /// ClockPlus for de lag, der har det slået til. En ny skive følger låseskærmen.
+    var clock: ClockPlan = { var p = ClockPlan(); p.kind = "lock"; return p }()
     /// Nederst først
     var layers: [FaceLayer] = []
 
@@ -630,7 +630,8 @@ struct FaceInput {
         // Kontakten sidder på laget, så planen er altid til her
         var p = clock
         p.on = true
-        return ClockRun(plan: p, start: clockStart, typed: p.kind == "typed" ? newestTyped(p.source) : nil, override: clockOverride)
+        return ClockRun(plan: p, start: clockStart, typed: p.kind == "typed" ? newestTyped(p.source) : nil, override: clockOverride,
+                        follow: peek.lockClock)
     }
 
     private func newestTyped(_ source: String) -> ClockTyped? {

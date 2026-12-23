@@ -10,17 +10,16 @@ struct LockSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Button { editing = true } label: {
-                    LockPreview(lock: lock, height: 300).frame(maxWidth: .infinity).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
-                .accessibilityLabel("Redigér låseskærmen")
+                LockGallery(lock: lock, screens: lock.screens) { editing = true }
+                    .listRowInsets(EdgeInsets())
                 Button { editing = true } label: {
                     RowLabel("Redigér", icon: "paintbrush.fill", color: .purple, detail: "Baggrund, ur, dato, knapper og top")
                 }
                 NavigationLink { LockClockPlusForm(lock: lock) } label: {
                     RowLabel("ClockPlus", icon: "clock.arrow.2.circlepath", color: .orange, detail: lock.s.clock.summary)
+                }
+                NavigationLink { LockNotesForm(lock: lock).onDisappear { lock.screens.keep() } } label: {
+                    RowLabel("Notifikationer", icon: "bell.badge.fill", color: .red, detail: lock.s.notesOn ? "\(lock.s.notes.count) på låseskærmen" : "Fra")
                 }
                 Button { model.startPerform() } label: {
                     RowLabel("Perform", icon: "play.fill", color: .orange, detail: "Hold øverst til højre = ud")
@@ -68,7 +67,7 @@ struct LockSettingsView: View {
             }
 
             Section {
-                Text("Stryg op → kode-skærmen. Hver tast sendes til relæet (uret og Peek). Forkert kode ryster. Hold fingeren 1 sek. øverst til højre, på et område så stort som et app-ikon = ud af Perform (også på hjemmeskærmen).")
+                Text("Stryg op → kode-skærmen. Den første stryg nederst bliver i appen, så iPhonen ikke går hjem. Hver tast sendes til relæet (uret og Peek). Forkert kode ryster. Hold fingeren 1 sek. øverst til højre, på et område så stort som et app-ikon = ud af Perform (også på hjemmeskærmen).")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } header: { Text("Hemmeligt") }

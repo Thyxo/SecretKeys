@@ -68,6 +68,20 @@ final class HomeStore: ObservableObject {
 
     // MARK: Billeder
 
+    /// App-ikonerne på de tre sider, klippet ud (til notifikationer)
+    func icons() -> [UIImage] {
+        guard let g = geo, ready else { return [] }
+        var out: [UIImage] = []
+        for (p, img) in pages.enumerated() {
+            for (r, y) in g.rows.enumerated() {
+                for (c, x) in g.cols.enumerated() where g.hasIcon(page: p, HomeGeo.Cell(row: r, col: c)) {
+                    if let d = Self.crop(img, CGRect(x: x, y: y - g.pagesTop, width: g.icon, height: g.icon)), let i = UIImage(data: d) { out.append(i) }
+                }
+            }
+        }
+        return out
+    }
+
     /// Hele skærmbilledet af en side (baggrund + ikoner + bund)
     nonisolated static func composite(geo: HomeGeo, page: UIImage, bottom: UIImage) -> UIImage {
         let f = UIGraphicsImageRendererFormat.default()
