@@ -33,9 +33,13 @@ Telefonen ligner en låst iPhone (iOS 26) med din egen baggrund. Tilskueren stry
 Perform-fanen → **Ny skive**. Start tom eller fra en skabelon, og brug evt. et screenshot af din egen urskive som baggrund.
 
 - Tryk **+** og vælg felter: ord (Keys), kode (låseskærm), sang (Hypnotisk lyd), Noter+, Calc+, kort, tid, dato, ringe, visere, ikoner og billeder. Så mange peeks du vil på samme skive.
-- Træk felterne på plads, eller brug pilene (trin 1, 5, 10, 50). Gitter og gule hjælpelinjer kan slås til og fra. To fingre skalerer og drejer.
+- Træk felterne på plads, eller brug pilene (trin 1, 5, 10, 50). Pilene kan stoppe ved linjerne eller hoppe til den næste ("Linje"). To fingre skalerer og drejer.
+- **Grupper**: Lag → Vælg flere → Gruppér, så fx et peek og et ikon flyttes som én ting. Tryk på gruppen igen for at vælge ét lag i den.
+- **Udseende**: skygge, glød, emboss, kant, gradient. Stilen kan kopieres til et andet lag (…-menuen).
+- Tid og dato kan vise kun én ting (kun tallet, kun ugedag, kun timer). Det analoge ur kan vises uden tal, streger eller enkelte visere.
+- "Vis laget" kan skjule et lag, til peeket er kommet.
 - "Når der intet er" er teksten, der står i feltet, til peeket kommer.
-- **Sync** sender skiven til uret. Kun nye funktioner i ur-appen kræver en ny installation.
+- Uret henter selv skiverne, når SecretKeys er åben på uret. **Sync** og **Tjek igen** gør det med det samme og viser status. Nye funktioner i ur-appen kræver, at `SecretKeys-Watch.ipa` installeres igen.
 
 ## Installation
 

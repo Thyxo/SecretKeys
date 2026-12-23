@@ -12,7 +12,7 @@ struct UrWatchApp: App {
         WindowGroup {
             WatchView()
                 .environmentObject(model)
-                .onChange(of: phase) { _, p in if p == .active { model.becameActive() } else if p == .background { model.sync.stop() } }
+                .onChange(of: phase) { _, p in if p == .active { model.becameActive() } else if p == .background { model.wentToBackground() } }
         }
     }
 }
@@ -46,6 +46,7 @@ final class WatchModel: NSObject, ObservableObject {
     /// Vibrationer ved ny tekst, kode og sang
     @Published var haptics: Bool { didSet { defaults.set(haptics, forKey: "ur.haptics") } }
     private var clearedAt: Double
+    private var justOpened = true
 
     override init() {
         startInFace = defaults.bool(forKey: "ur.startInFace")
@@ -123,8 +124,15 @@ final class WatchModel: NSObject, ObservableObject {
     func becameActive() {
         restart()
         sync.start()
-        if startInFace { performing = true }
+        // Kun når appen lige er åbnet, ikke hver gang armen løftes
+        if startInFace && justOpened { performing = true }
+        justOpened = false
         if !showing { startShowing() }
+    }
+
+    func wentToBackground() {
+        justOpened = true
+        sync.stop()
     }
 
     private var lastCodeAt = 0.0

@@ -61,18 +61,22 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Relæ: skriver `lock {digits, text, at, done, attempt, unlocked, prev?}` (hvert ciffer med done=false, når "Send hvert ciffer live" er til). Læser `keys`/`google`/`googleLive`/`force.digits`/`result.value` til "Tilskuerens tal".
 - Uret: `Ur/Watch/Faces.swift` (Aktivitet, Orange, Modulær, Musik). Musik = lydafspiller med sangen, siden Hypnotisk lyd (Slomo) selv melder i relæfeltet `slomo`; `music` ses kun som "Næste: …", til siden har skiftet. Én `.success`-vibration, når en skrevet sang høres. Perform-knap på uret, hold 1 sek. hvor som helst = tilbage (overlay over skiven). Målene på Aktivitet er målt på 40 mm-screenshots (324 × 394 px). `UrPeek` læser `lock`.
 
-## Urskive-designeren (2.0)
+## Urskive-designeren (2.0, 2.1)
 
 - `Shared/Model/FaceDesign.swift` (testes): `FaceDesign` + `FaceLayer` (7 slags lag; alle felter har standard ved læsning, ukendte lag springes over), `WatchScreen` (urenes mål), `FaceGeo` (plads på en rigtig skærm), `FaceSource`/`FaceInput` (peek-felter, tid, dato, del af et peek, `forget`), `FaceSnap` (gitter, hjælpelinjer), `FacePack` (design + billeder som JSON), `FaceTemplates`.
 - Mål: 1000 enheder = skærmens bredde, x/y = lagets midte fra skærmens midte. `watch` er det ur, der er tegnet til. Andre ure skaleres; et billede eller en form, der dækker hele skærmen, dækker også der (`bleeds`).
 - `ios/Face/` tegner skiverne og er fælles for app og ur: `Faces.swift` = de 4 indbyggede (rettes ikke i appen, kun kopieres som skabelon), `FaceDesignView.swift` = egne.
-- `App/FaceStore.swift`: designs og billeder i Application Support/Faces, valgt skive, hvad uret har. `App/WatchLink.swift`: context `{room, relay, face, faceAt, designs}`, skiver som besked (under 50 KB og ur-appen åben) ellers `transferFile`. Uret svarer `{have: id → rev, images, w, h, face, faceAt}`. Nyeste `faceAt` vinder.
+- `App/FaceStore.swift`: designs og billeder i Application Support/Faces, valgt skive, hvad uret har. Nyeste `faceAt` vinder.
+- **Synk (2.1): uret henter selv.** `Ur/Watch/WatchSync.swift` spørger appen hvert 4. sek., mens ur-appen er åben (10 under Perform, 1 når "Vis på uret, mens jeg retter" er til), med `sendMessage` + svar: `FaceReport` ud, `FaceManifest.context` + én bid (`FacePart`, 40 KB) tilbage. Appen kan kun prikke (`WatchLink.poke`). Svarer iPhonen ikke, læses et privat rum i relæet (`Face/FacePipe.swift`, AES-GCM; nøglen laves på uret og sendes kun direkte til iPhonen). Logikken er i `Shared/Model/FaceSync.swift` (testes). `AppModel.shared` laves ved start, så iPhonen kan svare, når uret vækker appen i baggrunden.
+- Effekter tegnes i `LayerView`: skygge om hele laget, kant (tekst og ikoner: 12 kopier hele vejen rundt), gradient og emboss (indre skygger) i `paint`. Nye felter i `FaceLayer` skal i `CodingKeys` og `init(from:)`, og mål i enheder også i `scale`.
+- Grupper: lag med samme `group`. `FaceDesign.box` = rammen om flere lag som et lag, `transform` flytter, skalerer og drejer dem samlet. `FaceEditorModel.picked` = de valgte; al placering går gennem `editBox`. `limit`/`resize(unitsH:)` holder lag inden for skærmens mål.
 - `Views/FaceEditor.swift` (tilstand, fortryd, lærred, greb), `FacePanel.swift` (placering, indhold, udseende, lag), `FaceAdd.swift`, `StageView.swift`.
 - Nyt peek-felt: tilføj det i `UrPeek` (evt. `other`), `FaceSource.peeks`, `FaceInput.value` og `FaceInput.sample`. Testen fejler, hvis prøvedata mangler.
 
 ## Nemme at ødelægge
 
 - **Apples ur-skrifter må aldrig committes** (repoet er offentligt). Brugeren vælger zip-filen i appen (Låseskærm → Hent ur-skrifterne).
+- **Stol aldrig på `WCSession.isWatchAppInstalled`** (og byg ikke synk på `updateApplicationContext`/`transferFile` fra iPhonen): 2.0 sendte aldrig noget, fordi iOS svarede nej, selvom ur-appen var der (lagt på uret uden om Watch-appen). Kun `FaceStore.lastSeen` (uret har meldt sig) tæller.
 - Kode-tasterne tæller ved berøring (DragGesture minimumDistance 0), som iPhone. Ingen haptik på tasterne, kun "forkert kode".
 - Uret på uret: `._statusBarHidden(true)` (privat, men vi er ikke i App Store) skjuler systemets klokkeslæt over den falske skive.
 - Låseskærmens mål er taget fra iOS 26 på 393 × 852 pt og skaleres (`PasscodePad`).

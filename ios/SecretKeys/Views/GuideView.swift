@@ -74,15 +74,17 @@ struct GuideView: View {
                 RowLabel("Flere peeks", icon: "eye.fill", color: .blue,
                          detail: "Tryk + og vælg ord, kode, sang, Noter+ og mere. Så mange du vil på samme skive.")
                 RowLabel("Placér", icon: "arrow.up.and.down.and.arrow.left.and.right", color: .gray,
-                         detail: "Træk på skiven, eller brug pilene. Gitteret og de gule linjer hjælper. Tryk igen = laget under.")
+                         detail: "Træk på skiven, eller brug pilene. Pilene kan stoppe ved linjerne. Tryk igen = laget under.")
+                RowLabel("Grupper", icon: "link", color: .teal,
+                         detail: "Lag → Vælg flere → Gruppér. Så flyttes fx et ikon og et peek som én ting.")
                 RowLabel("Sync", icon: "arrow.triangle.2.circlepath", color: .green,
-                         detail: "Tryk Sync, så er skiven på uret. Åbn SecretKeys på uret, hvis den ikke kommer frem.")
+                         detail: "Åbn SecretKeys på uret, så henter det selv skiverne. Driller det, så tryk Tjek igen i Perform-fanen.")
                 RowLabel("Tilbage", icon: "hand.tap.fill", color: .purple,
                          detail: "Hold 1 sek. hvor som helst på skiven.")
             } header: {
                 Text("Apple Watch")
             } footer: {
-                Text("Uret får rummet og skiverne fra appen med Sync i Perform-fanen.")
+                Text("Uret henter rum og skiver fra appen, mens SecretKeys er åben på uret.")
             }
 
             Section {

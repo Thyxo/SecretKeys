@@ -36,7 +36,8 @@ Den bruger **ingen ekstra app-plads** (iPhonen tillader 3 apps med gratis profil
 ## Under showet
 
 - Åbn SecretKeys på uret. Øjet øverst (orange) betyder, at appen holdes i gang (op til 1 time). Ét lille tik, når timen er ved at gå.
-- Hold fingeren på urets skærm: rum og "Hold i gang".
+- ✕ ved siden af Perform fjerner den gamle tekst før næste tilskuer.
+- Hold fingeren på urets skærm: rum, "Hold i gang", vibration, "Start i urskiven" og "Hent fra iPhone".
 - Sæt evt. uret til at blive i appen: Indstillinger → Generelt → Vend tilbage til ur → SecretKeys → 1 time.
 
 ## Hver 7. dag
