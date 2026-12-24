@@ -70,6 +70,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - `Views/LockEditor.swift`: editoren. Ændringer skrives direkte i `lock.s`; Annuller lægger `before` tilbage. Hjørnet kalder `LockModel.reshape`: uret holder 335 pt i bredden og strækkes med HGHT-aksen (`ClockFit`), som på iOS 26.
 - `Shared/Model/ClockPlan.swift` (testes; samme regler som ClockPlus/src/clock.js): `ClockPlan` (valg) + `ClockRun` (start, tilskuerens tid, `override` fra rul/tastatur) → vist tid. Uden tilstand, så app og ur regner ens. Minutterne må aldrig gå baglæns undtagen ved "roll" og "jump". Står klokken stille, går sekunderne stadig.
 - Med ClockPlus skjules iPhonens statuslinje (den viser den rigtige tid), og `FakeStatusBar` tegnes, også på hjemmeskærmen.
+- Nedtællingens udløsere (2.6): `Shared/Model/ClockTrigger.swift` (testes; område som del af skærmen), `App/ClockButtons.swift` (`SecretTouch` = greb på vinduet, der ikke stjæler trykket; `VolumeKeys`; `CountdownIntent` til Action-knappen), `Views/ClockTriggerView.swift`. Alle kalder `LockModel.rollBack`, som kun virker under Perform. Urskiverne har altid dobbelttryk.
 - På uret: `FaceLayer.clock` (kontakten pr. lag) + `FaceDesign.clock` (planen, fælles for skiven). De 4 indbyggede skiver har det ikke; brug en kopi.
 - Relæ-feltet `lock` har fået `own: true`, når koden er performerens egen faste kode: den må ikke blive til et klokkeslæt.
 

@@ -932,6 +932,23 @@ do {
     check(EmojiData.search("").isEmpty, "tom søgning")
 }
 
+// Hvad starter nedtællingen
+do {
+    let old = try! JSONDecoder().decode(ClockPlan.self, from: Data(#"{"on":true,"roll":true}"#.utf8))
+    check(old.rollTouch == "double" && old.rollPlace == "clock" && old.rollVolume == "none" && old.rollAuto == 0, "gamle planer: 2 tryk på uret")
+    var p = ClockPlan(); p.rollPlace = "own"; p.rollArea = ClockArea(x: 0.9, y: -0.2, w: 0.4, h: 0.01); p.rollVolume = "down"
+    check(try! JSONDecoder().decode(ClockPlan.self, from: JSONEncoder().encode(p)) == p, "udløsere gemmes")
+    let a = ClockTrigger.area(p, clockY: 0, clockSize: 200)
+    check(abs(a.x - 0.6) < 1e-9 && a.y == 0 && a.h == ClockArea.least / 2, "området holdes på skærmen: \(a)")
+    p.rollPlace = "clock"
+    let c = ClockTrigger.area(p, clockY: 40, clockSize: 200)
+    check(c.contains(0.05, 160.0 / 852) && c.contains(0.95, 340.0 / 852) && !c.contains(0.5, 0.6), "uret, også det lave: \(c)")
+    for id in ["left", "right", "bottom", "all"] { p.rollPlace = id; let r = ClockTrigger.area(p, clockY: 0, clockSize: 200); check(r == r.kept, id) }
+    var s = LockSettings(); s.clock.on = true; s.clock.rollTouch = "hold"
+    check(s.clockHoldTaken, "hold på uret kan kun ét")
+    s.clock.rollPlace = "bottom"; check(!s.clockHoldTaken, "hold nederst: tastaturet virker stadig")
+}
+
 // Ikoner klippet ud af et screenshot af hjemmeskærmen
 do {
     let W = 1179, H = 2556, size = 192, xs = [88, 358, 628, 898], ys = [235, 538, 841, 1144, 1447, 1750, 2289]

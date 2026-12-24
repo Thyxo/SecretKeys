@@ -66,14 +66,14 @@ struct ClockPlanSections: View {
             Text(help)
         }
         Section {
-            Toggle("Rul til rigtig tid", isOn: $plan.roll)
+            Toggle(place == .lock ? "Nedtælling til rigtig tid" : "Rul til rigtig tid", isOn: $plan.roll)
             if plan.roll {
                 ValueSlider(title: "Ruller på", value: $plan.rollSecs, range: 1...10, step: 0.5, text: plan.rollSecs.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "da_DK"))) + " sek.")
             }
             if place == .lock { Toggle("Usynligt tastatur", isOn: $plan.pad) }
         } footer: {
             Text(place == .lock
-                 ? "Rul: dobbelttryk på uret, så tæller det synligt hen til den rigtige tid. Tastatur: hold på uret, til det tikker. I 8 sek. er skærmen 1–9 med fortryd, 0 og færdig nederst. Tast 1437, så står der 14.37."
+                 ? "Nedtælling: uret tæller synligt hen til den rigtige tid. Tastatur: hold på uret, til det tikker. I 8 sek. er skærmen 1–9 med fortryd, 0 og færdig nederst. Tast 1437, så står der 14.37."
                  : "Dobbelttryk på skiven, så tæller klokken synligt hen til den rigtige tid.")
         }
     }
@@ -102,6 +102,7 @@ struct LockClockPlusForm: View {
             }
             if lock.s.clock.on {
                 ClockPlanSections(plan: $lock.s.clock, place: .lock)
+                if lock.s.clock.roll { ClockTriggerSection(lock: lock) }
                 Section {
                     FieldRow(title: "Operatør øverst", text: $lock.s.carrier, prompt: "fx TDC")
                     Toggle("Tal i batteriet", isOn: $lock.s.batteryNumber)

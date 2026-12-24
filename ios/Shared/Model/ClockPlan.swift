@@ -19,15 +19,23 @@ struct ClockPlan: Codable, Equatable {
     var behavior = "keep"
     /// Varighed i minutter for "glide" og "jump"
     var durMin = 5
-    /// Dobbelttryk: rul synligt til rigtig tid på så mange sekunder
+    /// Nedtællingen: rul synligt til rigtig tid på så mange sekunder. På uret altid med dobbelttryk.
     var roll = true
     var rollSecs = 4.0
     /// Låseskærmen: hold på uret = usynligt tastatur
     var pad = true
+    /// Låseskærmen: hvad der starter nedtællingen, se `ClockTrigger`
+    var rollTouch = "double"
+    var rollPlace = "clock"
+    var rollArea = ClockArea()
+    var rollVolume = "none"
+    var rollAction = true
+    /// Af sig selv efter så mange sekunder (0 = fra)
+    var rollAuto = 0
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case on, kind, offsetMin, fixed, source, behavior, durMin, roll, rollSecs, pad }
+    enum CodingKeys: String, CodingKey { case on, kind, offsetMin, fixed, source, behavior, durMin, roll, rollSecs, pad, rollTouch, rollPlace, rollArea, rollVolume, rollAction, rollAuto }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -36,6 +44,8 @@ struct ClockPlan: Codable, Equatable {
         on = v(.on, d.on); kind = v(.kind, d.kind); offsetMin = v(.offsetMin, d.offsetMin); fixed = v(.fixed, d.fixed)
         source = v(.source, d.source); behavior = v(.behavior, d.behavior); durMin = v(.durMin, d.durMin)
         roll = v(.roll, d.roll); rollSecs = v(.rollSecs, d.rollSecs); pad = v(.pad, d.pad)
+        rollTouch = v(.rollTouch, d.rollTouch); rollPlace = v(.rollPlace, d.rollPlace); rollArea = v(.rollArea, d.rollArea)
+        rollVolume = v(.rollVolume, d.rollVolume); rollAction = v(.rollAction, d.rollAction); rollAuto = v(.rollAuto, d.rollAuto)
     }
 
     static let behaviors: [(id: String, name: String, help: String)] = [

@@ -55,11 +55,11 @@ struct GuideView: View {
                 RowLabel("ClockPlus", icon: "clock.arrow.2.circlepath", color: .orange,
                          detail: "Klokken går forud, viser din forudsigelse eller det klokkeslæt, tilskueren skriver.")
                 RowLabel("Tilbage til rigtig tid", icon: "clock.fill", color: .blue,
-                         detail: "Dobbelttryk på uret: det tæller synligt på plads. Hold på uret = usynligt tastatur (1437 = 14.37).")
+                         detail: "2 tryk på uret: det tæller synligt på plads. Vælg selv sted, tryk, lydknap eller Action-knap under ClockPlus. Hold på uret = usynligt tastatur (1437 = 14.37).")
                 RowLabel("Notifikationer", icon: "bell.badge.fill", color: .red,
                          detail: "Klokke-knappen i editoren. Flet ordet, koden eller sangen ind, så er notifikationen afsløringen. Klip rigtige app-ikoner ud af et screenshot af hjemmeskærmen.")
                 RowLabel("Flere låseskærme", icon: "square.on.square", color: .blue,
-                         detail: "Låseskærm → Ny. Tryk på en for at bruge den, hold på den for at omdøbe eller slette.")
+                         detail: "Låseskærm → Ny. Tryk på en for at bruge den. \"…\" på kortet = omdøb, kopiér eller slet.")
                 RowLabel("Koden", icon: "circle.grid.3x3.fill", color: .gray,
                          detail: "Stryg op og tast. Hvert ciffer går live til uret og Peek.")
                 RowLabel("Oplåsning", icon: "lock.open.fill", color: .green,

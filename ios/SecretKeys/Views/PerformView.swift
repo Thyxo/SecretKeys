@@ -7,7 +7,8 @@
 //   3 tryk på et tomt sted på hjemmeskærmen → lås igen
 //   Dobbelttryk på datoen          → notifikationen, der venter på trykket, kommer
 // Med ClockPlus slået til (LockSettings.clock):
-//   Dobbelttryk på uret            → det ruller synligt til den rigtige tid
+//   Nedtælling (rul til rigtig tid) → det, performeren har valgt: berøring et sted på skærmen, lydknap,
+//                                    Action-knap eller af sig selv (ClockTrigger). Standard: 2 tryk på uret.
 //   Hold på uret ½ sek.            → skærmen er et usynligt tastatur i 8 sek. (TTMM)
 import AudioToolbox
 import SwiftUI
@@ -81,6 +82,8 @@ struct PerformView: View {
                 if fakeStatus { status(size) }
 
                 if padDigits != nil { hiddenPad(size) }
+
+                if s.clock.on, s.clock.roll { touch(size) }
 
                 zones(size: size)
             }
@@ -255,16 +258,28 @@ struct PerformView: View {
 
     // MARK: ClockPlus
 
-    /// Usynligt felt over uret: dobbelttryk = rul til rigtig tid, hold = usynligt tastatur
+    /// Berøringen, der starter nedtællingen, dér hvor performeren har valgt
+    private func touch(_ size: CGSize) -> some View {
+        let area = s.clockTouchArea, hold = s.clock.rollTouch == "hold", exit = exitHeight(size) / max(1, size.height)
+        return SecretTouch(kind: s.clock.rollTouch, allowed: { at in
+            guard phase == .lock, p == 0, open == 0, padDigits == nil else { return false }
+            // Hold øverst til højre er vejen ud
+            if hold, at.x > 0.75, at.y < exit { return false }
+            return area.contains(Double(at.x), Double(at.y))
+        }, fire: { lock.rollBack() })
+        .frame(width: 1, height: 1)
+        .allowsHitTesting(false)
+    }
+
+    /// Usynligt felt over uret: hold = usynligt tastatur
     @ViewBuilder
     private func clockZone(_ size: CGSize) -> some View {
-        if s.clock.on, padDigits == nil {
+        if s.clock.on, s.clock.pad, !s.clockHoldTaken, padDigits == nil {
             let sy = size.height / 852
             Color.clear
                 .frame(width: size.width, height: max(80, s.clockSize + 20) * sy)
                 .contentShape(Rectangle())
-                .simultaneousGesture(TapGesture(count: 2).onEnded { lock.rollBack() })
-                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in if s.clock.pad { openPad() } })
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in openPad() })
                 .padding(.top, (LockClock.top + s.clockY - 10) * sy)
         }
     }

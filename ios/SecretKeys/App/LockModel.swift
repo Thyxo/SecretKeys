@@ -271,6 +271,30 @@ final class LockModel: ObservableObject {
     }
 
     /// Dobbelttryk på uret: tæl synligt hen til den rigtige tid
+    /// Lydstyrkeknapperne under Perform
+    private let keys = VolumeKeys()
+    private var ready: NSObjectProtocol?
+
+    private func startTriggers() {
+        guard s.clock.on, s.clock.roll else { return }
+        keys.start(s.clock.rollVolume) { [weak self] in self?.rollBack() }
+        ready = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.keys.resume() }
+        }
+        guard s.clock.rollAuto > 0 else { return }
+        let mine = performStarted, secs = Double(s.clock.rollAuto)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(secs * 1e9))
+            if let self, self.performStarted == mine { self.rollBack() }
+        }
+    }
+
+    private func stopTriggers() {
+        keys.stop()
+        if let ready { NotificationCenter.default.removeObserver(ready) }
+        ready = nil
+    }
+
     func rollBack() {
         guard performing, run.rollBack(RelayCodec.nowMs()) else { return }
         rolling = true
@@ -482,6 +506,7 @@ final class LockModel: ObservableObject {
         }
         refreshBadges()
         performing = true
+        startTriggers()
         tellClock(force: true)
         UIApplication.shared.isIdleTimerDisabled = true
     }
@@ -490,6 +515,7 @@ final class LockModel: ObservableObject {
         relay.stop()
         relay.onState = nil
         performing = false
+        stopTriggers()
         tellClock(force: true)
         UIApplication.shared.isIdleTimerDisabled = false
     }

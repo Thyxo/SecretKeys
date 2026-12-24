@@ -82,6 +82,7 @@ jobs:
           cd ios
           APP=build/SecretKeys.xcarchive/Products/Applications/SecretKeys.app
           ls "$APP/PlugIns" || { echo "Tastatur-udvidelsen mangler i appen"; exit 1; }
+          ls "$APP/Metadata.appintents" && grep -c CountdownIntent "$APP/Metadata.appintents/extract.actionsdata" || echo "Action-genvejen mangler i appen"
           codesign -f -s - --entitlements Entitlements/Keyboard.entitlements "$APP/PlugIns/Keyboard.appex" || echo "codesign (tastatur) fejlede – fortsætter"
           codesign -f -s - --entitlements Entitlements/App.entitlements "$APP" || echo "codesign (app) fejlede – fortsætter"
           codesign -d --entitlements - "$APP/PlugIns/Keyboard.appex" 2>/dev/null | head -20 || true
