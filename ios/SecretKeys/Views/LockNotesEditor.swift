@@ -334,35 +334,38 @@ private struct OwnIcons: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if busy {
-                    ProgressView("Finder ikonerne").padding(.top, 60)
-                } else if !found.isEmpty {
-                    Text("Fjern dem, du ikke vil have, med et tryk.").font(.subheadline).foregroundStyle(.secondary).padding(.top, 12)
-                    LazyVGrid(columns: columns, spacing: 20) {
-                        ForEach(found.indices, id: \.self) { i in
-                            Button { if off.remove(i) == nil { off.insert(i) } } label: {
-                                tile(found[i]).opacity(off.contains(i) ? 0.25 : 1)
-                                    .overlay(alignment: .bottomTrailing) {
-                                        Image(systemName: off.contains(i) ? "circle" : "checkmark.circle.fill")
-                                            .symbolRenderingMode(.palette).foregroundStyle(.white, .orange).offset(x: 5, y: 5)
-                                    }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(20)
-                } else {
-                    if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding([.top, .horizontal], 20) }
-                    LazyVGrid(columns: columns, spacing: 20) {
-                        ForEach(lock.ownIcons, id: \.self) { name in
-                            if let i = lock.noteImage(name) {
-                                Button { pick("img:" + name); dismiss() } label: { tile(i) }
-                                    .buttonStyle(.plain)
-                                    .contextMenu { Button("Slet", systemImage: "trash", role: .destructive) { lock.removeIcon(name) } }
+                // Uden VStack lægger de sig oven på hinanden
+                VStack(spacing: 0) {
+                    if busy {
+                        ProgressView("Finder ikonerne").padding(.top, 60)
+                    } else if !found.isEmpty {
+                        Text("Fjern dem, du ikke vil have, med et tryk.").font(.subheadline).foregroundStyle(.secondary).padding(.top, 12)
+                        LazyVGrid(columns: columns, spacing: 20) {
+                            ForEach(found.indices, id: \.self) { i in
+                                Button { if off.remove(i) == nil { off.insert(i) } } label: {
+                                    tile(found[i]).opacity(off.contains(i) ? 0.25 : 1)
+                                        .overlay(alignment: .bottomTrailing) {
+                                            Image(systemName: off.contains(i) ? "circle" : "checkmark.circle.fill")
+                                                .symbolRenderingMode(.palette).foregroundStyle(.white, .orange).offset(x: 5, y: 5)
+                                        }
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
+                        .padding(20)
+                    } else {
+                        if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding([.top, .horizontal], 20) }
+                        LazyVGrid(columns: columns, spacing: 20) {
+                            ForEach(lock.ownIcons, id: \.self) { name in
+                                if let i = lock.noteImage(name) {
+                                    Button { pick("img:" + name); dismiss() } label: { tile(i) }
+                                        .buttonStyle(.plain)
+                                        .contextMenu { Button("Slet", systemImage: "trash", role: .destructive) { lock.removeIcon(name) } }
+                                }
+                            }
+                        }
+                        .padding(20)
                     }
-                    .padding(20)
                 }
             }
             .navigationTitle(found.isEmpty ? "Dine ikoner" : "Fundet")
