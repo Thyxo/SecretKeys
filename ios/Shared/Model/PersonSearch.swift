@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Finder de mest kendte personer ud fra en del af navnet ("de morgan" → Augustus De Morgan, William De Morgan …).
 /// Kilder: Wikipedia (dansk + engelsk) og Wikidata (er det et menneske, navn, beskrivelse).
@@ -7,6 +10,15 @@ import Foundation
 struct PersonSearch {
     typealias Fetch = (URL) async throws -> Data
     let fetch: Fetch
+
+    /// Mod den rigtige Wikipedia (appen og uret)
+    static let live = PersonSearch { url in
+        var r = URLRequest(url: url, timeoutInterval: 10)
+        r.setValue("PeekNames/1", forHTTPHeaderField: "User-Agent")
+        let (data, resp) = try await URLSession.shared.data(for: r)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
 
     struct Found: Equatable {
         var people: [PersonGuess.Person] = []

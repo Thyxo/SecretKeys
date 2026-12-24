@@ -100,7 +100,7 @@ final class WatchModel: NSObject, ObservableObject {
     }
 
     private func show(_ f: String) {
-        if f != face { clockTyped = nil }        // en anden skive kan have en anden kilde
+        if f != face { clockTyped = nil; nameTried = "" }        // en anden skive kan have en anden kilde
         face = f
         defaults.set(f, forKey: "ur.face")
         defaults.set(faceAt, forKey: "ur.faceAt")
@@ -122,7 +122,7 @@ final class WatchModel: NSObject, ObservableObject {
     private func install(_ data: Data) {
         guard let p = FacePack.read(data) else { return }
         faces.install(p)
-        if p.design.id == face { clockTyped = nil }
+        if p.design.id == face { clockTyped = nil; nameTried = "" }
         if pendingFace == p.design.id { pendingFace = nil; show(p.design.id) }
     }
 
@@ -156,10 +156,40 @@ final class WatchModel: NSObject, ObservableObject {
         if p.songSince > lastSongSince { lastSongSince = p.songSince }
         if p.finalAt > lastFinalAt { lastFinalAt = p.finalAt }
         if p.codeAt > lastCodeAt { lastCodeAt = p.codeAt }
-        let shown = p.cleared(before: clearedAt)
+        var shown = p.cleared(before: clearedAt)
+        if shown.fullName.isEmpty { shown.take(name) }
         if shown != peek { peek = shown }
+        findName()
         findClock()
         followRoll(p.lockClock)
+    }
+
+    /// Navnet, uret selv har slået op, og teksten, det sidst blev prøvet med
+    private var name: PersonGuess?
+    private var nameTried = ""
+    private var nameTask: Task<Void, Never>?
+
+    /// Viser skiven peeket "Fuldt navn", slår uret selv op (telefonens app kan være lukket).
+    /// Har Peek på telefonen allerede lagt et navn i rummet, gælder det.
+    private func findName() {
+        let text = peek.final
+        guard !text.isEmpty, peek.fullName.isEmpty, text != nameTried, PersonSearch.couldBeName(text),
+              let d = faces.design(face), d.uses("person") else { return }
+        nameTried = text
+        nameTask?.cancel()
+        nameTask = Task { @MainActor [weak self] in
+            for _ in 0..<2 {        // uret kan være ved at vågne: prøv én gang til
+                guard let found = try? await PersonSearch.live.find(text) else {
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    if Task.isCancelled { return }
+                    continue
+                }
+                guard let self, !Task.isCancelled else { return }
+                self.name = PersonGuess(q: text, found: found, now: UrPoller.nowMs())
+                if self.peek.fullName.isEmpty { self.peek.take(self.name) }
+                return
+            }
+        }
     }
 
     /// Ruller klokken på telefonen, skal skiven tegnes lige så tit
@@ -202,6 +232,7 @@ final class WatchModel: NSObject, ObservableObject {
         clearedAt = UrPoller.nowMs()
         defaults.set(clearedAt, forKey: "ur.clearedAt")
         clockTyped = nil
+        nameTried = ""
         peek = peek.cleared(before: clearedAt)
         WKInterfaceDevice.current().play(.click)
     }

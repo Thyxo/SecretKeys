@@ -371,7 +371,18 @@ do {
     var st: [String: Any] = ["keys": ["text": "de  morgan", "at": 200.0, "done": true], "person": person]
     let p = UrPeek.read(st)
     check(p.final == "de  morgan" && p.person == "Augustus De Morgan" && p.finalShown == "Augustus De Morgan?", "navn: bud vises")
-    check(FaceInput(peek: p).value("person") == "Augustus De Morgan" && p.cleared(before: 300).person.isEmpty, "navn: felt og ryd")
+    check(FaceInput(peek: p).value("person") == "Augustus De Morgan" && FaceInput(peek: p).value("final") == "de  morgan"
+          && p.cleared(before: 300).fullName.isEmpty, "navn: eget felt, ordet for sig, og ryd")
+    var typed = PersonGuess.read(st)!
+    typed.full = true
+    var own = UrPeek(); own.final = "de morgan"; own.take(typed)
+    check(own.fullName == "Augustus De Morgan" && own.finalShown == "de morgan", "navn: skrev de det hele, vises navnet også")
+    own = UrPeek(); own.final = "paris"; own.take(typed)
+    check(own.fullName.isEmpty && FaceInput(peek: own).value("person").isEmpty, "navn: tomt, når der intet navn er")
+    var fd = FaceDesign(); fd.layers = [FaceLayer(.text) { $0.source = "final" }]
+    let without = fd.uses("person")
+    fd.layers.append(FaceLayer(.icon) { $0.when = "has"; $0.whenSource = "person" })
+    check(!without && fd.uses("person"), "navn: bruger skiven feltet")
     let g = PersonGuess.read(st)!
     check(g.all.count == 2 && g.fits("de morgan") && !g.fits("de morga"), "navn: hører til teksten")
     var other = g
@@ -379,7 +390,7 @@ do {
     st["person"] = other.patch["person"]
     check(UrPeek.read(st).person == "William De Morgan" && PersonGuess.read(st) == other, "navn: vælg et andet bud")
     person["weak"] = true; st["person"] = person
-    check(UrPeek.read(st).finalShown == "de  morgan", "navn: svagt bud vises ikke på uret")
+    check(UrPeek.read(st).finalShown == "de  morgan" && UrPeek.read(st).fullName == "Augustus De Morgan?", "navn: svagt bud vises ikke på uret")
     person["weak"] = false; person["q"] = "andet"; st["person"] = person
     check(UrPeek.read(st).person.isEmpty, "navn: gammelt bud vises ikke")
     st["person"] = ["q": "de morgan", "at": 1.0, "ok": false]
@@ -413,11 +424,7 @@ do {
 
 // Rigtige navne mod Wikipedia: kør med NAVNE=1 (fejler aldrig, viser kun rækkefølgen)
 if ProcessInfo.processInfo.environment["NAVNE"] != nil {
-    let live = PersonSearch { url in
-        var r = URLRequest(url: url, timeoutInterval: 10)
-        r.setValue("PeekNames/1", forHTTPHeaderField: "User-Agent")
-        return try await URLSession.shared.data(for: r).0
-    }
+    let live = PersonSearch.live
     for q in ["de morgan", "mikkelsen", "einstein", "swift", "bohr", "vestergaard", "paris", "margrethe", "messi", "jordan", "hest", "mads mik", "kennedy", "blinding lights", "h c andersen", "laudrup", "sørensen"] {
         let t0 = Date()
         do {

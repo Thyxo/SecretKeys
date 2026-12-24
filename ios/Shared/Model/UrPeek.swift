@@ -22,6 +22,8 @@ struct UrPeek: Equatable {
     var finalAt = 0.0
     /// Det sandsynlige fulde navn, når kun en del blev skrevet ("" = intet sikkert bud)
     var person = ""
+    /// Peeket "Fuldt navn": hele navnet, også når tilskueren selv skrev det. "?" til sidst = usikkert bud.
+    var fullName = ""
     /// Det færdige, som skiverne viser. Spørgsmålstegnet = et bud, ikke det tilskueren skrev.
     var finalShown: String { person.isEmpty ? final : person + "?" }
 
@@ -93,7 +95,7 @@ struct UrPeek: Equatable {
         }
         // Live-tekst, der er ældre end den færdige, er forbi
         if liveAt <= p.finalAt { p.live = "" }
-        if let g = PersonGuess.read(st), g.fits(p.final), !g.full, !g.weak { p.person = g.best.name }
+        p.take(PersonGuess.read(st))
         p.liveAt = p.live.isEmpty ? 0 : liveAt
         if let l = st["lock"] as? [String: Any] {
             let digits = (l["digits"] as? String ?? "").filter(\.isNumber)
@@ -119,6 +121,13 @@ struct UrPeek: Equatable {
         readSong(st, into: &p, now: now)
         readOther(st, into: &p)
         return p
+    }
+
+    /// Læg et navn på, hvis det hører til den færdige tekst
+    mutating func take(_ g: PersonGuess?) {
+        guard let g, g.fits(final) else { return }
+        fullName = g.best.name + (g.weak ? "?" : "")
+        person = g.full || g.weak ? "" : g.best.name
     }
 
     private static func readOther(_ st: [String: Any], into p: inout UrPeek) {
@@ -165,7 +174,7 @@ struct UrPeek: Equatable {
     func cleared(before t: Double) -> UrPeek {
         var p = self
         if p.liveAt <= t { p.live = ""; p.liveAt = 0 }
-        if p.finalAt <= t { p.final = ""; p.person = "" }          // finalAt bliver: ellers vibrerer uret for den samme tekst igen
+        if p.finalAt <= t { p.final = ""; p.person = ""; p.fullName = "" }          // finalAt bliver: ellers vibrerer uret for den samme tekst igen
         if p.codeLiveAt <= t { p.codeLive = ""; p.codeLiveAt = 0 }
         if p.codeAt <= t { p.code = ""; p.codeText = "" }
         p.other = p.other.filter { $0.value.at > t }

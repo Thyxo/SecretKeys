@@ -355,6 +355,11 @@ struct FaceDesign: Codable, Equatable, Identifiable {
         return d
     }
 
+    /// Bruger et synligt lag dette peek (som tekst eller til at vise sig)?
+    func uses(_ source: String) -> Bool {
+        layers.contains { !$0.hidden && (($0.kind == .text && $0.source == source) || ($0.when != "always" && $0.whenSource == source)) }
+    }
+
     /// Har skiven et lag med ClockPlus?
     var usesClock: Bool { layers.contains { $0.clock && $0.showsTime } }
 
@@ -519,8 +524,10 @@ enum FaceSource {
         Group(title: "Keys", items: [
             Item(id: "word", name: "Ord", help: "Det tilskueren skriver, bogstav for bogstav, og bagefter det færdige."),
             Item(id: "final", name: "Færdigt ord", help: "Først når tilskueren trykker retur."),
-            Item(id: "person", name: "Fuldt navn", help: "Skrev de kun en del af et navn: det mest sandsynlige hele navn. Ellers det færdige ord."),
             Item(id: "live", name: "Skrives nu", help: "Kun mens der skrives."),
+        ]),
+        Group(title: "Fuldt navn", items: [
+            Item(id: "person", name: "Fuldt navn", help: "De skriver \"de morgan\", skiven viser Augustus De Morgan. Uret slår selv op. Et spørgsmålstegn betyder et usikkert bud."),
         ]),
         Group(title: "Låseskærm", items: [
             Item(id: "code", name: "Kode", help: "Cifrene, mens de tastes: 110410"),
@@ -653,7 +660,7 @@ struct FaceInput {
         case "word": return live.isEmpty ? final : live
         case "final": return final
         case "live": return live
-        case "person": return final.isEmpty || p.person.isEmpty ? final : p.person
+        case "person": return fresh(p.fullName, p.finalAt)
         case "code": return code
         case "codeClock": return Self.pairs(code).joined(separator: ":")
         case "codeText": return codeText.isEmpty ? code : codeText
@@ -721,6 +728,7 @@ struct FaceInput {
         let at = now.timeIntervalSince1970 * 1000
         var p = UrPeek()
         p.final = "Paris"; p.finalAt = at - 1000
+        p.fullName = "Augustus De Morgan"
         p.live = "Paris"; p.liveAt = at
         p.code = "110410"; p.codeText = "11. april 2010"; p.codeAt = at
         p.song = "Blinding Lights"; p.artist = "The Weeknd"; p.songTyped = true; p.songPlaying = true

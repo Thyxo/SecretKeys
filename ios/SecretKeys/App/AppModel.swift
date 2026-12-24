@@ -276,24 +276,16 @@ final class AppModel: ObservableObject {
         relay.send(["keys": NSNull(), "googleLive": NSNull(), "keysCmd": NSNull(), "person": NSNull()])
     }
 
-    private static let personSearch = PersonSearch { url in
-        var r = URLRequest(url: url, timeoutInterval: 8)
-        r.setValue("PeekNames/1", forHTTPHeaderField: "User-Agent")
-        let (data, resp) = try await URLSession.shared.data(for: r)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return data
-    }
-
     /// Slå teksten op og læg buddet i rummet, så uret får det. Fejl er tavse: Peek viser altid det skrevne.
     private func findPerson(_ text: String) {
         if let g = person, g.fits(text) { return }   // retur + luk giver samme tekst to gange: behold (også et valgt bud)
         personTask?.cancel()
         guard PersonSearch.couldBeName(text) else { return }
         personTask = Task { [weak self] in
-            guard let found = try? await Self.personSearch.find(text), !Task.isCancelled, let self, self.fullName,
+            guard let found = try? await PersonSearch.live.find(text), !Task.isCancelled, let self, self.fullName,
                   let g = PersonGuess(q: text, found: found, now: RelayCodec.nowMs()) else { return }
             self.person = g
-            if !g.full { self.relay.send(g.patch) }
+            self.relay.send(g.patch)
         }
     }
 
