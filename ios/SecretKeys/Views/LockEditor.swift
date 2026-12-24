@@ -227,14 +227,15 @@ struct LockEditor: View {
         let w = 356 * sx
         let top = (LockClock.top + lock.s.clockY - 6) * sy, h = (lock.s.clockSize + 14) * sy
 
-        // Toppen: Dynamic Island og hængelås
+        // Toppen: Dynamic Island og hængelås. Øen med lås går fra 110 til 278 pt (`IslandOverlay`)
+        let island = lock.s.island && IslandOverlay.hasIsland
         Button { panel = .top } label: {
             Capsule().stroke(line, lineWidth: 2)
-                .frame(width: 150 * sx, height: 46 * sy)
+                .frame(width: (island ? 180 : 150) * sx, height: 46 * sy)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .position(x: size.width / 2, y: 30 * sy)
+        .position(x: (island ? 194 : 196.5) * sx, y: 29.5 * sy)
         .accessibilityLabel("Dynamic Island og hængelås")
 
         // Uret: tryk = skrift, træk = op og ned

@@ -149,6 +149,18 @@ struct PillButton: View {
     }
 }
 
+/// Rund "…"-knap i hjørnet af et kort
+struct MoreDot: View {
+    var body: some View {
+        Image(systemName: "ellipsis").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(Circle().fill(.black.opacity(0.55)))
+            .overlay { Circle().stroke(.white.opacity(0.25), lineWidth: 1) }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+}
+
 /// Et tekstfelt med sin egen kladde. Bindes feltet direkte til indstillingerne, tegnes alt om ved hvert tegn,
 /// og ved hurtig skrivning lægger den gamle tekst sig over den nye. Kladden gives videre, når der er en lille pause.
 struct DraftField: View {

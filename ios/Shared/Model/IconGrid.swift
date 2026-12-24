@@ -117,15 +117,53 @@ enum IconGrid {
                 from[y + o] = min(from[y + o], edge[y] - reach)
             }
         }
-        var out = icon
+        func masked(_ x: Int, _ y: Int) -> Bool { x >= from[y] }
+        /// Ikonets yderste kant: 1 er selve kanten
+        func rim(_ x: Int, _ y: Int) -> Double {
+            let u = abs((Double(x) + 0.5) / Double(s) * 2 - 1), v = abs((Double(y) + 0.5) / Double(s) * 2 - 1)
+            return pow(u, 5) + pow(v, 5)
+        }
+        // Passer spejlbilledet med det, der ses lige uden for tallet? Ellers (fx en prik i venstre side) udglattes der i stedet.
+        var off = 0, band = 0
+        for y in 0..<s {
+            for x in max(0, from[y] - 4)..<s where !masked(x, y) && rim(x, y) < 0.8 {
+                guard masked(min(s - 1, x + 4), y) || (y >= 4 && masked(x, y - 4)) else { continue }
+                let a = (y * s + x) * 4, b = (y * s + s - 1 - x) * 4
+                band += 1
+                if (0..<3).contains(where: { abs(Int(icon.px[a + $0]) - Int(icon.px[b + $0])) > 24 }) { off += 1 }
+            }
+        }
+        let mirrored = off * 50 <= band
+
+        var out = icon, inner: [Int] = []
         for y in 0..<s {
             for x in max(0, from[y])..<max(s, from[y]) {
                 // Når tallet forbi midten, er spejlbilledet selv dækket: tag det første synlige lige under
                 var u = s - 1 - x, v = y
-                if u >= from[y] { u = x; while v < s - 1, x >= from[v] { v += 1 } }
+                let smooth = !mirrored && rim(x, y) < 0.8
+                if u >= from[y] || smooth { u = x; while v < s - 1, x >= from[v] { v += 1 } }
+                if smooth { inner.append(y * s + x) }
                 let a = (y * s + x) * 4, b = (v * s + u) * 4
                 for c in 0..<4 { out.px[a + c] = icon.px[b + c] }
             }
+        }
+        // Udglat indefter fra det, der ses rundt om
+        if !inner.isEmpty {
+            var f = out.px.map(Float.init)
+            // Kantens lysstribe må ikke løbe ind i ikonet, så de naboer tæller ikke med
+            let near: [[Int]] = inner.map { i in
+                [i - s, i + s, i - 1, i + 1].filter { j in j >= 0 && j < s * s && rim(j % s, j / s) < 0.8 }.map { $0 * 4 }
+            }
+            for _ in 0..<240 {
+                for (n, i) in inner.enumerated() where !near[n].isEmpty {
+                    for c in 0..<3 {
+                        var sum: Float = 0
+                        for j in near[n] { sum += f[j + c] }
+                        f[i * 4 + c] = sum / Float(near[n].count)
+                    }
+                }
+            }
+            for i in inner { for c in 0..<3 { out.px[i * 4 + c] = UInt8(max(0, min(255, f[i * 4 + c].rounded()))) } }
         }
         return out
     }

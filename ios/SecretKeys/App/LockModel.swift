@@ -377,7 +377,7 @@ final class LockModel: ObservableObject {
 
     /// Slet billeder, ingen gemt låseskærm bruger mere (ved start, så Fortryd stadig virker)
     private func cleanNoteImages() {
-        let used = Set((s.notes + LockScreens.load().items.flatMap(\.s.notes)).flatMap(\.images))
+        let used = Set((s.notes + LockScreens.load().all.flatMap(\.s.notes)).flatMap(\.images))
         for u in (try? FileManager.default.contentsOfDirectory(at: Self.noteDir, includingPropertiesForKeys: nil)) ?? []
             where !used.contains(u.deletingPathExtension().lastPathComponent) && !u.lastPathComponent.hasPrefix(Self.own) { try? FileManager.default.removeItem(at: u) }
     }
@@ -427,7 +427,7 @@ final class LockModel: ObservableObject {
 
     func removeIcon(_ name: String) {
         ownIcons.removeAll { $0 == name }
-        let used = (s.notes + LockScreens.load().items.flatMap(\.s.notes)).flatMap(\.images)
+        let used = (s.notes + LockScreens.load().all.flatMap(\.s.notes)).flatMap(\.images)
         if !used.contains(name) { try? FileManager.default.removeItem(at: Self.noteDir.appendingPathComponent(name + ".png")) }
     }
 

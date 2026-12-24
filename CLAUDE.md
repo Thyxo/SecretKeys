@@ -91,6 +91,7 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Panelets tastatur (2.5.1): kun over 140 pt tæller (`setKeyboard`; et Bluetooth-tastatur giver en bjælke på ca. 80 pt, også efter "Færdig"). Ingen `.keyboard`-værktøjslinje i panelet: den tæller med i tastaturets højde, men er gennemsigtig (hul). "Færdig" står i panelets top.
 - Tekstfelter til `lock.s` og `model.cfg` er `DraftField`/`FieldRow` (egen kladde, gives videre efter 0,18 s). Bind aldrig et `TextField` direkte: hvert tegn tegner alt om, og hurtig skrivning taber bogstaver.
 - iOS 26-docken har samme ikonstørrelse, men sine egne afstande (88 pt mod sidens 93): `IconGrid.dockRow`.
+- **Aldrig `.contextMenu` på kort inde i én `List`/`Form`-række** (gallerierne): iOS viser menuen for det første kort, og ejeren kan miste en låseskærm. Brug `MoreDot`-menuen. Slettede låseskærme ligger i `File.trash` (10 stk., med billeder).
 - Banner på hjemmeskærmen: `PerformView.homeNotes`.
 - Den store island: 94,3–298,7 pt, Face ID midt i 273,8. Telefonens egen island dækker 133–260 pt. På kode-skærmen tegnes statuslinjen kort (uden signal), som iOS gør.
 

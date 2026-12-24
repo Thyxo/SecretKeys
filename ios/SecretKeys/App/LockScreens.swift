@@ -14,12 +14,17 @@ final class LockScreens: ObservableObject {
     struct File: Codable, Equatable {
         var current = ""
         var items: [SavedLock] = []
+        /// Slettet for nylig, nyeste først. Baggrunden bliver liggende, så de kan gendannes.
+        var trash: [SavedLock] = []
+        /// Alle, også de slettede: deres billeder må ikke ryddes væk
+        var all: [SavedLock] { items + trash }
 
         init() {}
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             current = (try? c.decode(String.self, forKey: .current)) ?? ""
             items = (try? c.decode([SavedLock].self, forKey: .items)) ?? []
+            trash = (try? c.decode([SavedLock].self, forKey: .trash)) ?? []
         }
     }
 
@@ -115,10 +120,24 @@ final class LockScreens: ObservableObject {
     func delete(_ id: String) {
         guard file.items.count > 1, let i = file.items.firstIndex(where: { $0.id == id }) else { return }
         if id == file.current { select(file.items[i == 0 ? 1 : i - 1].id) }
-        file.items.removeAll { $0.id == id }
-        thumbs[id] = nil
+        guard let at = file.items.firstIndex(where: { $0.id == id }) else { return }
+        file.trash.insert(file.items.remove(at: at), at: 0)
+        while file.trash.count > 10 {
+            let old = file.trash.removeLast()
+            for e in ["jpg", "png"] { try? FileManager.default.removeItem(at: Self.url(old.id, e)) }
+        }
         save()
-        for e in ["jpg", "png"] { try? FileManager.default.removeItem(at: Self.url(id, e)) }
+    }
+
+    /// Hent en slettet låseskærm tilbage og vælg den
+    func restore(_ id: String) {
+        guard let i = file.trash.firstIndex(where: { $0.id == id }) else { return }
+        var it = file.trash.remove(at: i)
+        it.name = free(it.name)
+        file.items.append(it)
+        save()
+        if thumbs[id] == nil { thumbs[id] = UIImage(contentsOfFile: Self.url(id, "png").path) }
+        select(id)
     }
 
     func name(_ id: String) -> String { file.items.first { $0.id == id }?.name ?? "Låseskærm" }
@@ -126,9 +145,13 @@ final class LockScreens: ObservableObject {
     private func free(_ base: String) -> String {
         let used = Set(file.items.map(\.name))
         if !used.contains(base) { return base }
+        // En kopi af "Min låseskærm 2" hedder 3, ikke "2 2"
+        var words = base.split(separator: " ")
+        if words.count > 1, let end = words.last, Int(end) != nil { words.removeLast() }
+        let stem = words.joined(separator: " ")
         var n = 2
-        while used.contains("\(base) \(n)") { n += 1 }
-        return "\(base) \(n)"
+        while used.contains("\(stem) \(n)") { n += 1 }
+        return "\(stem) \(n)"
     }
 }
 
@@ -168,13 +191,29 @@ struct LockGallery: View {
             Button("Slet", role: .destructive) { screens.delete(id) }
             Button("Annullér", role: .cancel) {}
         } message: { id in
-            Text(id == screens.current ? "Det er den, du bruger lige nu. En anden bliver valgt i stedet." : "Den er ikke i brug. Din valgte låseskærm, “\(screens.name(screens.current))”, bliver.")
+            Text((id == screens.current ? "Det er den, du bruger lige nu. En anden bliver valgt i stedet." : "Den er ikke i brug. Din valgte låseskærm, “\(screens.name(screens.current))”, bliver.") + " Du kan hente den tilbage under Ny.")
         }
     }
 
     private func card(_ it: SavedLock) -> some View {
         let on = it.id == screens.current
-        return Button {
+        return pick(it, on).overlay(alignment: .topTrailing) { more(it, on) }.id(it.id)
+    }
+
+    /// En synlig knap på hvert kort. Et langt tryk (contextMenu) dur ikke her: hele galleriet er én række i en liste,
+    /// og iOS viser så menuen for det forkerte kort.
+    private func more(_ it: SavedLock, _ on: Bool) -> some View {
+        Menu {
+            if !on { Button("Vælg", systemImage: "checkmark") { screens.select(it.id) } }
+            Button("Duplikér", systemImage: "plus.square.on.square") { screens.select(it.id); screens.add(copy: true) }
+            Button("Omdøb", systemImage: "pencil") { name = it.name; naming = it.id }
+            if screens.file.items.count > 1 { Button("Slet “\(it.name)”", systemImage: "trash", role: .destructive) { doomed = it.name; deleting = it.id } }
+        } label: { MoreDot() }
+        .accessibilityLabel("Mere for " + it.name)
+    }
+
+    private func pick(_ it: SavedLock, _ on: Bool) -> some View {
+        Button {
             if on { edit() } else {
                 screens.select(it.id)
                 UISelectionFeedbackGenerator().selectionChanged()
@@ -198,20 +237,18 @@ struct LockGallery: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .id(it.id)
         .accessibilityLabel(it.name + (on ? ", valgt. Redigér" : ""))
-        .contextMenu {
-            if !on { Button("Vælg", systemImage: "checkmark") { screens.select(it.id) } }
-            Button("Duplikér", systemImage: "plus.square.on.square") { screens.select(it.id); screens.add(copy: true) }
-            Button("Omdøb", systemImage: "pencil") { name = it.name; naming = it.id }
-            if screens.file.items.count > 1 { Button("Slet “\(it.name)”", systemImage: "trash", role: .destructive) { doomed = it.name; deleting = it.id } }
-        }
     }
 
     private var new: some View {
         Menu {
             Button("Kopi af den valgte", systemImage: "plus.square.on.square") { screens.add(copy: true) }
             Button("Tom låseskærm", systemImage: "plus") { screens.add(copy: false) }
+            if !screens.file.trash.isEmpty {
+                Menu("Hent slettet tilbage", systemImage: "arrow.uturn.backward") {
+                    ForEach(screens.file.trash) { t in Button(t.name) { screens.restore(t.id) } }
+                }
+            }
         } label: {
             VStack(spacing: 8) {
                 RoundedRectangle(cornerRadius: 0.13 * width, style: .continuous)

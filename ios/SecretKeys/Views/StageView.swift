@@ -129,7 +129,14 @@ private struct StageList: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     newFace
-                    ForEach(faces.designs) { d in card(d.id, d).contextMenu { menu(d.id) } }
+                    // Synlig knap i stedet for langt tryk: i en liste-række kan iOS vise menuen for den forkerte
+                    ForEach(faces.designs) { d in
+                        card(d.id, d).overlay(alignment: .topTrailing) {
+                            Menu { menu(d.id) } label: { MoreDot() }
+                                .accessibilityLabel("Mere for " + faces.name(d.id))
+                                .offset(x: 8, y: -8)
+                        }
+                    }
                     ForEach(FaceID.builtin, id: \.id) { f in card(f.id, nil) }
                 }
                 .padding(.horizontal, 16)
@@ -191,7 +198,7 @@ private struct StageList: View {
         Button("Redigér", systemImage: "paintbrush") { faces.select(id); path = [id] }
         Button("Duplikér", systemImage: "plus.square.on.square") { faces.duplicate(id) }
         Button("Omdøb", systemImage: "pencil") { faces.select(id); name = faces.name(id); naming = true }
-        Button("Slet", systemImage: "trash", role: .destructive) { faces.select(id); deleting = true }
+        Button("Slet “\(faces.name(id))”", systemImage: "trash", role: .destructive) { faces.select(id); deleting = true }
     }
 
     // MARK: Status
