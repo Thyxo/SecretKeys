@@ -22,6 +22,15 @@
       },
       "versions": [
         {
+          "version": "2.5.2",
+          "buildVersion": "73",
+          "date": "2026-12-24T11:18:10Z",
+          "localizedDescription": "Build 73",
+          "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v2.5.2-73/SecretKeys-Watch.ipa",
+          "size": 2499179,
+          "minOSVersion": "18.0"
+        },
+        {
           "version": "2.5.1",
           "buildVersion": "71",
           "date": "2026-12-24T02:05:20Z",
@@ -101,21 +110,12 @@
           "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v1.8.0-47/SecretKeys-Watch.ipa",
           "size": 1021675,
           "minOSVersion": "18.0"
-        },
-        {
-          "version": "1.7.1",
-          "buildVersion": "46",
-          "date": "2026-12-17T16:52:37Z",
-          "localizedDescription": "Build 46",
-          "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v1.7.1-46/SecretKeys-Watch.ipa",
-          "size": 989756,
-          "minOSVersion": "18.0"
         }
       ],
-      "version": "2.5.1",
-      "versionDate": "2026-12-24T02:05:20Z",
-      "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v2.5.1-71/SecretKeys-Watch.ipa",
-      "size": 2499689
+      "version": "2.5.2",
+      "versionDate": "2026-12-24T11:18:10Z",
+      "downloadURL": "https://github.com/Thyxo/SecretKeys/releases/download/v2.5.2-73/SecretKeys-Watch.ipa",
+      "size": 2499179
     }
   ],
   "news": []
