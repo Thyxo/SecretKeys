@@ -377,7 +377,7 @@ struct LockEditor: View {
     private func tools(_ size: CGSize) -> some View {
         let sx = size.width / 393, sy = size.height / 852
         pill("Annuller", action: cancel).position(x: 68 * sx, y: 30 * sy)
-        pill("OK", action: close).position(x: 325 * sx, y: 30 * sy)
+        pill("OK", action: { close() }).position(x: 325 * sx, y: 30 * sy)
 
         HStack(spacing: 11) {
             PhotosPicker(selection: $photo, matching: .images, photoLibrary: .shared()) {
