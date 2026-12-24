@@ -47,7 +47,7 @@ struct LockNotesForm: View {
         }
         .navigationTitle("Notifikationer")
         .navigationBarTitleDisplayMode(.inline)
-        .dismissableKeyboard()
+        .dismissableKeyboard(bar: !live)
         .seeThrough(live)
     }
 
@@ -126,9 +126,9 @@ struct LockNoteForm: View {
             }
 
             Section {
-                TextField("Titel", text: $n.title).focused($field, equals: .title).id(Field.title)
-                TextField("Undertitel (valgfri)", text: $n.subtitle).focused($field, equals: .subtitle).id(Field.subtitle)
-                TextField("Tekst", text: $n.text, axis: .vertical).lineLimit(1...5).focused($field, equals: .text).id(Field.text)
+                DraftField("Titel", text: words(\.title)).focused($field, equals: .title).id(Field.title)
+                DraftField("Undertitel (valgfri)", text: words(\.subtitle)).focused($field, equals: .subtitle).id(Field.subtitle)
+                DraftField("Tekst", text: words(\.text), axis: .vertical).lineLimit(1...5).focused($field, equals: .text).id(Field.text)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(LockNotes.tokens, id: \.id) { t in
@@ -155,7 +155,7 @@ struct LockNoteForm: View {
                 } else {
                     Stepper(value: $n.delay, in: 0...600, step: n.delay >= 60 ? 15 : 5) { value("Vent", n.delay == 0 ? "ingen" : "\(n.delay) sek.") }
                 }
-                FieldRow(title: "Egen tid", text: $n.time, prompt: "regnes ud").focused($field, equals: .time).id(Field.time)
+                FieldRow(title: "Egen tid", text: words(\.time), prompt: "regnes ud").focused($field, equals: .time).id(Field.time)
                 Toggle("Kun i Notifikationscenter", isOn: $n.old)
             } header: { Text("Hvornår") } footer: {
                 Text(LockNotes.triggers.first { $0.id == n.when }?.help ?? "")
@@ -170,7 +170,13 @@ struct LockNoteForm: View {
         }
         .navigationTitle(n.title.isEmpty ? "Notifikation" : n.title)
         .navigationBarTitleDisplayMode(.inline)
-        .dismissableKeyboard()
+        .dismissableKeyboard(bar: !live)
+        .toolbar {
+            // I panelet står "Færdig" øverst, så der ikke er en bjælke mellem panel og tastatur
+            if live, field != nil {
+                ToolbarItem(placement: .confirmationAction) { Button("Færdig") { field = nil }.fontWeight(.semibold) }
+            }
+        }
         .seeThrough(live)
         .sheet(isPresented: $home, onDismiss: { cut = [] }) { OwnIcons(lock: lock, photos: cut) { n.icon = $0 } }
         .onChange(of: shots) { _, i in
@@ -183,6 +189,15 @@ struct LockNoteForm: View {
         .onChange(of: iconPhoto) { _, i in load(i) { n.icon = "img:" + $0 }; iconPhoto = nil }
         .onChange(of: avatarPhoto) { _, i in load(i) { n.avatar = $0 }; avatarPhoto = nil }
         .onChange(of: thumbPhoto) { _, i in load(i) { n.thumb = $0 }; thumbPhoto = nil }
+    }
+
+    /// Feltets tekst, fundet på id: er notifikationen slettet i mellemtiden, sker der ikke noget
+    private func words(_ key: WritableKeyPath<LockNote, String>) -> Binding<String> {
+        let id = n.id, now = n[keyPath: key]
+        return Binding(get: { lock.s.notes.first { $0.id == id }?[keyPath: key] ?? now }, set: { v in
+            guard let i = lock.s.notes.firstIndex(where: { $0.id == id }) else { return }
+            lock.s.notes[i][keyPath: key] = v
+        })
     }
 
     /// Kortet, som det kommer til at se ud, med prøveord

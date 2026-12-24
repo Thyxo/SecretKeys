@@ -140,6 +140,8 @@ struct LockGallery: View {
     @State private var naming: String?
     @State private var name = ""
     @State private var deleting: String?
+    /// Navnet skal blive stående, mens spørgsmålet lukker
+    @State private var doomed = ""
 
     private let height: CGFloat = 300
     private var width: CGFloat { UIScreen.main.bounds.width * height / UIScreen.main.bounds.height }
@@ -162,8 +164,11 @@ struct LockGallery: View {
             Button("Gem") { if let naming { screens.rename(naming, name) } }
             Button("Annullér", role: .cancel) {}
         }
-        .confirmationDialog("Slet \(screens.name(deleting ?? ""))?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            Button("Slet", role: .destructive) { if let deleting { screens.delete(deleting) } }
+        .alert("Slet “\(doomed)”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { id in
+            Button("Slet", role: .destructive) { screens.delete(id) }
+            Button("Annullér", role: .cancel) {}
+        } message: { id in
+            Text(id == screens.current ? "Det er den, du bruger lige nu. En anden bliver valgt i stedet." : "Den er ikke i brug. Din valgte låseskærm, “\(screens.name(screens.current))”, bliver.")
         }
     }
 
@@ -199,7 +204,7 @@ struct LockGallery: View {
             if !on { Button("Vælg", systemImage: "checkmark") { screens.select(it.id) } }
             Button("Duplikér", systemImage: "plus.square.on.square") { screens.select(it.id); screens.add(copy: true) }
             Button("Omdøb", systemImage: "pencil") { name = it.name; naming = it.id }
-            if screens.file.items.count > 1 { Button("Slet", systemImage: "trash", role: .destructive) { deleting = it.id } }
+            if screens.file.items.count > 1 { Button("Slet “\(it.name)”", systemImage: "trash", role: .destructive) { doomed = it.name; deleting = it.id } }
         }
     }
 

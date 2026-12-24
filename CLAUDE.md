@@ -88,6 +88,9 @@ En kommando køres én gang (id gemt i `Store.handled`) og kun hvis den er under
 - Notifikationer redigeres i `LockEditor.notesPanel`, ikke i et ark: et ark springer op i fuld højde, når tastaturet kommer. Kortet, der redigeres (`LockModel.editingNote`), ses over panelet.
 - "Ligger der fra start" vises altid. Mangler fletteordet, er teksten `LockNotes.hiddenText`. Alderen ændres ikke, når ordet kommer.
 - `Shared/Model/IconGrid.swift` (testes): finder ikon-nettet på et screenshot (4 kolonner spejlet om midten, kanter), `cleanBadge` spejler venstre hjørne over det røde tal. Samlingen er `LockModel.ownIcons` (`eget-*.png` i `noteDir`, ryddes ikke væk).
+- Panelets tastatur (2.5.1): kun over 140 pt tæller (`setKeyboard`; et Bluetooth-tastatur giver en bjælke på ca. 80 pt, også efter "Færdig"). Ingen `.keyboard`-værktøjslinje i panelet: den tæller med i tastaturets højde, men er gennemsigtig (hul). "Færdig" står i panelets top.
+- Tekstfelter til `lock.s` og `model.cfg` er `DraftField`/`FieldRow` (egen kladde, gives videre efter 0,18 s). Bind aldrig et `TextField` direkte: hvert tegn tegner alt om, og hurtig skrivning taber bogstaver.
+- iOS 26-docken har samme ikonstørrelse, men sine egne afstande (88 pt mod sidens 93): `IconGrid.dockRow`.
 - Banner på hjemmeskærmen: `PerformView.homeNotes`.
 - Den store island: 94,3–298,7 pt, Face ID midt i 273,8. Telefonens egen island dækker 133–260 pt. På kode-skærmen tegnes statuslinjen kort (uden signal), som iOS gør.
 

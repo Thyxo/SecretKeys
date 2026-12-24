@@ -37,11 +37,34 @@ struct LockEditor: View {
     @State private var startPan: CGPoint?
     @State private var startZoom: Double?
     // Notifikationernes panel
+    /// Tastaturets højde, 0 når der ikke skrives
     @State private var keyboard: CGFloat = 0
+    @State private var typed = Date.distantPast
     @State private var pulled: CGFloat = 0
 
-    /// Panelets højde. Mens der skrives, er det lavt, så låseskærmen stadig kan ses over tastaturet.
-    private var panelHeight: CGFloat { keyboard > 0 ? 215 : 480 }
+    /// Panelets synlige højde. Mens der skrives, fylder det resten mellem kortet under det lave ur og tastaturet.
+    private func panelHeight(_ size: CGSize, _ one: ShownNote?) -> CGFloat {
+        guard keyboard > 0 else { return 480 }
+        let sy = size.height / 852
+        let card = one.map { CGFloat(NoteLayout.height($0)) * size.width / 393 } ?? 0
+        return min(300, max(150, size.height - keyboard - LockEditor.clockEnd * sy - card - 24))
+    }
+
+    /// Så langt ned når det lave ur (pt af 852)
+    private static let clockEnd: CGFloat = 212
+
+    /// Den notifikation, der redigeres
+    private func edited(_ now: Date) -> ShownNote? {
+        panel == .notes ? lock.previewNotes(now).first { $0.id == lock.editingNote } : nil
+    }
+
+    private func setKeyboard(_ h: CGFloat) {
+        // Med et Bluetooth-tastatur er der kun en smal bjælke nederst: den tæller ikke
+        let h = h > 140 ? h : 0
+        guard h != keyboard else { return }
+        if h == 0 { typed = Date() }
+        withAnimation(.spring(response: 0.36, dampingFraction: 1)) { keyboard = h }
+    }
 
     var body: some View {
         GeometryReader { g in
@@ -49,7 +72,7 @@ struct LockEditor: View {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 let shown = lock.clockDate(ctx.date)
                 let notes = lock.previewNotes(ctx.date).filter { !$0.note.old }
-                let one: ShownNote? = panel == .notes ? lock.previewNotes(ctx.date).first { $0.id == lock.editingNote } : nil
+                let one = edited(ctx.date)
                 let cards = one != nil || (!notes.isEmpty && lock.s.noteStyle != "count")
                 // Over panelet er der kun plads til det lave ur
                 let small = panel == .notes && cards
@@ -78,8 +101,9 @@ struct LockEditor: View {
         .overlay { notesPanel }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { m in
             guard let f = m.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            withAnimation(.spring(response: 0.36, dampingFraction: 1)) { keyboard = max(0, UIScreen.main.bounds.height - f.minY) }
+            setKeyboard(UIScreen.main.bounds.height - f.minY)
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in setKeyboard(0) }
         .sheet(item: Binding(get: { panel == .notes ? nil : panel }, set: { if panel != .notes { panel = $0 } })) { p in
             sheet(p)
                 .presentationDetents(p == .date || p == .footer ? [.height(p.height)] : [.height(p.height), .large])
@@ -107,6 +131,7 @@ struct LockEditor: View {
     @ViewBuilder private var notesPanel: some View {
         GeometryReader { g in
             if panel == .notes {
+                let height = panelHeight(g.size, edited(Date()))
                 VStack(spacing: 0) {
                     Capsule().fill(.white.opacity(0.35)).frame(width: 36, height: 5)
                         .frame(maxWidth: .infinity)
@@ -118,11 +143,13 @@ struct LockEditor: View {
                         .accessibilityAction { closeNotes() }
                     NavigationStack { LockNotesForm(lock: lock, live: true) }
                 }
-                .frame(width: g.size.width, height: panelHeight)
+                .frame(width: g.size.width, height: height)
+                // Panelets bund går ned bag tastaturet, så der ikke er et hul ved dets runde hjørner
+                .padding(.bottom, keyboard)
                 .background(.regularMaterial)
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: keyboard > 0 ? 0 : 44, bottomTrailingRadius: keyboard > 0 ? 0 : 44,
                                                   topTrailingRadius: 34, style: .continuous))
-                .offset(y: g.size.height - keyboard - panelHeight + pulled)
+                .offset(y: g.size.height - keyboard - height + pulled)
                 .transition(.move(edge: .bottom))
             }
         }
@@ -141,7 +168,7 @@ struct LockEditor: View {
 
     private func closeNotes() {
         // Først tastaturet, så panelet
-        if keyboard > 0 {
+        if keyboard > 0 || Date().timeIntervalSince(typed) < 0.4 {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         } else {
             panel = nil
@@ -151,11 +178,13 @@ struct LockEditor: View {
 
     // MARK: Annuller og OK
 
-    private func close() {
+    private func close(back: LockSettings? = nil) {
         // Et åbent ark skal være væk først, ellers er det kun arket, der lukker
         let wait = panel != nil
         panel = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + (wait ? 0.45 : 0)) {
+            // Et felt kan nå at gemme sin tekst, mens panelet lukker
+            if let back { lock.s = back }
             lock.screens.keep()
             dismiss()
         }
@@ -167,7 +196,7 @@ struct LockEditor: View {
             lock.restoreWallpaper(beforeWall)
             if let before { lock.s = before }
         }
-        close()
+        close(back: before)
     }
 
     private func say(_ t: String) {
@@ -260,7 +289,7 @@ struct LockEditor: View {
         if panel == .notes {
             Color.clear.contentShape(Rectangle()).onTapGesture { closeNotes() }
             if cards {
-                let top = size.height - keyboard - panelHeight + pulled
+                let top = size.height - keyboard - panelHeight(size, one) + pulled
                 NoteStack(lock: lock, notes: one.map { [$0] } ?? notes, size: size,
                           stacked: one == nil && (lock.s.noteStyle == "stack" || notes.count > 2), bottom: Double(top / size.height) * 852 - 12)
                     .allowsHitTesting(false)
@@ -520,13 +549,13 @@ struct LockEditor: View {
                         Text("Ingen").tag("none")
                     }
                     .pickerStyle(.segmented)
-                    if lock.s.dateMode == "text" { TextField("Fx Fyldt op · 14°", text: $lock.s.dateText) }
+                    if lock.s.dateMode == "text" { DraftField("Fx Fyldt op · 14°", text: $lock.s.dateText) }
                 }
             }
         case .footer:
             page("Tekst nederst") {
                 Section { 
-                    TextField("Fx dit navn", text: $lock.s.footer)
+                    DraftField("Fx dit navn", text: $lock.s.footer)
                     Toggle("Hjemmestreg", isOn: $lock.s.homeBar)
                 }
             }

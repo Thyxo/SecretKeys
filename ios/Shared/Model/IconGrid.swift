@@ -68,21 +68,13 @@ enum IconGrid {
         var tops: [Double] = []
         var y = net.y
         while net.step > 0, y < dockFrom - 10 { tops.append(y); y += net.step }
-        if let dock = (Int(dockFrom) - 30...H - size - 8).max(by: { pair(Double($0)) < pair(Double($1)) }) {
-            tops.removeAll { $0 > Double(dock - size) }
-            tops.append(Double(dock))
-        }
+        // Docken har sine egne afstande, så den findes for sig
+        let dock = dockRow(gx, gy, W, H, size, Int(dockFrom) - 30)
+        if let d = dock.first { tops.removeAll { $0 > d.y - Double(size) } }
 
         // Et felt er et ikon, når alle fire sider har en kant
-        var out: [Box] = []
-        for t in tops {
-            for l in left {
-                let q = size / 4, s = [side(gy, W, H, l, t, size, q, 0), side(gy, W, H, l, t, size, q, 1),
-                                       side(gx, W, H, l, t, size, q, 2), side(gx, W, H, l, t, size, q, 3)]
-                guard s.reduce(0, +) > 2.4, s.sorted()[1] > 0.55 else { continue }
-                out.append(Box(x: Int((l * k).rounded()), y: Int((t * k).rounded()), size: Int((Double(size) * k).rounded())))
-            }
-        }
+        let spots = tops.flatMap { t in left.map { (x: $0, y: t) } }.filter { solid(gx, gy, W, H, $0.x, $0.y, size) != nil } + dock
+        let out = spots.map { Box(x: Int(($0.x * k).rounded()), y: Int(($0.y * k).rounded()), size: Int((Double(size) * k).rounded())) }
         return refine(out, img)
     }
 
@@ -92,29 +84,46 @@ enum IconGrid {
         guard s == icon.h, s > 20 else { return icon }
         func red(_ x: Int, _ y: Int) -> Bool {
             let i = (y * s + x) * 4, r = Int(icon.px[i]), g = Int(icon.px[i + 1]), b = Int(icon.px[i + 2])
-            return r > 195 && g < 105 && b < 105 && abs(g - b) < 45
+            return r > 180 && g < 112 && b < 112 && abs(g - b) < 50
         }
         // Tallets midte sidder 7 % inde fra hjørnet, og cirklen er 37 % af ikonet
         let cx = Double(s) * 0.965, cy = Double(s) * 0.03, r = Double(s) * 0.175
-        var hit = 0, all = 0
+        var seeds: [Int] = [], all = 0
         for y in 0..<Int(cy + r * 0.8) {
             for x in Int(cx - r * 0.8)..<s where hypot(Double(x) - cx, Double(y) - cy) < r * 0.9 && hypot(Double(x) - cx, Double(y) - cy) > r * 0.6 {
                 all += 1
-                if red(x, y) { hit += 1 }
+                if red(x, y) { seeds.append(y * s + x) }
             }
         }
-        guard all > 0, hit * 2 > all else { return icon }
-        // Brede tal ("12") når længere mod venstre
-        var from = Int(cx - r)
-        let line = Int(cy + r * 0.45)
-        while from > s / 3, red(from - 1, line) { from -= 1 }
+        guard all > 0, seeds.count * 2 > all else { return icon }
+
+        // Alt det røde, der hænger sammen med tallet. Brede tal når længere mod venstre, men aldrig længere ned.
+        let low = min(s - 1, Int(Double(s) * 0.25)), wide = s * 35 / 100
+        var seen = [Bool](repeating: false, count: s * s)
+        for i in seeds { seen[i] = true }
+        while let i = seeds.popLast() {
+            let x = i % s, y = i / s
+            for (u, v) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] where u >= wide && u < s && v >= 0 && v <= low {
+                if !seen[v * s + u], red(u, v) { seen[v * s + u] = true; seeds.append(v * s + u) }
+            }
+        }
+        // Fra tallets venstre kant til ikonets højre, og lidt til for den bløde kant
+        let soft = max(3, Int((Double(s) * 0.03).rounded()))
+        let edge = (0...low).map { y in (wide..<s).first { seen[y * s + $0] } ?? s }
+        var from = [Int](repeating: s, count: s)
+        for y in edge.indices where edge[y] < s {
+            for o in -soft...soft where y + o >= 0 && y + o < s {
+                let reach = Int(Double(soft * soft - o * o).squareRoot().rounded(.up))
+                from[y + o] = min(from[y + o], edge[y] - reach)
+            }
+        }
         var out = icon
-        let more = from < Int(cx - r) - 2 ? Double(s) * 0.06 : 0       // brede tal er også lidt højere
-        for y in 0..<min(s, Int(cy + r + more) + 3) {
-            for x in max(s / 2, from - 3 - Int(more))..<s {
-                let dx = Double(x) < cx ? max(0, Double(from) - more + r - Double(x)) : 0
-                guard hypot(dx, Double(y) - cy) < r + 3 + more else { continue }
-                let a = (y * s + x) * 4, b = (y * s + s - 1 - x) * 4
+        for y in 0..<s {
+            for x in max(0, from[y])..<max(s, from[y]) {
+                // Når tallet forbi midten, er spejlbilledet selv dækket: tag det første synlige lige under
+                var u = s - 1 - x, v = y
+                if u >= from[y] { u = x; while v < s - 1, x >= from[v] { v += 1 } }
+                let a = (y * s + x) * 4, b = (v * s + u) * 4
                 for c in 0..<4 { out.px[a + c] = icon.px[b + c] }
             }
         }
@@ -229,6 +238,39 @@ enum IconGrid {
             best = max(best, sum / Float(size - 2 * q))
         }
         return best
+    }
+
+    /// Hvor tydeligt der er et ikon (summen af de fire sider), eller nil
+    private static func solid(_ gx: [Float], _ gy: [Float], _ W: Int, _ H: Int, _ l: Double, _ t: Double, _ size: Int) -> Float? {
+        let q = size / 4, s = [side(gy, W, H, l, t, size, q, 0), side(gy, W, H, l, t, size, q, 1),
+                               side(gx, W, H, l, t, size, q, 2), side(gx, W, H, l, t, size, q, 3)]
+        let sum = s.reduce(0, +)
+        return sum > 2.4 && s.sorted()[1] > 0.55 ? sum : nil
+    }
+
+    /// Dockens ikoner: 1–4 på række omkring midten, samme størrelse som resten, men tættere eller længere fra hinanden
+    private static func dockRow(_ gx: [Float], _ gy: [Float], _ W: Int, _ H: Int, _ size: Int, _ from: Int) -> [(x: Double, y: Double)] {
+        var best: (score: Float, spots: [(x: Double, y: Double)]) = (0, [])
+        for y in max(1, from)...max(1, from, H - size - 8) {
+            let row = (0..<W - size).map { solid(gx, gy, W, H, Double($0), Double(y), size) ?? 0 }
+            guard row.contains(where: { $0 > 0 }) else { continue }
+            for n in 1...4 {
+                var step = Double(size) + 8
+                while step <= 101 {
+                    let first: Double = 196.5 - Double(n - 1) / 2 * step - Double(size) / 2
+                    var hit: [Double] = [], score: Float = 0
+                    for i in 0..<n {
+                        let x: Double = first + Double(i) * step, c = Int(x.rounded())
+                        let v: Float = c >= 4 && c < W - size - 4 ? row[c] : 0
+                        score += v > 0 ? v : -1.5
+                        if v > 0 { hit.append(x) }
+                    }
+                    if score > best.score { best = (score, hit.map { ($0, Double(y)) }) }
+                    step += 0.5
+                }
+            }
+        }
+        return best.spots
     }
 
     /// Præcis på pixlen: alle ikoner i en kolonne (og i en række) flyttes og ændrer størrelse sammen

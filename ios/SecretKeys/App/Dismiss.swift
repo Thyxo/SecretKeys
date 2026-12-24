@@ -36,16 +36,19 @@ final class KeyboardDismisser: NSObject, UIGestureRecognizerDelegate {
 
 extension View {
     /// Træk ned i listen eller tryk "Færdig" over tastaturet for at lukke det.
-    func dismissableKeyboard() -> some View {
+    /// `bar: false`: siden har selv en "Færdig"-knap.
+    func dismissableKeyboard(bar: Bool = true) -> some View {
         self
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Færdig") {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                if bar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Færdig") {
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        }
+                        .fontWeight(.semibold)
                     }
-                    .fontWeight(.semibold)
                 }
             }
     }

@@ -149,6 +149,53 @@ struct PillButton: View {
     }
 }
 
+/// Et tekstfelt med sin egen kladde. Bindes feltet direkte til indstillingerne, tegnes alt om ved hvert tegn,
+/// og ved hurtig skrivning lægger den gamle tekst sig over den nye. Kladden gives videre, når der er en lille pause.
+struct DraftField: View {
+    let prompt: String
+    @Binding var text: String
+    var axis: Axis = .horizontal
+    @State private var draft: String
+    @State private var sent: String
+    @State private var wait: Task<Void, Never>?
+
+    init(_ prompt: String, text: Binding<String>, axis: Axis = .horizontal) {
+        self.prompt = prompt
+        _text = text
+        self.axis = axis
+        _draft = State(initialValue: text.wrappedValue)
+        _sent = State(initialValue: text.wrappedValue)
+    }
+
+    var body: some View {
+        TextField(prompt, text: $draft, axis: axis)
+            .onChange(of: draft) { _, d in
+                wait?.cancel()
+                guard d != sent else { return }
+                wait = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 180_000_000)
+                    if !Task.isCancelled { send() }
+                }
+            }
+            // Ændret udefra (fx en flette-knap), ikke af feltet selv
+            .onChange(of: text) { _, t in
+                guard t != sent else { return }
+                wait?.cancel()
+                sent = t
+                draft = t
+            }
+            .onSubmit(send)
+            .onDisappear(perform: send)
+    }
+
+    private func send() {
+        wait?.cancel()
+        guard draft != sent else { return }
+        sent = draft
+        text = draft
+    }
+}
+
 /// Tekstfelt med label til venstre (som Indstillinger), så felter ikke ligner almindelig tekst
 struct FieldRow: View {
     let title: String
@@ -157,7 +204,7 @@ struct FieldRow: View {
     var mono = false
     var body: some View {
         LabeledContent(title) {
-            TextField(prompt, text: $text)
+            DraftField(prompt, text: $text)
                 .multilineTextAlignment(.trailing)
                 .font(mono ? .system(.body, design: .monospaced) : .body)
                 .textInputAutocapitalization(.never)

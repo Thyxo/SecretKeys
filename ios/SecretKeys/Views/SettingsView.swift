@@ -238,7 +238,7 @@ struct SettingsView: View {
 
     private var ghostSection: some View {
         FoldSection("Spøgelse", icon: "wand.and.stars", color: .teal, id: "ghost", open: openSet) {
-            TextField("Tekst", text: $model.cfg.ghostText, axis: .vertical)
+            DraftField("Tekst", text: $model.cfg.ghostText, axis: .vertical)
                 .lineLimit(1...4)
             ValueSlider(title: "Fart", value: $model.cfg.ghostSpeed, range: 0.5...2.5, step: 0.25,
                         text: String(format: "%g×", model.cfg.ghostSpeed).replacingOccurrences(of: ".", with: ","))

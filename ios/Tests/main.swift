@@ -968,6 +968,40 @@ do {
         check(raw.px[i] == 235 && clean.px[i] == 230 && clean.px[i + 1] == 230, "det røde tal er væk: \(raw.px[i]) \(clean.px[i])")
         check(IconGrid.same(IconGrid.print(clean), IconGrid.print(clean)) && !IconGrid.same(IconGrid.print(clean), IconGrid.print(IconGrid.crop(img, found[1]))), "samme ikon")
     }
+    // iOS 26-docken: samme størrelse, men tættere sammen end siden, og et bredt rødt tal på det sidste
+    func dock(_ n: Int, _ step: Int) -> [IconGrid.Box] {
+        for y in 2150..<H { for x in 0..<W {
+            let i = (y * W + x) * 4
+            img.px[i] = 60; img.px[i + 1] = 70; img.px[i + 2] = 110
+        } }
+        let first = (W - (n - 1) * step - size) / 2
+        let boxes: [IconGrid.Box] = (0..<n).map { IconGrid.Box(x: first + $0 * step, y: 2250, size: size) }
+        for b in boxes { for v in 0..<size { for u in 0..<size {
+            let a = abs(Double(u) / Double(size) * 2 - 1), c = abs(Double(v) / Double(size) * 2 - 1), i = ((b.y + v) * W + b.x + u) * 4
+            guard pow(a, 5) + pow(c, 5) <= 1 else { continue }
+            img.px[i] = 230; img.px[i + 1] = 230; img.px[i + 2] = 235
+        } } }
+        if let b = boxes.last {
+            let r = Int(Double(size) * 0.18), y0 = b.y + 6, x1 = b.x + size - 7, x0 = x1 - size * 3 / 10
+            for y in y0 - r...y0 + r { for x in x0 - r...x1 + r {
+                let dx: Int = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy: Int = y - y0
+                guard dx * dx + dy * dy <= r * r else { continue }
+                let i = (y * W + x) * 4
+                img.px[i] = 255; img.px[i + 1] = 59; img.px[i + 2] = 48
+            } }
+        }
+        return boxes
+    }
+    for (n, step) in [(4, size + 39), (4, size + 65), (3, size + 39), (1, 0)] {
+        let real = dock(n, step), got = IconGrid.find(img).filter { $0.y > 2100 }
+        check(got.count == n && zip(got, real).allSatisfy { abs($0.x - $1.x) <= 4 && abs($0.y - $1.y) <= 4 }, "docken \(n): \(got) \(real)")
+        if let b = got.last {
+            let c = IconGrid.cleanBadge(IconGrid.crop(img, b))
+            var left = 0
+            for i in 0..<c.w * c.h where Int(c.px[i * 4]) > Int(c.px[i * 4 + 1]) + 40 { left += 1 }
+            check(left == 0, "rest af rødt tal: \(left)")
+        }
+    }
     check(IconGrid.find(Pixels(w: 10, h: 10, px: [UInt8](repeating: 0, count: 400))).isEmpty, "for lille")
 }
 if failures == 0 { print("OK: alle tests bestået") } else { print("\(failures) fejl"); exit(1) }
