@@ -59,3 +59,18 @@ extension LockSettings {
         clock.roll && clock.pad && clock.rollTouch == "hold" && clockTouchArea.meets(ClockTrigger.clock(y: Double(clockY), size: Double(clockSize)))
     }
 }
+
+/// Sekunder skrevet frit: "4", "2,5", "0.8". Op til en time.
+enum Seconds {
+    static func parse(_ s: String) -> Double? {
+        let t = s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        if t.isEmpty { return 0 }
+        guard t.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }), let v = Double(t.hasSuffix(".") ? t + "0" : t) else { return nil }
+        return min(3600, v)
+    }
+
+    static func text(_ v: Double) -> String {
+        let r = (v * 100).rounded() / 100
+        return (r == r.rounded() ? String(Int(r)) : String(r)).replacingOccurrences(of: ".", with: ",")
+    }
+}

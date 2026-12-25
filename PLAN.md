@@ -34,7 +34,7 @@ Opdateres efter hver runde. ✅ = færdig · 🔜 = næste · ⏳ = venter på d
 | 2.5.3 | **"…" på hvert kort** i stedet for langt tryk (menuen kunne gælde den forkerte låseskærm eller urskive), slettede låseskærme kan hentes tilbage under Ny, ingen pletter efter røde tal, rammen om Dynamic Island passer |
 | 2.6.0 | **Vælg selv, hvad der starter nedtællingen** (ClockPlus): 1–3 tryk, hold eller 2 fingre, hvor du vil på skærmen (træk rammen på plads), lydstyrkeknap, Action-knap (kun mens Perform er åben) eller af sig selv |
 | 2.6.1 | **Fuldt navn som eget peek** på urskiverne: læg det på skiven ved siden af ordet. Uret slår selv op |
-| 2.6.2 | **Ventetid efter tryk** (ClockPlus på låseskærmen): tryk, vent fx 4 sek., og så tæller uret selv ned |
+| 2.6.2 | **Ventetid efter tryk** (ClockPlus på låseskærmen): tryk, vent 4 sek. (eller lige det, du vil), og så tæller uret selv ned |
 | 2.4.0 | **Ægte glas i uret**: regnet efter punkt for punkt mod ejerens iOS 26-screenshots (egen Metal-tegning, lyset følger telefonen). **Notifikationer** på låseskærmen (liste, stak, antal, Notifikationscenter) med tilskuerens ord flettet ind. **Flere låseskærme**. **Uret følger låseskærmens tid**. Rettet: låseskærmen hang halvvejs, når man gik ud og ind af appen |
 | 2.0.0 | **Urskive-designer**: egne skiver med lag, flere peeks på samme skive, gitter, hjælpelinjer, live-visning, skabeloner og Sync til uret. Ny fane **Perform** til låseskærm, hjemmeskærm, røde tal og ur |
 | 1.9.0 | **Musik-urskive**: lydafspiller med sangen, der høres på Hypnotisk lyd (melder siden selv), "Næste: …" mens den skifter, én vibration når den er inde |

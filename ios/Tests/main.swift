@@ -942,8 +942,9 @@ do {
 // Hvad starter nedtællingen
 do {
     let old = try! JSONDecoder().decode(ClockPlan.self, from: Data(#"{"on":true,"roll":true}"#.utf8))
-    check(old.rollTouch == "double" && old.rollPlace == "clock" && old.rollVolume == "none" && old.rollAuto == 0 && old.rollWait == 0, "gamle planer: 2 tryk på uret")
-    var p = ClockPlan(); p.rollPlace = "own"; p.rollArea = ClockArea(x: 0.9, y: -0.2, w: 0.4, h: 0.01); p.rollVolume = "down"; p.rollWait = 4
+    check(old.rollTouch == "double" && old.rollPlace == "clock" && old.rollVolume == "none" && old.rollAuto == 0 && old.rollWait == 4, "gamle planer: 2 tryk på uret")
+    var p = ClockPlan(); p.rollPlace = "own"; p.rollArea = ClockArea(x: 0.9, y: -0.2, w: 0.4, h: 0.01); p.rollVolume = "down"; p.rollWait = 2.5
+    check(Seconds.parse("2,5") == 2.5 && Seconds.parse("4,") == 4 && Seconds.parse("") == 0 && Seconds.parse("x") == nil && Seconds.text(2.5) == "2,5" && Seconds.text(4) == "4", "sekunder")
     check(try! JSONDecoder().decode(ClockPlan.self, from: JSONEncoder().encode(p)) == p, "udløsere gemmes")
     let a = ClockTrigger.area(p, clockY: 0, clockSize: 200)
     check(abs(a.x - 0.6) < 1e-9 && a.y == 0 && a.h == ClockArea.least / 2, "området holdes på skærmen: \(a)")

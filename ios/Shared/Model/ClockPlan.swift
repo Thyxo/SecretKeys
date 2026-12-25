@@ -33,7 +33,7 @@ struct ClockPlan: Codable, Equatable {
     /// Af sig selv efter så mange sekunder (0 = fra)
     var rollAuto = 0
     /// Ventetid efter tryk: sekunder fra berøring eller knap, til nedtællingen går i gang
-    var rollWait = 0
+    var rollWait = 4.0
 
     init() {}
 

@@ -19,9 +19,7 @@ struct ClockTriggerSection: View {
                 ForEach(ClockTrigger.volumes, id: \.id) { Text($0.name).tag($0.id) }
             }
             Toggle("Action-knappen", isOn: $lock.s.clock.rollAction)
-            Stepper(value: $lock.s.clock.rollWait, in: 0...60) {
-                LabeledContent("Ventetid efter tryk", value: lock.s.clock.rollWait == 0 ? "Ingen" : "\(lock.s.clock.rollWait) sek.")
-            }
+            WaitRow(secs: $lock.s.clock.rollWait)
             Stepper(value: $lock.s.clock.rollAuto, in: 0...600, step: lock.s.clock.rollAuto >= 60 ? 15 : 5) {
                 LabeledContent("Af sig selv", value: lock.s.clock.rollAuto == 0 ? "Fra" : "efter \(lock.s.clock.rollAuto) sek.")
             }
@@ -32,12 +30,36 @@ struct ClockTriggerSection: View {
 
     private var help: String {
         var t = "Du kan bruge flere på én gang."
-        if lock.s.clock.rollWait > 0 { t += " Uret begynder at tælle \(lock.s.clock.rollWait) sek. efter, du har trykket." }
+        if lock.s.clock.rollWait > 0 { t += " Uret begynder at tælle \(Seconds.text(lock.s.clock.rollWait)) sek. efter, du har trykket." }
         if lock.s.clock.rollVolume != "none" { t += " Lydstyrken bliver, som den var." }
         if lock.s.clock.rollAction { t += " Action-knappen: iPhonens Indstillinger → Action-knap → Genvej → SecretKeys → Nedtælling. Den virker kun, mens Perform er åben." }
         if lock.s.clockHoldTaken { t += " Hold på uret starter nedtællingen, så det usynlige tastatur er fra." }
         return t
     }
+}
+
+/// Ventetiden: skriv et tal (også 2,5), eller brug − og +
+private struct WaitRow: View {
+    @Binding var secs: Double
+    @State private var text = ""
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Ventetid efter tryk")
+            Spacer(minLength: 4)
+            DraftField("0", text: $text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(width: 52)
+            Text("sek.").foregroundStyle(.secondary)
+            Stepper("Ventetid efter tryk", onIncrement: { step(0.5) }, onDecrement: { step(-0.5) }).labelsHidden()
+        }
+        .onAppear { text = Seconds.text(secs) }
+        .onChange(of: text) { _, t in if let v = Seconds.parse(t), v != secs { secs = v } }
+    }
+
+    private func step(_ d: Double) { text = Seconds.text(min(3600, max(0, secs + d))) }
 }
 
 /// Området på skærmen: færdige valg, eller træk rammen derhen, hvor den skal være

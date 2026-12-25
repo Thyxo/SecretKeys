@@ -300,7 +300,7 @@ final class LockModel: ObservableObject {
     /// Performeren har trykket: tæl med det samme eller efter ventetiden. Flere tryk imens ændrer ikke noget.
     func trigger() {
         guard performing, s.clock.on, s.clock.roll else { return }
-        let mine = performStarted, secs = Double(s.clock.rollWait)
+        let mine = performStarted, secs = s.clock.rollWait
         guard secs > 0 else { rollBack(); return }
         guard waiting != mine else { return }
         waiting = mine
