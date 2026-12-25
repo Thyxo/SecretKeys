@@ -175,7 +175,7 @@ struct CountdownIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let lock = AppModel.shared.lock
-        if UIApplication.shared.applicationState != .background, lock.s.clock.rollAction { lock.rollBack() }
+        if UIApplication.shared.applicationState != .background, lock.s.clock.rollAction { lock.trigger() }
         return .result()
     }
 }

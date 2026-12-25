@@ -270,14 +270,13 @@ final class LockModel: ObservableObject {
         return r.shown(d)
     }
 
-    /// Dobbelttryk på uret: tæl synligt hen til den rigtige tid
     /// Lydstyrkeknapperne under Perform
     private let keys = VolumeKeys()
     private var ready: NSObjectProtocol?
 
     private func startTriggers() {
         guard s.clock.on, s.clock.roll else { return }
-        keys.start(s.clock.rollVolume) { [weak self] in self?.rollBack() }
+        keys.start(s.clock.rollVolume) { [weak self] in self?.trigger() }
         ready = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.keys.resume() }
         }
@@ -295,6 +294,25 @@ final class LockModel: ObservableObject {
         ready = nil
     }
 
+    /// Perform, hvor der er trykket, og nedtællingen venter
+    private var waiting: Double?
+
+    /// Performeren har trykket: tæl med det samme eller efter ventetiden. Flere tryk imens ændrer ikke noget.
+    func trigger() {
+        guard performing, s.clock.on, s.clock.roll else { return }
+        let mine = performStarted, secs = Double(s.clock.rollWait)
+        guard secs > 0 else { rollBack(); return }
+        guard waiting != mine else { return }
+        waiting = mine
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(secs * 1e9))
+            guard let self, self.waiting == mine else { return }
+            self.waiting = nil
+            if self.performStarted == mine { self.rollBack() }
+        }
+    }
+
+    /// Tæl synligt hen til den rigtige tid
     func rollBack() {
         guard performing, run.rollBack(RelayCodec.nowMs()) else { return }
         rolling = true

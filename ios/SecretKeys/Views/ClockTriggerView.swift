@@ -19,6 +19,9 @@ struct ClockTriggerSection: View {
                 ForEach(ClockTrigger.volumes, id: \.id) { Text($0.name).tag($0.id) }
             }
             Toggle("Action-knappen", isOn: $lock.s.clock.rollAction)
+            Stepper(value: $lock.s.clock.rollWait, in: 0...60) {
+                LabeledContent("Ventetid efter tryk", value: lock.s.clock.rollWait == 0 ? "Ingen" : "\(lock.s.clock.rollWait) sek.")
+            }
             Stepper(value: $lock.s.clock.rollAuto, in: 0...600, step: lock.s.clock.rollAuto >= 60 ? 15 : 5) {
                 LabeledContent("Af sig selv", value: lock.s.clock.rollAuto == 0 ? "Fra" : "efter \(lock.s.clock.rollAuto) sek.")
             }
@@ -29,6 +32,7 @@ struct ClockTriggerSection: View {
 
     private var help: String {
         var t = "Du kan bruge flere på én gang."
+        if lock.s.clock.rollWait > 0 { t += " Uret begynder at tælle \(lock.s.clock.rollWait) sek. efter, du har trykket." }
         if lock.s.clock.rollVolume != "none" { t += " Lydstyrken bliver, som den var." }
         if lock.s.clock.rollAction { t += " Action-knappen: iPhonens Indstillinger → Action-knap → Genvej → SecretKeys → Nedtælling. Den virker kun, mens Perform er åben." }
         if lock.s.clockHoldTaken { t += " Hold på uret starter nedtællingen, så det usynlige tastatur er fra." }

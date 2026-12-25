@@ -266,7 +266,7 @@ struct PerformView: View {
             // Hold øverst til højre er vejen ud
             if hold, at.x > 0.75, at.y < exit { return false }
             return area.contains(Double(at.x), Double(at.y))
-        }, fire: { lock.rollBack() })
+        }, fire: { lock.trigger() })
         .frame(width: 1, height: 1)
         .allowsHitTesting(false)
     }
